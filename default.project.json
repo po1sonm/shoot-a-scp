@@ -30,6 +30,7 @@
       "Kit": {
         "$path": "src/Kit.luau"
       },
+      "TrainingFX": { "$path": "src/TrainingFX.luau" },
       "Sight": {
         "$path": "src/Sight.luau"
       },

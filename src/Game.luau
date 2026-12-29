@@ -5,7 +5,7 @@ return function(C,roll)
         if G.profiles[uid] then return nil end
         for seat=1,C.seats do
             if not G.seats[seat] then
-                local p=saved or {version=3,cash=C.capture.initial,xp=0,cam=1,owned={["1"]=true},dummy=1,capacity=1,
+                local p=saved or {version=3,skillCurve=2,cash=C.capture.initial,xp=0,cam=1,owned={["1"]=true},dummy=1,capacity=1,
                     bag={},pen={},seen={},claimed={},serial=0,quest=0,score=0}
                 if p.version==1 then
                     for _,items in {p.pen,p.bag} do
@@ -21,6 +21,17 @@ return function(C,roll)
                     for i,v in p.pen do v.slot=i end
                     p.version=3
                 end
+                -- Preserve unlocked lanes for existing saves, including the canyon.
+                if not p.skillCurve then
+                    local level=1
+                    for i,threshold in {0,40,90,150,220,330,470,660,900,1250} do
+                        if p.xp<threshold then break end
+                        level=i
+                    end
+                    p.xp=math.max(p.xp,C.skill[level][1])
+                    p.skillCurve=2
+                end
+                p.cash=C.balance(p.cash)
                 if not C.carried(p) then p.hand=nil end
                 p.seat=seat
                 G.nonce[uid]=0
@@ -40,11 +51,13 @@ return function(C,roll)
         return p
     end
     local function spend(p,price)
-        if price<0 or price>p.cash then return false end
-        p.cash-=price
+        if price<0 then return false end
+        local remaining=C.adjust(p.cash,-price)
+        if not remaining then return false end
+        p.cash=remaining
         return true
     end
-    function G.tick(p) p.cash+=C.income(p) end
+    function G.tick(p) p.cash=C.adjust(p.cash,C.income(p)) end
     -- No client operation can pass the private proof required to award a photo.
     local proof={}
     function G.cancel(uid) G.focus[uid]=nil end
@@ -110,7 +123,7 @@ return function(C,roll)
         end
         if matched~=#ids then return false,"Проверь выбор" end
         for j=#p.bag,1,-1 do if set[p.bag[j].id] then table.remove(p.bag,j) end end
-        p.cash+=sum
+        p.cash=C.adjust(p.cash,sum)
         return true,"+"..C.money(sum)
     end
     function G.act(uid,op,id,now,auth)
@@ -188,11 +201,11 @@ return function(C,roll)
             end
         elseif op=="collect" and C.zones[id] and not p.claimed[tostring(id)] and C.count(p,id)==8 then
             p.claimed[tostring(id)]=true
-            p.cash+=C.zoneReward*id
+            p.cash=C.adjust(p.cash,C.zoneReward*id)
             return true,"Коллекция • +"..C.money(C.zoneReward*id)
         elseif op=="quest" and C.zone(p)>=2 then
             if p.quest==0 then p.quest=1 return true,"Снимки в каньоне • "..C.questGoal end
-            if p.quest==1 and p.score==C.questGoal then p.quest=2 p.cash+=C.questReward return true,"Награда • +"..C.money(C.questReward) end
+            if p.quest==1 and p.score==C.questGoal then p.quest=2 p.cash=C.adjust(p.cash,C.questReward) return true,"Награда • +"..C.money(C.questReward) end
         end
         return false,"Действие недоступно"
     end

@@ -45,7 +45,14 @@ local function notice(s)
     toast.Text=s
     task.delay(2,function() if n==serial then toast.Text="" end end)
 end
-if game:GetService("UserInputService").TouchEnabled then cash.Position=UDim2.new(0,0,1,-145) end
+if game:GetService("UserInputService").TouchEnabled then
+    -- Keep counters above the left menu and clear of the mobile jump/move area.
+    local function layout()
+        cash.Position=UDim2.new(0,0,0,math.ceil(153*cash.UIScale.Scale))
+    end
+    cash.UIScale:GetPropertyChangedSignal("Scale"):Connect(layout)
+    layout()
+end
 local function hud(show)
     for _,v in {left,right,top,hot,cash} do v.Visible=show end
 end
@@ -353,11 +360,15 @@ for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"s
 end
 remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
     if data=="miss" then sight.miss(msg,item) return end
-    if type(data)=="number" then if p then p.cash=data end
+    if type(data)=="number" or (type(data)=="string" and data:match("^%d+$")) then if p then p.cash=data end
     elseif data then
         if item and not sight.accept(item.id) then return end
         if page and p and not p.hand and data.hand and not item then close() end
+        local previousEffect=p and C.effect(p)
         p=data
+        if previousEffect and C.effect(p)>previousEffect then
+            msg="Манекен • "..C.effects[C.effect(p)]
+        end
         if not item then bar() end
         if menu=="PracticeXP" then sight.trained() menu=nil end
         if item then

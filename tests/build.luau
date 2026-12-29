@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==22,tostring(scripts))
+assert(scripts==23 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
@@ -144,3 +144,13 @@ retry(fake,d,.52) assert(calls==2 and d.walk==stub and d.start==10 and d.duratio
 retry(fake,d,1) assert(calls==2,"bound walk must not rebind")
 assert(wild:find("tryWildWalk(m,d,now)",1,true),"runtime retries wild rig binding")
 print("PASS: exact SCP-049 prefab (16 bones), catalog override, distance cycle and turn sampler, late replication retry; teammate's integration preserved.")
+
+-- Training effects remain local/cosmetic and use the existing server-verified progress.
+local trainerFX=fs.readFile("src/TrainingFX.luau")
+assert(compiler.compile(trainerFX))
+for i,skill in C.skill do assert(C.effect({xp=skill[1],dummy=1})==1+math.floor(i/2)) end
+for i,expected in {1,2,3,3,4,5,5,6} do assert(C.effect({xp=0,dummy=i})==expected) end
+local sight=fs.readFile("src/Sight.luau")
+assert(sight:find("pulse(m,C.effect(profile()))",1,true))
+assert(src:find('dummy:SetAttribute("EffectStage",C.effect(p))',1,true) and src:find('trainer:SetAttribute("EffectStage",C.effect(p))',1,true))
+print("PASS: mannequin VFX stage unlocks and runtime hooks")

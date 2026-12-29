@@ -1,4 +1,4 @@
-return function(K,C,profile)
+return function(K,C,profile,aiming)
     local run=game:GetService("RunService")
     local tween=game:GetService("TweenService")
     local targets=workspace:WaitForChild("Patrol"):WaitForChild("Targets")
@@ -52,6 +52,7 @@ return function(K,C,profile)
         models[m]=d
         for j,txt in {C.showWildRarity and C.rarity[tone][1] or "???","$???/s"} do
             local l=K.label(tag,0,(j-1)*21,148,22,txt,j==1 and 17 or 15,C.rarity[tone][2])
+            if j==1 then d.rarity=l else d.value=l end
             if tone==7 then l.UIStroke.Color=H("DBBDFF") end
             if tone==8 then
                 l.TextColor3=Color3.new(1,1,1)
@@ -216,10 +217,17 @@ return function(K,C,profile)
         local p=profile()
         if p and (C.zone(p)>1)~=open then gate(not open) end
         local now=os.clock()
+        local compact=aiming()
         for _,m in targets:GetChildren() do
             if not models[m] then add(m) end
             local d=models[m]
             if d and m.PrimaryPart then
+                if d.compact~=compact then
+                    d.compact=compact
+                    d.value.Visible=not compact
+                    d.label.Size=UDim2.fromOffset(compact and 100 or 148,compact and 19 or 44)
+                    d.rarity.Size=UDim2.fromOffset(compact and 100 or 148,compact and 19 or 22)
+                end
                 tryWildWalk(m,d,now)
                 if d.blur then d.blur.Position=m.PrimaryPart.Position end
             end

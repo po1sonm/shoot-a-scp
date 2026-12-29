@@ -164,6 +164,7 @@ local function garden(pl,p)
     local dummy=A.dummy(p.dummy)
     dummy:PivotTo(pen.Base.CFrame*CFrame.new(0,3.45,0))
     dummy:SetAttribute("Trainer",p.seat)
+    dummy:SetAttribute("EffectStage",C.effect(p))
     dummy.Parent=stock
     prompt(dummy.PrimaryPart,"Тренировка",function(who)
         local root=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
@@ -370,13 +371,15 @@ local targets=Instance.new("Folder")
 targets.Name="Targets"
 targets.Parent=world
 local serial=0
+local spawnRng=Random.new()
+local function ticket(lo,hi) return spawnRng:NextInteger(lo,hi) end
 local function spawnTarget(lane)
     serial+=1
     local k=(lane-1)%8
     local zone=math.floor((lane-1)/8)
     local depth=27+54*math.floor(k/2)+216*zone
     local side=if k%2==0 then 1 else -1
-    local kind=zone*8+math.random(8)
+    local kind=C.spawnKind(zone+1,ticket)
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
     local doctor=kind==6 and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
@@ -467,7 +470,10 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             award(t)
             event:FireClient(pl,p,msg,item,nil,impact)
             task.delay(C.returnDelay,deliver,pl,p,item.id)
-        elseif drilled then state(pl,msg,nil,"PracticeXP")
+        elseif drilled then
+            local trainer=world.Pens["Pen"..p.seat].Stock.Training
+            trainer:SetAttribute("EffectStage",C.effect(p))
+            state(pl,msg,nil,"PracticeXP")
         elseif not ok and (op~="hold" or not q.failed) then
             q.failed=true event:FireClient(pl,"miss",msg,aim.token)
         elseif ok then q.failed=false end

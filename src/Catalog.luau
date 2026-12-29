@@ -5,9 +5,9 @@ local C = {
     zones={{"Лаймовый луг",0,"73E623",haze=.12},{"Янтарный каньон",243,"FFC63A",haze=.33}},
     showWildRarity=true, radius=.048, drillRadius=.092,
     -- Required practice XP and longitudinal range, independent of equipment.
-    skill={{0,92},{40,140},{90,194},{150,216},{220,257},{330,304},{470,350},{660,380},{900,409},{1250,432}},
+    skill={{0,92},{40,140},{220,194},{650,216},{1600,257},{3800,304},{8500,350},{18500,380},{39000,409},{80000,432}},
     drill={cooldown=1.1,poseSeconds=2.8,offset=10,reach=3.8},
-    placementRadius=5.6, returnDelay=9, zoneReward=500, questReward=600, questGoal=3,
+    placementRadius=5.6, returnDelay=9, zoneReward=12000, questReward=4500, questGoal=3,
     rebirth={enabled=false},
     rarity={{"Обычный","E4E9F4"},{"Необычный","50F06B"},{"Редкий","31B6FF"},{"Элитный","FFD445"},
         {"Легенда","FF4857"},{"Мифический","CD76FF"},{"Теневой","383247"},{"Космический","8CE3FF"}},
@@ -15,22 +15,22 @@ local C = {
     cameras={
         {"Искра",0,1,"FFBB20",1,focus=1.15,assist=0},
         {"Полярис",160,2,"16E7AB",2,focus=.96,assist=0},
-        {"Комета",550,2,"309AFF",3,focus=.81,assist=0},
-        {"Квазар",1400,3,"E055FF",4,focus=.67,assist=0},
-        {"Солярис",3200,4,"FF5732",4,focus=.56,assist=0},
-        {"Сириус",7200,4,"54D4F0",5,focus=.46,assist=0},
-        {"Аврора",15500,5,"FF72B7",5,focus=.36,assist=.25},
-        {"Зенит",35000,6,"A277FF",6,focus=.27,assist=.35},
-        {"Затмение",86000,7,"53567D",7,focus=.19,assist=.48},
-        {"Горизонт",190000,8,"8DFFDF",8,focus=.12,assist=.6},
+        {"Комета",800,2,"309AFF",3,focus=.81,assist=0},
+        {"Квазар",3600,3,"E055FF",4,focus=.67,assist=0},
+        {"Солярис",15000,4,"FF5732",4,focus=.56,assist=0},
+        {"Сириус",57000,4,"54D4F0",5,focus=.46,assist=0},
+        {"Аврора",200000,5,"FF72B7",5,focus=.36,assist=.25},
+        {"Зенит",680000,6,"A277FF",6,focus=.27,assist=.35},
+        {"Затмение",2000000,7,"53567D",7,focus=.19,assist=.48},
+        {"Горизонт",5200000,8,"8DFFDF",8,focus=.12,assist=.6},
     },
-    dummy={{10,60,"B46C38"},{16,250,"B8DBFF"},{24,650,"FFD33C"},{35,1600,"B948FE"},
-        {48,4100,"74E7E7"},{68,10500,"FF6980"},{92,24000,"5983FF"},{130,0,"FFFFFF"}},
-    pens={{2,110},{4,380},{6,1150},{8,3100},{10,6600},{12,13600},{15,28500},{18,57000},{21,105000},{24,0}},
+    dummy={{10,60,"B46C38"},{16,480,"B8DBFF"},{24,3200,"FFD33C"},{35,18500,"B948FE"},
+        {48,91000,"74E7E7"},{68,405000,"FF6980"},{92,1590000,"5983FF"},{130,0,"FFFFFF"}},
+    pens={{2,110},{4,650},{6,2900},{8,12000},{10,46000},{12,160000},{15,530000},{18,1650000},{21,4300000},{24,0}},
     -- Each d1000 upgrades the best roll so far. Thresholds are inclusive.
     frames={{1,1,"Бумага","FFFCF2","CFD6DE"},{641,2,"Дерево","FFCB77","854123"},
-        {866,3,"Серебро","FFFFFF","799ACB"},{961,5,"Золото","FFF691","EA8618"},
-        {992,8,"Кристалл","68FFFF","803DF6"},{1000,15,"Сингулярность","E285FF","211157"}},
+        {866,3,"Серебро","FFFFFF","799ACB"},{961,4,"Золото","FFF691","EA8618"},
+        {992,6,"Кристалл","68FFFF","803DF6"},{1000,10,"Сингулярность","E285FF","211157"}},
     names={"Пиксель","Клякса","Бип","Пружок","Лимон","SCP-049","Глитч","Фантом",
         "Ирис","Кекс","Флюс","Огонёк","Дюна","Мираж","Магма","Солнце"},
     colors={"6EB5FF","FD6779","FFDB30","93F229","FF9521","FF8CD1","20EAD7","9F60FF",
@@ -41,12 +41,44 @@ for i,name in ipairs(C.names) do
     local k=(i-1)%8+1
     local zone=math.ceil(i/8)
     C.species[i]={key=if i==6 then "SCP-049" else string.format("SCP-P%03d",i),name=name,zone=zone,
-        rarity=if zone==1 then ({1,1,1,2,2,3,3,4})[k] else ({3,3,4,4,5,6,7,8})[k],rate=({4,5,6,8,10,14,18,28})[k]*zone,
+        rarity=if zone==1 then ({1,1,1,2,2,3,3,4})[k] else ({2,2,3,4,5,6,7,8})[k],
+        rate=if zone==1 then ({4,5,6,8,10,14,17,22})[k] else ({11,13,17,23,30,39,50,64})[k],
         color=C.colors[i],shape=k}
+end
+-- One integer draw per lane, independent of camera luck. Rows follow catalog order.
+C.spawnWeights={
+    {3000,2850,2650,700,520,135,105,40},
+    {4700,2900,1450,560,235,100,40,15},
+}
+local pools={}
+for id,s in ipairs(C.species) do
+    local zone=s.zone
+    local pool=pools[zone] or {total=0}
+    pools[zone]=pool
+    local row=C.spawnWeights[zone]
+    -- New locations without a curated row start from a flatter rarity curve.
+    local weight=if row then assert(row[#pool+1]) else math.max(1,math.round(10000*math.exp(-s.rarity*2.7/zone)))
+    assert(weight>0 and weight%1==0)
+    pool.total+=weight
+    table.insert(pool,{limit=pool.total,id=id})
+end
+function C.spawnKind(zone,randomInteger)
+    local pool=assert(pools[zone])
+    local ticket=randomInteger(1,pool.total)
+    for _,entry in ipairs(pool) do
+        if ticket<=entry.limit then return entry.id end
+    end
+    error("Invalid spawn ticket")
 end
 function C.level(p)
     for i=#C.skill,1,-1 do if p.xp>=C.skill[i][1] then return i end end
     return 1
+end
+-- Training milestones and purchased mannequin finishes can unlock the same effect.
+C.effects={"Калибровка","Искры","Пламя","Сияние","Разряд","Северное сияние"}
+function C.effect(p)
+    local skill=1+math.floor(C.level(p)/2)
+    return math.max(skill,({1,2,3,3,4,5,5,6})[p.dummy])
 end
 function C.range(p) return C.skill[C.level(p)][2] end
 function C.zone(p)
@@ -78,12 +110,50 @@ function C.tier(face)
     for i=#C.frames,1,-1 do if face>=C.frames[i][1] then return i end end
     return 1
 end
-function C.money(n)
-    for i,u in ipairs({"Qi","Qa","T","B","M","K"}) do
-        local unit=1000^(7-i)
-        if n>=unit then return "$"..string.gsub(string.format("%.1f",n/unit),"%.0$","")..u end
+-- Keep small balances numeric. Larger balances travel through JSON and remotes
+-- as integer decimal strings; never convert the whole string to a double.
+local threshold=1e12
+local function digits(n)
+    if type(n)=="string" then
+        assert(n:match("^%d+$") and (#n==1 or n:sub(1,1)~="0"),"Invalid cash")
+        return n
     end
-    return "$"..math.floor(n)
+    assert(type(n)=="number" and n>=0 and n%1==0,"Invalid cash")
+    return string.format("%.0f",n)
+end
+function C.balance(n)
+    local s=digits(n)
+    return if #s<=12 then tonumber(s) else s
+end
+-- All item rates, purchase prices and batch deltas fit safely below 2^53.
+-- Return nil on insufficient funds. Carry/borrow through six-digit limbs.
+function C.adjust(n,delta)
+    assert(delta%1==0 and math.abs(delta)<threshold)
+    if type(n)=="number" and n>=0 and n%1==0 and n<threshold then
+        if n+delta<0 then return nil end
+        if n+delta<threshold then return n+delta end
+        return C.balance(n+delta)
+    end
+    local s=digits(n)
+    local out=""
+    while #s>0 do
+        local v=tonumber(s:sub(-6))+delta
+        delta=math.floor(v/1000000)
+        out=string.format("%06d",v%1000000)..out
+        s=s:sub(1,-7)
+    end
+    if delta<0 then return nil end
+    if delta>0 then out=tostring(delta)..out end
+    return C.balance(out:match("^0*(%d+)$"))
+end
+local units={"K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc"}
+function C.money(n)
+    local s=digits(n)
+    local group=math.floor((#s-1)/3)
+    if group==0 then return "$"..s end
+    local cut=#s-group*3
+    local fraction=s:sub(cut+1,cut+2):gsub("0+$","")
+    return "$"..s:sub(1,cut)..(fraction=="" and "" or "."..fraction)..(units[group] or "e"..group*3)
 end
 function C.count(p,z)
     local n=0

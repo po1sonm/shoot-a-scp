@@ -139,11 +139,11 @@ while C.zone(p)==1 do
     time+=1.2
     focus(-1) complete(-1)
     training+=1
-    test(training<=22 and p.xp==10*training,"practice only")
+    test(training<=160 and p.xp==10*training,"practice only")
 end
 G.drill(1,false)
 test(not G.track(1,"begin",-1,time+1,token+1,true),"not in practice")
-test(C.zone(p)==2 and C.range(p)==257 and training==22,"unlocked")
+test(C.zone(p)==2 and C.range(p)==257 and training==160,"unlocked")
 print("Conservative route:",photos,"captures,",training,"drills,",ticks,"income ticks,",p.xp,"XP, cash",p.cash)
 act("collect",1,time,true)
 act("collect",1,time,false)
@@ -161,7 +161,7 @@ act("camera",1,time,true)
 test(C.zone(p)==2 and C.range(p)==257,"downgrade")
 act("camera",5,time,true)
 -- Endgame boundary tests, separate from the economy simulation.
-p.cash=1e7 p.xp=5000
+p.cash=3e7 p.xp=80000
 for i=6,#C.cameras do act("camera",i,time,true) end
 for i=2,#C.pens do act("capacity",1,time,true) end
 for i=2,#C.dummy do act("dummy",1,time,true) end
