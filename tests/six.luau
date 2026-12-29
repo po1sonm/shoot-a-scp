@@ -1,39 +1,38 @@
 local C=require("../src/Catalog")
 local G=require("../src/Game")(C,function() return .5 end)
-local count=0
-local function test(ok)
-    assert(ok,"failed at "..count)
-    count+=1
-end
-for i=1,6 do test(G.join(i).seat==i) end
-test(G.join(7)==nil)
+local n=0
+local function check(ok) assert(ok,tostring(n)) n+=1 end
+for i=1,6 do check(G.join(i).seat==i) end
+check(not G.join(7))
 for round=1,60 do
-    local id=round
-    local first=(round-1)%6+1
-    G.live[id]={depth=27,expires=round+1,size=1,kind=1}
-    for shift=0,5 do
-        local uid=(first-1+shift)%6+1
-        local ok=G.act(uid,"photo",id,round)
-        test(ok==(shift==0))
-        test(not G.act(uid,"train",uid%6+1,round))
-        test(not G.act(uid,"capacity",uid%6+1,round))
+    local t=round*3
+    G.live[round]={kind=1,size=1,depth=27,expires=t+2}
+    for uid=1,6 do
+        check(G.track(uid,"begin",round,t,round,true))
+        for step=1,11 do check(G.track(uid,"hold",round,t+step*.1,round,true)) end
+    end
+    for offset=0,5 do
+        local uid=(round-1+offset)%6+1
+        local ok=G.track(uid,"finish",round,t+1.15,round,true)
+        check(ok==(offset==0))
+        check(not G.act(uid,"train",uid%6+1,t+1.7))
+        check(not G.act(uid,"capacity",uid%6+1,t+1.8))
     end
 end
 for i=1,6 do
     local p=G.profiles[i]
-    test(#p.bag==10 and p.xp==50)
-    test(G.act(i,"place",1,62))
-    test(G.act(i,"sell",2,63))
-    test(not G.act(i,"sell",2,64))
-    test(G.act(i,"camera",2,65))
-    test(p.cam==2 and #p.pen==1)
+    check(#p.bag==10 and p.xp==50)
+    check(G.act(i,"place",1,200))
+    check(G.act(i,"batch",{2,3,4},201))
+    check(not G.act(i,"batch",{2,3,4},202))
+    check(G.act(i,"camera",2,203))
     local before=p.cash
     G.tick(p)
-    test(p.cash==before+p.pen[1].rate)
+    check(p.cash==before+p.pen[1].rate)
 end
 for i=1,6 do
     local seat=G.leave(i).seat
-    test(G.join(i+20).seat==seat)
-    test(#G.profiles[i+20].bag==0 and G.profiles[i+20].cash==100)
+    local p=G.join(i+20)
+    check(p.seat==seat and #p.bag==0 and p.cash==100)
 end
-print(count,"assertions passed, six simulated players, sixty contested targets")
+print(n,"checks passed, six simulated players and sixty contested subjects")

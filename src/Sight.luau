@@ -6,7 +6,20 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local tween=game:GetService("TweenService")
     local actions=game:GetService("ContextActionService")
     local run=game:GetService("RunService")
-    local S={active=false}
+    local S={active=false,busy=false}
+    local developing=require(game.ReplicatedStorage.Develop)(gui,K,C,anchor)
+    local wild=require(game.ReplicatedStorage.Wild)(K,C,profile)
+    local token,lockedTarget,start,lastSample,pending=0,nil,0,0,false
+    local touch,pressed,consumed=nil,false,false
+    local V=Vector2.new
+    local function cancel()
+        if lockedTarget then send("cancel") end
+        lockedTarget=nil
+    end
+    local function release()
+        cancel()
+        pressed=false consumed=false touch=nil
+    end
     local root=anchor(0,.5)
     local top=anchor(.5,0)
     local exit=anchor(1,0)
@@ -14,11 +27,46 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local distance,axis,side,blend,retreat=0,0,0,0,false
     local init=true
     local old,oldFov,limit,beam,wall,locked,previous
+    local overlay=K.new(gui,"Frame",0,0,0,0)
+    overlay.Size=UDim2.fromScale(1,1)
+    overlay.ZIndex=0
+    local function line(parent,x,y,w,h)
+        local b=K.new(parent,"Frame",0,0,0,0)
+        b.BackgroundTransparency=.06 b.BackgroundColor3=Color3.new(1,1,1)
+        b.Position=x b.Size=y
+        K.round(b,2) K.line(b,1.5)
+        return b
+    end
+    for i=0,3 do
+        local x,y=i%2,math.floor(i/2)
+        line(overlay,UDim2.new(x,x==0 and 21 or -71,y,y==0 and 19 or -22),UDim2.fromOffset(50,3))
+        line(overlay,UDim2.new(x,x==0 and 21 or -24,y,y==0 and 19 or -69),UDim2.fromOffset(3,50))
+        local shade=K.new(overlay,"Frame",0,0,0,0)
+        shade.Size=i%2==0 and UDim2.fromScale(.11,1) or UDim2.fromScale(1,.13)
+        shade.Position=UDim2.fromScale(i==2 and .89 or 0,i==3 and .87 or 0)
+        shade.BackgroundColor3=Color3.fromRGB(12,18,44) shade.BackgroundTransparency=.69
+        local grad=Instance.new("UIGradient",shade) grad.Rotation=i*90 grad.Transparency=NumberSequence.new(0,1)
+    end
+    local frame=K.new(aim,"Frame",0,0,0,0)
+    frame.AnchorPoint=V(.5,.5)
+    local brackets={}
+    for i=0,3 do
+        local x,y=i%2,math.floor(i/2)
+        table.insert(brackets,line(frame,UDim2.new(x,-x*21,y,-y*3),UDim2.fromOffset(21,3)))
+        table.insert(brackets,line(frame,UDim2.new(x,-x*3,y,-y*21),UDim2.fromOffset(3,21)))
+    end
+    local strip=K.panel(frame,0,0,120,10,"191D30",nil,5,nil,true)
+    strip.Position=UDim2.new(0,0,1,12)
+    strip.Size=UDim2.new(1,0,0,10)
+    local fill=K.panel(strip,0,0,0,10,"EDFF7D","4CF97B",4,false,true)
+    local info=K.label(frame,0,0,218,31,"",19)
+    info.Position=UDim2.new(.5,-109,1,28)
     local function visible(v)
+        overlay.Visible=v
         for _,b in {root,top,exit,aim} do b.Visible=v end
     end
     visible(false)
-    local title=K.label(top,-400,32,800,68,"Снимайте SCP!",46)
+    local title=K.label(top,-400,23,800,59,"Зажми ЛКМ и веди SCP",35)
     local track=K.panel(root,66,-146,23,292,"FFB372","DD1416",12)
     local dot=K.icon(track,"Camera",-13,264,50)
     local count=K.label(root,6,222,148,35,"",22)
@@ -34,6 +82,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     key(-221,"W",1) key(160,"S",-1)
     local function leave(back)
         if not S.active then return end
+        release()
         S.active=false
         retreat=true axis=0
         visible(false) hud(true)
@@ -62,7 +111,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         if wall then wall:Destroy() beam:Destroy() end
         wall=plane(19,38,.9) beam=plane(.4,.7,.1)
         local bb=Instance.new("BillboardGui")
-        bb.Size=UDim2.fromOffset(420,36) bb.StudsOffsetWorldSpace=Vector3.new(0,-11,0)
+        bb.Size=UDim2.fromOffset(420,36) bb.StudsOffsetWorldSpace=Vector3.new(0,-4,0)
         bb.AlwaysOnTop=false bb.Parent=wall
         K.label(bb,0,0,420,36,"Максимальная дальность • "..limit.." м",23,"FF4844")
     end
@@ -75,37 +124,76 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         cam.CameraType=Enum.CameraType.Scriptable
         actions:BindActionAtPriority("PhotoHold",function() return Enum.ContextActionResult.Sink end,false,3100,unpack(Enum.PlayerActions:GetEnumItems()))
         input.MouseIconEnabled=false
+        consumed=false
         boundary()
     end
-    local function target(point)
-        local ray=cam:ScreenPointToRay(point.X,point.Y)
-        local best,score,hit=nil,math.huge,nil
+    local function nearest(xy,r)
+        local best,score=nil,math.huge
         for _,m in workspace.Patrol.Targets:GetChildren() do
-            local core=m.PrimaryPart
-            if not core then continue end
-            local along=(core.Position-ray.Origin):Dot(ray.Direction)
-            if along<=0 then continue end
-            local q=ray.Origin+ray.Direction*along
-            local d=(core.Position-q).Magnitude
-            local ratio=d/math.clamp(core.Size.Magnitude*.52,2.3,4.2)
-            if ratio<1 and ratio<score then best=m hit=q score=ratio end
+            if not m.PrimaryPart or (m:GetAttribute("Depth") or math.huge)>limit then continue end
+            local point,on=cam:WorldToViewportPoint(m.PrimaryPart.Position)
+            local err=(V(point.X,point.Y)-xy).Magnitude
+            if on and err<=math.min(r,cam.ViewportSize.Y*7/math.max(point.Z,1)) and err<score then best=m score=err end
         end
-        return best,hit
+        return best
     end
-    local function fire(pt)
-        if not S.active then return end
-        local m,q=target(pt)
-        if not m then notice("Промах") return end
-        if m:GetAttribute("Depth")>limit then notice("Вне дальности") return end
-        send("photo",tonumber(m.Name),q)
+    local function sample(op,xy)
+        local ray=cam:ViewportPointToRay(xy.X,xy.Y)
+        send(op,tonumber(lockedTarget.Name),{token=token,origin=cam.CFrame.Position,direction=ray.Direction})
+    end
+    local function follow(xy)
+        local spec=C.cameras[profile().cam]
+        local radius=cam.ViewportSize.Y*spec.radius
+        local now=os.clock()
+        if lockedTarget and (not lockedTarget.Parent or not lockedTarget.PrimaryPart) then
+            cancel() consumed=true
+        end
+        local m=lockedTarget or nearest(xy,radius)
+        if m then
+            local pt,on=cam:WorldToViewportPoint(m.PrimaryPart.Position)
+            local projected=V(pt.X,pt.Y)
+            if pressed then xy=xy:Lerp(projected,spec.assist) end
+            if not on or (projected-xy).Magnitude>math.min(radius,cam.ViewportSize.Y*7/math.max(pt.Z,1)) then
+                cancel() consumed=true m=nil
+            end
+        end
+        local progress=0
+        if pressed and not consumed and not pending and m and blend>=.99 then
+            if not lockedTarget then
+                token+=1 lockedTarget=m start=now lastSample=now
+                sample("begin",xy)
+            end
+            progress=math.clamp((now-start)/spec.focus,0,1)
+            if progress>=1 then
+                pending=true consumed=true
+                sample("finish",xy)
+                lockedTarget=nil
+                local sent=token
+                task.delay(3,function() if pending and token==sent then pending=false notice("Повторите снимок") end end)
+            elseif now-lastSample>=C.capture.sample then
+                lastSample=now sample("hold",xy)
+            end
+        end
+        local tint=if lockedTarget or pending then "66FF82" elseif m then "FFEB50" else "FFFFFF"
+        for _,b in brackets do b.BackgroundColor3=Color3.fromHex(tint) end
+        info.Text=if pending then "СНИМОК" elseif consumed then "Отпусти ЛКМ" elseif lockedTarget then math.floor(progress*100).."%" elseif m then "В кадре" else "Готово"
+        fill.Size=UDim2.fromScale(if pending then 1 else progress,1)
+        frame.Size=UDim2.fromOffset(radius*2,radius*2)
+        local rel=xy-game:GetService("GuiService"):GetGuiInset()
+        aim.Position=UDim2.fromOffset(rel.X,rel.Y)
     end
     input.InputBegan:Connect(function(i,used)
-        if used or not S.active then return end
+        if used or not S.active or S.busy then return end
         if i.KeyCode==Enum.KeyCode.E then leave(true)
-        elseif i.UserInputType==Enum.UserInputType.MouseButton1 then fire(i.Position)
-        elseif i.KeyCode==Enum.KeyCode.Space then fire(cam.ViewportSize/2) end
+        elseif not pressed and (i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) then
+            pressed=true consumed=false
+            if i.UserInputType==Enum.UserInputType.Touch then touch=i end
+        end
     end)
-    input.TouchTap:Connect(function(pts,used) if not used then fire(pts[1]) end end)
+    input.InputEnded:Connect(function(i)
+        if i==touch or i.UserInputType==Enum.UserInputType.MouseButton1 then release() end
+    end)
+    input.WindowFocusReleased:Connect(release)
     local function held(k) return input:IsKeyDown(Enum.KeyCode[k]) and 1 or 0 end
     run.RenderStepped:Connect(function(dt)
         if not gui.Enabled then return end
@@ -121,7 +209,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         local inside=pos.Z>0 and pos.Z<=6.35 and math.abs(pos.X)<=48 and math.abs(pos.Y-11)<5
         if not inside then leave(false) retreat=false return end
         if not S.active and not retreat and not menu() then enter(hum) end
-        if not S.active then return end
+        if not S.active or S.busy then return end
         if C.range(profile())~=limit then boundary() end
         distance=math.clamp(distance+(axis+held("W")-held("S"))*C.speed*dt,0,math.max(0,limit-27))
         side=math.clamp(side+(held("D")-held("A"))*dt*24,-26,26)
@@ -132,22 +220,23 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         cam.FieldOfView=oldFov+(68-oldFov)*ease
         dot.Position=UDim2.fromOffset(-13,264-264*distance/math.max(1,limit-27))
         count.Text=math.floor(distance).." / "..limit.." м"
-        local xy=if input.MouseEnabled then input:GetMouseLocation() else cam.ViewportSize/2
+        local xy=if touch then V(touch.Position.X,touch.Position.Y) elseif input.MouseEnabled then input:GetMouseLocation() else cam.ViewportSize/2
         if blend<1 or xy.X<=1 or xy.Y<=1 or xy.X>=cam.ViewportSize.X-1 or xy.Y>=cam.ViewportSize.Y-1 then xy=cam.ViewportSize/2 end
-        local rel=xy-game:GetService("GuiService"):GetGuiInset()
-        aim.Position=UDim2.fromOffset(rel.X,rel.Y)
+        follow(xy)
     end)
-    function S.flash(item)
-        local f=K.new(gui,"Frame",0,0,0,0)
-        f.Size=UDim2.fromScale(1,1) f.BackgroundTransparency=.12 f.BackgroundColor3=Color3.new(1,1,1) f.ZIndex=15
-        tween:Create(f,TweenInfo.new(.25),{BackgroundTransparency=1}):Play()
-        game:GetService("Debris"):AddItem(f,.3)
-        local s=C.species[item.kind]
-        local t=s.name.."   •   "..C.mutations[item.mut][1].."   +"..C.money(item.rate).."/с"
-        if S.active then
-            title.Text=t title.TextColor3=Color3.fromHex("B3FF60")
-            task.delay(1.4,function() if title.Text==t then title.Text="Снимайте SCP!" title.TextColor3=Color3.new(1,1,1) end end)
-        else notice(t) end
+    function S.miss(msg,n)
+        if n~=token then return end
+        lockedTarget=nil pending=false consumed=pressed
+        notice(msg)
     end
+    function S.flash(item,refresh)
+        pending=false S.busy=true
+        visible(false) input.MouseIconEnabled=true
+        developing.show(item,function()
+            S.busy=false refresh()
+            if S.active then visible(true) input.MouseIconEnabled=false end
+        end)
+    end
+    S.effects=developing.effects
     return S
 end

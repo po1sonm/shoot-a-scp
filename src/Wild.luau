@@ -1,0 +1,124 @@
+return function(K,C,profile)
+    local run=game:GetService("RunService")
+    local tween=game:GetService("TweenService")
+    local targets=workspace:WaitForChild("Patrol"):WaitForChild("Targets")
+    local zone=C.zones[2]
+    local H=Color3.fromHex
+    local models={}
+    local curtains={}
+    local function mist(y,z,size)
+        local b=Instance.new("Part")
+        b.Name="Haze" b.Color=H(zone[3]) b.Material=Enum.Material.SmoothPlastic
+        b.Anchored=true b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
+        b.Size=size b.Position=Vector3.new(0,y,-z) b.Transparency=1 b.Parent=workspace
+        return b
+    end
+    for i=1,5 do
+        curtains[i]=mist(14,C.length+i*7,Vector3.new(96,29,.05))
+    end
+    local open=false
+    local function mask(m,v)
+        for _,part in m:GetDescendants() do
+            if part:IsA("BasePart") then
+                if v==1 then part.LocalTransparencyModifier=1
+                else tween:Create(part,TweenInfo.new(.65),{LocalTransparencyModifier=0}):Play() end
+            end
+        end
+    end
+    local function add(m)
+        if not m.PrimaryPart or models[m] then return end
+        local depth=m:GetAttribute("Depth")
+        local tone=m:GetAttribute("Tone")
+        if not depth or not tone then return end
+        local dark=depth>C.length and not open
+        local tag=Instance.new("BillboardGui")
+        tag.Name="Unknown" tag.Size=UDim2.fromOffset(110,45)
+        tag.StudsOffsetWorldSpace=Vector3.new(0,3.8,0)
+        tag.MaxDistance=106 tag.Parent=m.PrimaryPart
+        tag.Enabled=not dark
+        local d={label=tag,depth=depth}
+        models[m]=d
+        for j,txt in {"???","$???/s"} do
+            local l=K.label(tag,0,(j-1)*21,110,22,txt,j==1 and 17 or 15,C.rarity[tone][2])
+            if tone==7 then l.UIStroke.Color=H("DBBDFF") end
+            if tone==8 then
+                l.TextColor3=Color3.new(1,1,1)
+                local g=Instance.new("UIGradient",l)
+                g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,H("FF87FA")),ColorSequenceKeypoint.new(.5,H("77FEFF")),ColorSequenceKeypoint.new(1,H("FFE676"))})
+                tween:Create(g,TweenInfo.new(1.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Rotation=210}):Play()
+            end
+        end
+        if dark then
+            mask(m,1)
+            d.blur=mist(3,depth,Vector3.new(5,5,4))
+            d.blur.Shape=Enum.PartType.Ball d.blur.Color=H("9A6037") d.blur.Transparency=.56
+        end
+    end
+    targets.ChildRemoved:Connect(function(m)
+        local d=models[m]
+        if d and d.blur then d.blur:Destroy() end
+        models[m]=nil
+    end)
+    local function gate(unlocked)
+        open=unlocked
+        for _,b in curtains do
+            tween:Create(b,TweenInfo.new(.8),{Transparency=unlocked and 1 or 1-zone.haze*.64}):Play()
+        end
+        for m,d in models do
+            if d.depth<=C.length then continue end
+            if d.blur then d.blur:Destroy() end
+            d.label:Destroy() models[m]=nil
+            if unlocked then mask(m,0) end
+        end
+    end
+    gate(false)
+    -- Separate padded home cells keep even the largest neighbours apart.
+    local pets={}
+    local pens=workspace.Patrol.Pens
+    local function watch(m)
+        if not m:IsA("Model") or not m:GetAttribute("Home") then return end
+        local rng=Random.new(m:GetAttribute("Seed"))
+        pets[m]={home=m:GetAttribute("Home"),span=m:GetAttribute("Roam"),rng=rng,
+            start=0,delay=rng:NextNumber(.1,2),dest=CFrame.identity}
+    end
+    pens.DescendantAdded:Connect(watch)
+    pens.DescendantRemoving:Connect(function(m) pets[m]=nil end)
+    for _,m in pens:GetDescendants() do watch(m) end
+    local function wander()
+        local now=os.clock()
+        local viewer=workspace.CurrentCamera.CFrame.Position
+        for m,d in pets do
+            if (d.home.Position-viewer).Magnitude>120 then continue end
+            if now>=d.start+d.delay then
+                local r=d.rng
+                d.from=d.dest
+                local a=r:NextNumber(-math.pi,math.pi)
+                local at=Vector3.new(math.cos(a),0,math.sin(a))*r:NextNumber(.2,1)*d.span
+                local diff=at-d.from.Position
+                local yaw=if r:NextNumber()<.55 then r:NextNumber(-1,1) else math.atan2(-diff.X,-diff.Z)
+                d.dest=CFrame.new(at)*CFrame.Angles(0,yaw,0)
+                d.start=now d.time=r:NextNumber(1.4,3.6) d.delay=d.time+r:NextNumber(.6,3.8)
+                d.still=false
+            end
+            if d.from and not d.still then
+                local u=math.min(1,(now-d.start)/d.time)
+                m:PivotTo(d.home*d.from:Lerp(d.dest,u*u*(3-2*u)))
+                d.still=u==1
+            end
+        end
+    end
+    local elapsed=0
+    run.Heartbeat:Connect(function(dt)
+        elapsed+=dt
+        if elapsed<.065 then return end
+        elapsed=0
+        wander()
+        local p=profile()
+        if p and (C.zone(p)>1)~=open then gate(not open) end
+        for _,m in targets:GetChildren() do
+            if not models[m] then add(m) end
+            local d=models[m]
+            if d and d.blur and m.PrimaryPart then d.blur.Position=m.PrimaryPart.Position end
+        end
+    end)
+end

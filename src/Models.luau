@@ -34,6 +34,22 @@ function A.camera(i)
     if i>=2 then b("Strap",1.08,0,0,.23,1.22,.97,c) end
     if i>=3 then b("Sensor",-.83,.82,0,.44,.43,.6,"29243D") end
     if i==4 then for _,s in {-1,1} do b("Fin",s*.9,1.05,0,.28,.73,.4,"FFE456").CFrame*=CFrame.Angles(0,0,-s*.46) end end
+    if i>=5 then
+        for _,s in {-1,1} do
+            b("TripodRail",s*.95,-.65,-.25,.23,.23,1.46,c)
+            b("AimLED",s*.95,-.65,-1,.18,.18,.13,"7AFFFF",true)
+        end
+    end
+    if i>=7 then
+        b("Antenna",-.86,1.26,0,.14,.95,.14,"292638")
+        b("Beacon",-.86,1.8,0,.23,.21,.23,c,true)
+    end
+    if i>=9 then
+        for k=1,8 do
+            local a=k*math.pi/4
+            b("Facet",-.12+math.cos(a)*.7,math.sin(a)*.7,-1.27,.29,.28,.47,c,true).CFrame*=CFrame.Angles(0,0,a)
+        end
+    end
     return m
 end
 function A.creature(i,mut)

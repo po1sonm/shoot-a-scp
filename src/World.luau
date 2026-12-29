@@ -58,7 +58,7 @@ local function wall(x,y,z,i,side,zid)
     part(map,"Cliff",x,y+12,z,12,26,12,brown,true)
     for k=-1,1 do
         local h=8+((i*7+k*5)%9)
-        part(map,"Turf",x-side*.3,y+31-h/2,z+4*k,12.8,h,4,green[(i+k)%3+1],true)
+        part(map,"Turf",x-side*.3,y+31-h/2,z+4*k,12.65,h,3.998,green[(i+k)%3+1],true)
     end
     local dy=(i%3)*2
     part(map,"Terrace",x+4*side,y+32+dy/2,z,14,2+dy,12,green[2],true)
@@ -75,20 +75,18 @@ for _,s in {-1,1} do
     for j=0,6 do wall(114*s,6,j*12+6,j,s,1) end
     for j=0,4 do
         local x=s*(54+j*12)
-        part(map,"Return",x,18,-6,12,32,12,"985C47",true)
+        part(map,"Return",x,17.96,-5.96,11.98,31.86,11.92,"985C47",true)
         part(map,"Edge",x,32,-5,12,12+j%3*3,11,"79DC20",true)
     end
 end
-part(map,"Launch",0,6.9,3,96,2,6,"FFA923",true)
-part(map,"Strip",0,7.96,6,96,.16,.34,"FFF8AE",false,true)
-part(map,"PhotoRail",0,12,0,96,28,.4,"FFFFFF",true).Transparency=1
-for step=1,4 do part(map,"Step",0,6.05+step*.19,10.5-step,96,step*.38,1,step%2==0 and "FFC52D" or "FF9216",true) end
+part(map,"Launch",0,7.35,3,96,2.70,6,"FFA923",true)
+part(map,"Strip",0,8.77,6,96,.16,.34,"FFF8AE",false,true)
+part(map,"PhotoRail",0,19,0,96,40,.4,"FFFFFF",true).Transparency=1
+for step=1,6 do part(map,"Step",0,6.01+step*.214,12.5-step,96,step*.428,1,step%2==0 and "FFC52D" or "FF9216",true) end
 for x=-42,42,12 do for _,s in {-1,1} do
-    part(map,"Arrow",x+s*.87,7.96,3,.72,.1,2.8,"FFFFFF",false,true).CFrame*=CFrame.Angles(0,s*.75,0)
+    part(map,"Arrow",x+s*.87,8.77,3,.72,.1,2.8,"FFFFFF",false,true).CFrame*=CFrame.Angles(0,s*.75,0)
 end end
-for _,side in {-1,1} do
-    for j=1,18 do tree(53*side,31,-j*23,1+(j%3)*.35,j%3==1 and 2 or 1) end
-end
+
 for i,zdef in ipairs(C.zones) do
     local start=(i-1)*C.length
     floor(-start-C.length,-start,-48,48,zdef[3],if i==1 then "91F11C" else "FFDC36",0)
@@ -144,19 +142,9 @@ for j=-4,4 do
 end
 part(booth,"Shop",-58,12,16,1,1,1,"FFFFFF").Transparency=1
 local npc=group(world,"Scout")
-part(npc,"Stand",42,6.25,11,7,.5,7,"FFBF24",true)
-part(npc,"Coat",42,9.7,11,2.6,2.9,1.7,"222245",true)
-part(npc,"Hunter",42,12,11,2,2,2,"FFD791")
-for _,s in {-1,1} do
-    part(npc,"Boot",42+s*.7,7.6,11,1.16,2.2,1.45,"283155")
-    part(npc,"Arm",42+s*1.75,9.6,11,.9,2.5,1.3,"38305D").CFrame*=CFrame.Angles(0,0,s*.2)
-    part(npc,"Eye",42+s*.43,12,12,.55,.47,.2,"121329")
-    part(npc,"Glint",42+s*.43,12.09,12.12,.18,.15,.07,"FFFFFF")
-end
-part(npc,"Scarf",42,10.95,11,2.72,.58,2.1,"FF5334")
-part(npc,"Hat",42,13,11,3.4,.38,3.4,"F39A14")
-part(npc,"Crown",42,13.5,11,2.3,.8,2.3,"FFC32C")
-part(npc,"Badge",42,13.48,12.2,.56,.56,.25,"FFFCAB",false,true)
+part(npc,"Stand",42,6.25,16,7,.5,7,"FFBF24",true)
+part(npc,"Hunter",42,12.5,16,.25,.25,.25,"FFFFFF").Transparency=1
+part(booth,"Mat",-58,7.2,9,5,2.4,1.95,"B5682A",true)
 for _,s in {-1,1} do for j=1,3 do tree(s*(72+10*j),6,8+(j%2)*9,1.6,j==2 and 2 or 1) end end
 for _,p in pens:GetChildren() do
     local x=p.Pad.CFrame.Position.X
@@ -168,7 +156,7 @@ for _,p in pens:GetChildren() do
             part(p,"Cap",x+s*15,9.8,side==1 and 52 or 78,1.24,.5,1.24,"FFDD77")
         end
     end
-    for i=1,5 do part(p,"Path",x,6.06,39+i*2.35,6.5,.12,2,i%2==0 and "FFE2A7" or "FFCB84") end
+    for i=1,5 do part(p,"Path",x,6.065,38.7+i*2.3,6.5,.12,2,i%2==0 and "FFE2A7" or "FFCB84") end
 end
 for _,s in {-1,1} do
     part(booth,"Lamp",-58+s*7,15.3,16,1.4,1.4,1.4,"FFFF9B",false,true)

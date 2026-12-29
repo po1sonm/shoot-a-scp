@@ -35,6 +35,7 @@ local owners={}
 local function state(pl,msg,item,menu)
     event:FireClient(pl,G.profiles[pl.UserId],msg,item,menu)
 end
+require(R.Staff)(world)
 tag(world.Kiosk.Shop,"МАГАЗИН")
 prompt(world.Kiosk.Shop,"Выбрать камеру",function(pl) state(pl,nil,nil,"Камеры") end)
 tag(world.Scout.Hunter,"★ Следопыт")
@@ -79,10 +80,30 @@ local function garden(pl,p)
     end)
     for j,v in p.pen do
         local m=A.creature(v.kind,v.mut)
+        local cols=math.clamp(math.ceil(math.sqrt(#p.pen*1.25)),2,6)
+        local rows=math.ceil(#p.pen/cols)
+        local dx,dz=28/cols,23/rows
+        local spacing=math.min(dx,dz)
         m:ScaleTo(v.size)
-        m:PivotTo(pen.Pad.CFrame*CFrame.new((j-1)%4*7-10.5,2,math.floor((j-1)/4)*10-5)*CFrame.Angles(0,math.pi,0))
+        local _,extent=m:GetBoundingBox()
+        local radius=Vector2.new(extent.X,extent.Z).Magnitude/2
+        local factor=math.min(1,spacing*.33/radius)
+        if factor<1 then m:ScaleTo(m:GetScale()*factor) end
+        local cf,size=m:GetBoundingBox()
+        local foot=m:GetPivot().Y-cf.Y+size.Y/2
+        local x=((j-1)%cols-(cols-1)*.5)*dx
+        local z=(math.floor((j-1)/cols)-(rows-1)*.5)*dz
+        local home=pen.Pad.CFrame*CFrame.new(x,foot+.08,z)
+        m:PivotTo(home)
+        m:SetAttribute("Home",home)
+        m:SetAttribute("Roam",math.min(2.4,spacing*.14))
+        m:SetAttribute("Seed",v.id+37*p.seat)
         m.Parent=stock
-        tag(m.PrimaryPart,"+"..C.money(v.rate).."/с")
+        local caption=tag(m.PrimaryPart,C.species[v.kind].name.." • "..C.rarity[C.species[v.kind].rarity][1].."\n+"..C.money(v.rate).."/с")
+        caption.TextSize=14
+        caption.TextColor3=Color3.fromHex(C.rarity[C.species[v.kind].rarity][2])
+        caption.Parent.MaxDistance=math.clamp(spacing*4,15,36)
+        caption.Parent.StudsOffset=Vector3.new(0,size.Y*.6+.5,0)
     end
 end
 local function lift(char,on)
@@ -146,10 +167,10 @@ local function join(pl)
     busy[id]=true
     local ok,data=pcall(P.read,id)
     busy[id]=nil
-    if pl.Parent~=Players then return end
-    if not ok then pl:Kick("Не удалось загрузить профиль") return end
+    if pl.Parent~=Players then pcall(P.release,id) return end
+    if not ok then pcall(P.release,id) pl:Kick("Профиль занят или временно недоступен") return end
     local p=G.join(id,data)
-    if not p then pl:Kick("Все шесть загонов заняты") return end
+    if not p then pcall(P.release,id) pl:Kick("Все шесть загонов заняты") return end
     garden(pl,p)
     local function spawnChar(char)
         local root=char:WaitForChild("HumanoidRootPart",10)
@@ -168,10 +189,10 @@ end
 Players.PlayerAdded:Connect(join)
 for _,pl in Players:GetPlayers() do task.spawn(join,pl) end
 
-local function save(id,p)
+local function save(id,p,final)
     while saving[id] do task.wait() end
     saving[id]=true
-    local ok,err=pcall(P.write,id,p)
+    local ok,err=pcall(P.write,id,p,final)
     saving[id]=nil
     if not ok then warn(err) end
 end
@@ -183,11 +204,11 @@ Players.PlayerRemoving:Connect(function(pl)
         if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
         board(pen.DummySign,"МАНЕКЕН") board(pen.PenSign,"ЗАГОН")
         owners[pen.Name].Text="Свободно"
-        save(pl.UserId,p)
+        save(pl.UserId,p,true)
     end
 end)
 game:BindToClose(function()
-    for id,p in G.profiles do task.spawn(save,id,p) end
+    for id,p in G.profiles do task.spawn(save,id,p,true) end
     while next(saving) do task.wait() end
 end)
 local targets=Instance.new("Folder")
@@ -207,7 +228,7 @@ local function spawnTarget(lane)
     
     model.Name=tostring(serial)
     model:SetAttribute("Depth",depth)
-    model:SetAttribute("Kind",kind)
+    model:SetAttribute("Tone",C.species[kind].rarity)
     local duration=math.random(10,16)
     local start=workspace:GetServerTimeNow()-math.random()*duration*.45
     model:SetAttribute("Start",start)
@@ -218,37 +239,74 @@ local function spawnTarget(lane)
     G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model}
 end
 for i=1,16 do spawnTarget(i) end
+local function atDeck(pos)
+    return math.abs(pos.X)<=48 and pos.Z>0 and pos.Z<=6.35 and math.abs(pos.Y-11)<5
+end
+local function checkSample(p,t,sample,root)
+    if not t or not atDeck(root.Position) or not root.Parent:FindFirstChild("Camera") then return false end
+    local o,d=sample.origin,sample.direction
+    if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
+    local spec=C.cameras[p.cam]
+    if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
+        and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
+    local delta=t.model.PrimaryPart.Position-o
+    local along=delta:Dot(d)
+    local r=math.min(11,along*spec.radius*1.35)
+    return along>0 and (delta-d*along).Magnitude<=r+1.7
+end
+local function award(pl,target)
+    local camera=pl.Character:FindFirstChild("Camera")
+    if camera and camera:FindFirstChild("Flash") then
+        local light=Instance.new("PointLight")
+        light.Brightness=7 light.Range=10 light.Parent=camera.Flash
+        game:GetService("Debris"):AddItem(light,.14)
+    end
+    target.model:Destroy()
+    task.delay(1,spawnTarget,target.lane)
+end
+local limits={}
+Players.PlayerRemoving:Connect(function(pl) limits[pl]=nil end)
 event.OnServerEvent:Connect(function(pl,op,id,aim)
-    local p=G.profiles[pl.UserId]
+    local uid=pl.UserId
+    local p=G.profiles[uid]
     local now=workspace:GetServerTimeNow()
-    if not p or now-(last[pl] or 0)<.09 or type(op)~="string" then return end
-    last[pl]=now
-    if op=='sync' then state(pl) return end
+    if not p or type(op)~="string" then return end
+    local q=limits[pl] or {since=now,n=0}
+    if now-q.since>=1 then q={since=now,n=0} end
+    limits[pl]=q q.n+=1
+    if q.n>40 then G.cancel(uid) return end
+    if op=="cancel" then G.cancel(uid) return end
+    if op=="sync" then
+        if now-(last[pl] or 0)>.25 then state(pl) last[pl]=now end
+        return
+    end
     local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+    local hum=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
+    if not root or not hum or hum.Health<=0 then G.cancel(uid) return end
+    if op=="begin" or op=="hold" or op=="finish" then
+        if type(aim)~="table" or type(id)~="number" or id%1~=0 then G.cancel(uid) return end
+        local t=G.live[id]
+        local ok,msg,item=G.track(uid,op,id,now,aim.token,checkSample(p,t,aim,root))
+        if item then award(pl,t) state(pl,msg,item)
+        elseif not ok and (op~="hold" or not q.failed) then
+            q.failed=true event:FireClient(pl,"miss",msg,aim.token)
+        elseif ok then q.failed=false end
+        return
+    end
+    if now-(last[pl] or 0)<.08 or op=="photo" then return end
+    last[pl]=now
     if op=="quest" and (root.Position-world.Scout.Stand.Position).Magnitude>16 then state(pl,"Подойди к следопыту") return end
     if op=="back" or op=="home" or op=="launch" or op=="scout" then
-        local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) elseif op=="home" then Vector3.new((p.seat-3.5)*34,10,34) elseif op=="scout" then Vector3.new(42,10,18) else Vector3.new((p.seat-3.5)*6,11,4)
+        G.cancel(uid)
+        local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) elseif op=="home" then Vector3.new((p.seat-3.5)*34,10,34) elseif op=="scout" then Vector3.new(42,10,23) else Vector3.new((p.seat-3.5)*6,12,4)
         pl.Character:PivotTo(if op=="home" then CFrame.lookAt(pos,pos+Vector3.zAxis) else CFrame.new(pos))
         return
     end
-    local target=type(id)=="number" and G.live[id]
-    if op=="photo" then
-        if not target or typeof(aim)~="Vector3" or not ((aim-target.model.PrimaryPart.Position).Magnitude<=4.6) then state(pl,"Промах") return end
-        if math.abs(root.Position.X)>48 or root.Position.Z>6.35 or root.Position.Z<0 or math.abs(root.Position.Y-11)>6 then state(pl,"Встань на старт") return end
-    end
-    local ok,msg,item=G.act(pl.UserId,op,id,now)
+    if type(id)~="number" and op~="batch" then return end
+    local ok,msg,item=G.act(uid,op,id,now)
     if ok then
-        if op=="photo" then
-            local camera=pl.Character:FindFirstChild("Camera")
-            if camera and camera:FindFirstChild("Flash") then
-                local light=Instance.new("PointLight")
-                light.Brightness=7 light.Range=10 light.Parent=camera.Flash
-                game:GetService("Debris"):AddItem(light,.14)
-            end
-            target.model:Destroy() task.delay(1,spawnTarget,target.lane)
-        elseif op=="place" or op=="take" or op=="dummy" or op=="capacity" then garden(pl,p)
-        elseif op=="camera" then equip(pl.Character,p) end
+        if op=="place" or op=="take" or op=="dummy" or op=="capacity" then garden(pl,p)
+        elseif op=="camera" then equip(pl.Character,p) if atDeck(root.Position) then lift(pl.Character,true) end end
     end
     state(pl,msg,item)
 end)
@@ -258,7 +316,12 @@ local function pose(pl)
     local root=char and char:FindFirstChild("HumanoidRootPart")
     if not root or not char:FindFirstChild("Camera") then return end
     local v=root.Position
-    local on=v.Z>0 and v.Z<=6.35 and math.abs(v.X)<=48 and math.abs(v.Y-11)<5
+    local on=atDeck(v)
+    if not on then G.cancel(pl.UserId) end
+    if v.Z<-.5 or v.Y < -6 or math.abs(v.X)>110 or v.Z>86 then
+        char:PivotTo(CFrame.new(0,10,19))
+        G.cancel(pl.UserId)
+    end
     if poses[char]==on then return end
     poses[char]=on
     if on then root.CFrame=CFrame.new(v) end

@@ -1,0 +1,103 @@
+return function(K,C,card,send,notice,open)
+    local sort,ascending=1,false
+    local chosen={}
+    local position=0
+    local filter=1
+    local names={"Цена","Доход","Редкость"}
+    local function value(it)
+        return if sort==1 then it.price elseif sort==2 then it.rate else C.species[it.kind].rarity
+    end
+    return function(win,p,slot)
+        local items,valid={},{}
+        local sum,count=0,0
+        for n,collection in {p.bag,p.pen} do
+            for _,it in collection do
+                if n==1 and not it.favorite then valid[it.id]=it.price end
+                if filter==1 or filter==n+1 or (filter==4 and it.favorite) then
+                    table.insert(items,{item=it,inPen=n==2})
+                end
+            end
+        end
+        for id in chosen do
+            if valid[id] then sum+=valid[id] count+=1 else chosen[id]=nil end
+        end
+        table.sort(items,function(a,b)
+            local x,y=value(a.item),value(b.item)
+            if x==y then return a.item.id>b.item.id end
+            return if ascending then x<y else x>y
+        end)
+        local box,label,button=K.panel,K.label,K.button
+        local head=box(win,17,93,886,87,"353240","14121A",17,"FFFFFF",true)
+        K.icon(head,"Sell",13,10,66)
+        label(head,94,6,270,29,"Выбрано  "..count,20,nil,true)
+        label(head,94,35,274,46,C.money(sum),30,"8AFF59",true)
+        local function refresh() open("Альбом") end
+        button(head,365,15,146,56,"gray","Сбросить",function() table.clear(chosen) refresh() end,20)
+        button(head,529,13,344,61,count>0 and "lime" or "gray","Продать выбранных",function()
+            if count==0 then notice("Отметь снимки в списке") return end
+            local ids={}
+            for id in chosen do table.insert(ids,id) end
+            local modal=box(win,198,195,524,239,"463B59","191624",24,"FFFFFF")
+            modal.ZIndex=20
+            local block=K.new(win,"TextButton",-900,-900,3000,3000)
+            block.Text="" block.ZIndex=19 block.BackgroundColor3=Color3.new() block.BackgroundTransparency=.5
+            label(modal,0,21,524,54,"Продать "..count.." за "..C.money(sum).."?",32)
+            label(modal,0,84,524,42,"Только отмеченные снимки",20)
+            button(modal,20,143,225,66,"gray","Назад",refresh)
+            button(modal,267,143,232,66,"red","Подтвердить",function()
+                if not modal.Parent then return end
+                send("batch",ids)
+                modal:Destroy() block:Destroy()
+            end)
+        end,23)
+        local tab=({"Все SCP","Альбом","В загоне","Избранное"})[filter]
+        button(win,18,196,201,48,"blue",tab.."  ›",function() filter=filter%4+1 position=0 refresh() end,19)
+        for i,title in names do
+            button(win,232+(i-1)*160,196,149,48,sort==i and "gold" or "gray",title,function()
+                sort=i position=0 refresh()
+            end,19)
+        end
+        button(win,715,196,188,48,"purple",ascending and "По возрастанию" or "По убыванию",function()
+            ascending=not ascending position=0 refresh()
+        end,17)
+        local sc=K.new(win,"ScrollingFrame",11,257,899,371)
+        sc.ScrollBarThickness=7 sc.ScrollBarImageColor3=Color3.new(1,1,1)
+        sc.CanvasSize=UDim2.fromOffset(0,math.max(360,#items*134+10))
+        if #items==0 then
+            K.icon(sc,"Camera",376,7,141)
+            label(sc,0,159,884,53,"Здесь пока нет SCP",31)
+            button(sc,302,238,280,62,"gold","Все питомцы",function() filter=1 position=0 refresh() end)
+        end
+        for j,d in items do
+            local it=d.item
+            local s=C.species[it.kind]
+            local picked=chosen[it.id]
+            local color=C.rarity[s.rarity][2]
+            if s.rarity==7 then color="D3BAFF" end
+            local a=box(sc,6,6+(j-1)*134,884,122,picked and "455640" or "36363F","101117",16,picked and "A3FF53" or "E4E4E4",true)
+            if slot==it.id then position=(j-1)*134 end
+            card(a,10,9,103,103,it.kind,it.mut)
+            label(a,127,7,250,37,s.name,27,color,true)
+            label(a,127,44,287,29,C.rarity[s.rarity][1].."  •  ×"..it.mult,18,nil,true)
+            label(a,127,77,275,35,C.money(it.rate).."/с",24,"87FF54",true)
+            label(a,421,6,174,44,d.inPen and "В загоне" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
+            label(a,618,6,178,44,C.money(it.price),27,"8EFF5E")
+            button(a,359,62,52,46,it.favorite and "gold" or "gray","★",function() send("favorite",it.id) end,22)
+            button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or "В загон",function() send(d.inPen and "take" or "place",it.id) end,20)
+            if valid[it.id] then
+                button(a,606,62,166,46,"red","Продать",function() send("sell",it.id) end,20)
+                button(a,799,38,66,60,picked and "lime" or "gray",picked and "✓" or "○",function()
+                    chosen[it.id]=not picked or nil
+                    refresh()
+                end,29)
+            else
+                label(a,605,58,264,50,d.inPen and "Сначала забери" or "В избранном",18,"FFD981")
+            end
+        end
+        task.defer(function()
+            if not sc.Parent then return end
+            sc.CanvasPosition=Vector2.new(0,position)
+            sc:GetPropertyChangedSignal("CanvasPosition"):Connect(function() position=sc.CanvasPosition.Y end)
+        end)
+    end
+end

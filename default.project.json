@@ -27,12 +27,27 @@
       },
       "Sight": {
         "$path": "src/Sight.luau"
+      },
+      "Develop": {
+        "$path": "src/Develop.luau"
+      },
+      "Wild": {
+        "$path": "src/Wild.luau"
+      },
+      "Pets": {
+        "$path": "src/Pets.luau"
+      },
+      "Staff": {
+        "$path": "src/Staff.luau"
       }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "Game": {
         "$path": "src/Game.luau"
+      },
+      "Lease": {
+        "$path": "src/Lease.luau"
       },
       "Profiles": {
         "$path": "src/Profiles.luau"
