@@ -12,15 +12,31 @@ for _,camera in C.cameras do
     local n=camera[3]
     for tier,band in C.frames do
         local dice=table.create(n,band[1])
-        local clock=T.timeline({dice=dice,tier=tier},C)
+        local clock=T.timeline({dice=dice,tier=tier})
         assert(T.release<T.catch and T.catch<T.shutter and T.shutter<T.roll)
         assert(T.roll<clock.last and clock.last<clock.beam and clock.beam<clock.hit)
         near(clock.film-clock.hit,1)
         near(clock.last,T.firstStop+(n-1)*T.stagger)
         assert(clock.film<clock.transfer and clock.transfer<clock.reveal and clock.reveal<clock.finish)
-        assert(clock.finish<C.returnDelay)
-        local p=1-((band[1]-1)/1000)^n
-        near(clock.odds,math.min(1000000,math.floor(100/p+1e-8)/100))
+        if tier==1 then assert(clock.finish<C.returnDelay) end
+        for kind,species in C.species do
+            local e=C.exposure({kind=kind,tier=tier,dice=dice})
+            assert(e.weight==C.spawnWeights[species.zone][(kind-1)%8+1])
+            local sum=0
+            for _,w in C.spawnWeights[species.zone] do sum+=w end
+            near(e.steps[1].oneIn,sum/e.weight)
+            local target=sum/e.weight/(1-((band[1]-1)/1000)^n)
+            near(e.steps[tier].oneIn,target)
+            local prev=0
+            for i=0,120 do
+                local t=clock.printAt+(clock.reveal-clock.printAt)*i/120
+                local stage,u=T.phase(clock,t)
+                local v=T.dial(e,stage,u)
+                assert(v>=prev and v<=e.steps[tier].oneIn and v<=1000000)
+                prev=v
+            end
+            near(prev,target)
+        end
     end
 end
 for _,key in T.poses do

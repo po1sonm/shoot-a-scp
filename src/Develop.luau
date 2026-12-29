@@ -48,7 +48,7 @@ return function(gui,K,C)
             local humanoid=character and character:FindFirstChildOfClass("Humanoid")
             local cam=workspace.CurrentCamera
             if not humanoid or humanoid.Health<=0 or not cam then session:close() return end
-            local clock=T.timeline(item,C)
+            local clock=T.timeline(item)
             local screen=Instance.new("ScreenGui")
             screen.Name="Exposure"
             screen.IgnoreGuiInset=true

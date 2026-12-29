@@ -62,6 +62,27 @@ for id,s in ipairs(C.species) do
     pool.total+=weight
     table.insert(pool,{limit=pool.total,id=id})
 end
+-- Sample space: one spawn in the species' zone, then the best of n d1000.
+-- Presentation metadata only. Never used to draw or credit an item.
+function C.exposure(item)
+    local pool=pools[C.species[item.kind].zone]
+    local previous=0
+    for _,entry in ipairs(pool) do
+        if entry.id==item.kind then
+            local weight=entry.limit-previous
+            local n=#item.dice
+            local out={weight=weight,total=pool.total,count=n,steps={}}
+            for i=1,item.tier do
+                local below=C.frames[i][1]-1
+                local p=1-(below/1000)^n
+                out.steps[i]={below=below,oneIn=pool.total/(weight*p)}
+            end
+            return out
+        end
+        previous=entry.limit
+    end
+    error("Unknown specimen")
+end
 function C.spawnKind(zone,randomInteger)
     local pool=assert(pools[zone])
     local ticket=randomInteger(1,pool.total)

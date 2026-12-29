@@ -24,11 +24,33 @@ local function title(K,p,y,width,height,text,top,bottom,size)
     g.Color=ColorSequence.new({
         ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.42,H(top)),
         ColorSequenceKeypoint.new(.46,H(bottom)),ColorSequenceKeypoint.new(1,H(top))})
-    return function(value,s)
+    local tint
+    return function(value,s,color)
+        if color and color~=tint then
+            tint=color
+            g.Color=ColorSequence.new({
+                ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.42,color:Lerp(H("FFFFFF"),.62)),
+                ColorSequenceKeypoint.new(.46,color),ColorSequenceKeypoint.new(1,color:Lerp(H("FFFFFF"),.32))})
+        end
         pin.Visible=s>.01
         if value then label.Text=value shadow.Text=value end
         scale.Scale=math.max(.01,s)
     end
+end
+
+local inks={"A5DFFF","8EFC62","BC89FF","90DFFF","FFC62E","FA67FF"}
+local function display(n,rolling)
+    local decimals=n<10 and 4 or n<100 and 3 or n<1000 and 2 or 1
+    local factor=10^decimals
+    local floor=math.floor(n*factor+(rolling and 0 or 1e-7))/factor
+    local s=string.format("%."..decimals.."f",floor):gsub("0+$",""):gsub("%.$","")
+    return "[1 in "..((not rolling and math.abs(n-floor)>1e-9) and "≈" or "")..s.."]"
+end
+local function description(e,i)
+    local tickets=e.weight.."/"..e.total
+    if i==1 then return "Вид в зоне   ·   "..tickets end
+    return "Вид и кадр от этой ступени   ·   "..tickets.." × (1 − ("..
+        e.steps[i].below.."/1000)^"..e.count..")"
 end
 
 return function(screen,K,C,item,clock,subject,options,play,skip)
@@ -112,7 +134,8 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     exit.AnchorPoint=Vector2.new(1,1)
     exit.Position=UDim2.new(1,-18,1,-16)
     exit.ZIndex=10
-    local lastValue,lastTick,developed=0,-1,false
+    local lastValue,lastTick,developed="",-1,false
+    local exposure=item.exposure
     local zoom,startZoom,initial,center
     return function(t)
         local bounds=root.AbsoluteSize
@@ -136,8 +159,8 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         badge(nil,pulse(show))
         stats.Visible=show>=0
         identity.Visible=show>=0
-        caption.Visible=show>=0
-        counter(nil,0)
+        caption.Visible=t>=clock.transfer and exposure~=nil
+        if not caption.Visible then counter(nil,0) end
         if fold<=0 then return end
 
         -- Keep the optical centre over the world model during the hand-off.
@@ -186,18 +209,21 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             if info.rarity==7 then base.UIStroke.Color=H("E0BFFF") end
             exit.TextLabel.Text="Дальше"
         end
-        local u=T.unit((t-clock.transfer)/T.develop)
-        local n=clock.odds
-        local value=math.min(n,math.floor(n^(1-(1-u)^3)))
-        if u==1 then value=n end
+        if not exposure then return end
+        local stage,phase=T.phase(clock,t)
+        local rolling=stage>1 and show<0
+        local n=T.dial(exposure,stage,phase)
+        local value=display(n,rolling)
+        local sprint=math.sin(math.pi*phase)
         if value~=lastValue then
             lastValue=value
-            if t-lastTick>.049 then
+            if rolling and t-lastTick>.092-.046*sprint then
                 lastTick=t
-                if n>1 then play("tick") end
+                play("tick",.68+.26*sprint,.86+.044*stage+.19*phase)
             end
         end
-        local prefix=(u==1 and n~=1 and math.abs(n*(1-((C.frames[item.tier][1]-1)/1000)^#item.dice)-1)>1e-7) and "≈ " or ""
-        counter(prefix.."[1 in "..tostring(value).."]",T.ease(u*3)*(1+.065*math.exp(-22*(t-lastTick))))
+        caption.Text=rolling and "Проявление" or description(exposure,stage)
+        local sizePulse=.06*math.exp(-23*(t-lastTick))+.045*sprint
+        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse),H(inks[stage]))
     end
 end

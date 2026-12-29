@@ -12,7 +12,7 @@ assert all(len(row)==7 for row in poses)
 clock["last"] = clock["firstStop"]
 for dest, start, length in [
     ("beam","last","orbit"), ("hit","beam","flight"), ("film","hit","hold"),
-    ("transfer","film","collapse"), ("reveal","transfer","develop"), ("finish","reveal","readout"),
+    ("transfer","film","collapse"), ("printAt","transfer","develop"), ("reveal","printAt","wobble"), ("finish","reveal","readout"),
 ]:
     clock[dest] = clock[start]+clock[length]
 fps = 24

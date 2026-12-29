@@ -49,7 +49,9 @@ function T.pose(t)
     end
     return CFrame.identity
 end
-function T.timeline(item,C)
+-- From the white print's single wobble to the last earned stage.
+T.durations={0,.74,.92,1.14,1.32,2.52}
+function T.timeline(item)
     local n=#item.dice
     local last=T.firstStop+(n-1)*T.stagger
     local beam=last+T.orbit
@@ -57,13 +59,30 @@ function T.timeline(item,C)
     local film=hit+T.hold
     local transfer=film+T.collapse
     local printAt=transfer+T.develop
-    local reveal=printAt+T.wobble
-    -- P(best >= tier floor) for n independent uniform d1000 rolls.
-    -- The display rounds DOWN to hundredths. No species odds are included.
-    local floor=C.frames[item.tier][1]
-    local chance=1-((floor-1)/1000)^n
-    local odds=math.min(1000000,math.floor(100/chance+1e-8)/100)
-    return {last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,reveal=reveal,
-        finish=reveal+T.readout,odds=odds}
+    local base=printAt+T.wobble
+    local start={base}
+    local reveal=base
+    for i=2,item.tier do
+        start[i]=reveal
+        reveal+=T.durations[i]
+    end
+    return {last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,
+        base=base,start=start,reveal=reveal,finish=reveal+T.readout}
+end
+function T.phase(clock,t)
+    if t<clock.base then return 1,0 end
+    for i=#clock.start,2,-1 do
+        if t>=clock.start[i] then return i,T.unit((t-clock.start[i])/T.durations[i]) end
+    end
+    return 1,1
+end
+-- Monotone log interpolation, including very small first upgrades on eight dice.
+-- This is a dial between certified stops, never an estimate of a new roll.
+function T.dial(exposure,i,u)
+    local last=exposure.steps[i].oneIn
+    if i==1 or u>=1 then return last end
+    local first=exposure.steps[i-1].oneIn
+    local f=.34*u+.66*T.ease(1-(1-u)^1.55)
+    return math.clamp(first*(last/first)^f,first,last)
 end
 return T

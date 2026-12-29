@@ -1,6 +1,7 @@
 local R=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
 local C=require(R.Catalog)
+local Exposure=require(R.CaptureTiming)
 local A=require(R.Models)
 local P=require(script.Parent.Profiles)
 local G=require(script.Parent.Game)(C,math.random)
@@ -468,8 +469,12 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         if item then
             local impact=t.model:GetPivot()
             award(t)
-            event:FireClient(pl,p,msg,item,nil,impact)
-            task.delay(C.returnDelay,deliver,pl,p,item.id)
+            -- Presentation data is not part of the player's saved inventory.
+            local shown=table.clone(item)
+            shown.exposure=C.exposure(item)
+            local watchdog=math.max(C.returnDelay,Exposure.timeline(shown).finish+1.5)
+            task.delay(watchdog,deliver,pl,p,item.id)
+            event:FireClient(pl,p,msg,shown,nil,impact)
         elseif drilled then
             local trainer=world.Pens["Pen"..p.seat].Stock.Training
             trainer:SetAttribute("EffectStage",C.effect(p))
