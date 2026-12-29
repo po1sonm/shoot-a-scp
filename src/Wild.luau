@@ -5,6 +5,7 @@ return function(K,C,profile)
     local zone=C.zones[2]
     local H=Color3.fromHex
     local models={}
+    local bindWalk=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk049"))
     local curtains={}
     local function mist(y,z,size)
         local b=Instance.new("Part")
@@ -37,6 +38,12 @@ return function(K,C,profile)
         tag.MaxDistance=106 tag.Parent=m.PrimaryPart
         tag.Enabled=not dark
         local d={label=tag,depth=depth}
+        if m:GetAttribute("Walk049") then
+            d.walk=bindWalk(m)
+            d.start=m:GetAttribute("Start")
+            d.duration=m:GetAttribute("Duration")
+            d.side=m:GetAttribute("Side")
+        end
         models[m]=d
         for j,txt in {C.showWildRarity and C.rarity[tone][1] or "???","$???/s"} do
             local l=K.label(tag,0,(j-1)*21,148,22,txt,j==1 and 17 or 15,C.rarity[tone][2])
@@ -108,6 +115,16 @@ return function(K,C,profile)
             end
         end
     end
+    run.PreRender:Connect(function()
+        local now=workspace:GetServerTimeNow()
+        for m,d in models do
+            if d.walk and m.PrimaryPart then
+                local distance=92*math.clamp((now-d.start)/d.duration,0,1)
+                m:PivotTo(CFrame.new(d.side*(46-distance),m.PrimaryPart.Size.Y/2,-d.depth)*CFrame.Angles(0,d.side*math.pi/2,0))
+                d.walk(distance)
+            end
+        end
+    end)
     local elapsed=0
     run.Heartbeat:Connect(function(dt)
         elapsed+=dt

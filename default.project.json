@@ -8,8 +8,10 @@
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Specimens": {
-        "$className": "Folder"
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
       },
+      "Walk049": { "$path": "src/Walk049.luau" },
       "Action": {
         "$className": "RemoteEvent"
       },

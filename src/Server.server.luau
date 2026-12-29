@@ -307,7 +307,9 @@ local function spawnTarget(lane)
     local kind=zone*8+math.random(8)
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
-    model:ScaleTo(size*1.5)
+    local doctor=kind==6 and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
+    model:ScaleTo(if doctor then size else size*1.5)
+    if doctor then model:SetAttribute("Walk049",true) end
     
     model.Name=tostring(serial)
     model:SetAttribute("Depth",depth)
@@ -317,7 +319,12 @@ local function spawnTarget(lane)
     model:SetAttribute("Start",start)
     model:SetAttribute("Duration",duration)
     model:SetAttribute("Side",side)
-    model:PivotTo(CFrame.new(46*side,3,-depth))
+    if doctor then
+        local u=(workspace:GetServerTimeNow()-start)/duration
+        model:PivotTo(CFrame.new(side*(46-92*u),model.PrimaryPart.Size.Y/2,-depth)*CFrame.Angles(0,side*math.pi/2,0))
+    else
+        model:PivotTo(CFrame.new(46*side,3,-depth))
+    end
     model.Parent=targets
     G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model}
 end
@@ -488,7 +495,11 @@ while task.wait(.05) do
         else
             local u=(now-m:GetAttribute("Start"))/m:GetAttribute("Duration")
             local side=m:GetAttribute("Side")
-            m:PivotTo(CFrame.new(side*(46-92*u),3+math.abs(math.sin(now*5+id))*.7,-t.depth)*CFrame.Angles(0,math.pi-side*.65,0))
+            if m:GetAttribute("Walk049") then
+                m:PivotTo(CFrame.new(side*(46-92*u),m.PrimaryPart.Size.Y/2,-t.depth)*CFrame.Angles(0,side*math.pi/2,0))
+            else
+                m:PivotTo(CFrame.new(side*(46-92*u),3+math.abs(math.sin(now*5+id))*.7,-t.depth)*CFrame.Angles(0,math.pi-side*.65,0))
+            end
         end
     end
 end
