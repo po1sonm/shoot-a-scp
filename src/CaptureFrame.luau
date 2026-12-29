@@ -5,6 +5,7 @@ local V,F,H=Vector3.new,CFrame.new,Color3.fromHex
 local pi,sin,cos=math.pi,math.sin,math.cos
 local steel={"19223D","526784","CBEBFF","809FBA","F3FFFF","56769F","ACF4FF"}
 local gold={"532438","A04511","FFF1A2","FFAB19","FFFFD7","FB670B","F94C36"}
+local cosmic={"06051C","100921","A365FF","14102F","B6FFFF","322156","FF7DF3"}
 local function part(view)
     local p=Instance.new("Part")
     p.Anchored=true
@@ -60,8 +61,10 @@ return function(K,card,max)
             local order=({.42,.21,0,.21})[i]
             local melt=stage==5 and T.ease((u-order)/.29) or stage>5 and 1 or 0
             local heat=sin(pi*melt)
+            local void=stage==6 and T.ease((u-.26-.037*i)/.29) or 0
             local function color(j)
-                return H(steel[j]):Lerp(H(gold[j]),melt):Lerp(H("FFF9CB"),.65*heat)
+                local alloy=H(steel[j]):Lerp(H(gold[j]),melt):Lerp(H("FFF9CB"),.65*heat)
+                return alloy:Lerp(H(cosmic[j]),void)
             end
             for j,b in ipairs(profile) do
                 local cf=origin*F(length*.5,b[1],b[2])*CFrame.Angles(b[5],0,0)
@@ -70,15 +73,15 @@ return function(K,card,max)
             end
             local lock=T.ease((build-.47-.09*(i-1))/.175)
             local endPoint=origin*F(r.length,0,9)
-            local stamp=22+6*sin(pi*lock)+6*melt
-            shape(r.plate,endPoint*CFrame.Angles(0,0,pi/2*(1-lock)),stamp,stamp,5,color(2),lock)
-            shape(r.rivet,endPoint*F(0,0,4)*CFrame.Angles(0,0,pi/4),11,11,4,color(7),lock)
+            local stamp=22+6*sin(pi*lock)+6*melt-3*void
+            shape(r.plate,endPoint*CFrame.Angles(0,0,pi/2*(1-lock)+void*pi/4),stamp,stamp,5,color(2),lock)
+            shape(r.rivet,endPoint*F(0,0,4)*CFrame.Angles(0,0,pi/4+void*t*1.72),11,11,4,color(7),lock)
             if r.fins then
                 for j,fin in ipairs(r.fins) do
                     local open=T.ease((melt-j*.061)/.775)
-                    local span=(48-9*j)*open
+                    local span=(48-9*j)*open*(1-.35*void)
                     local hinge=endPoint*F(-12-span*.5,5+j*3,1)
-                        *CFrame.Angles(0,0,(.59-j*.07)*open)
+                        *CFrame.Angles(0,0,(.59-j*.07+void*.55)*open)
                     shape(fin,hinge,span,6-j*.72,5,color(j+2),open)
                 end
             end

@@ -11,6 +11,8 @@ local bank={
     epic={10,.89,.45,"impact",1.52},
     lock={11.1,.42,.25,"tap",1.83}, alloy={11.7,.8,.44,"impact",1.24},
     forge={12.7,.91,.32,"rise",.71}, crown={13.8,1.24,.49,"impact",.98},
+    void={20.2,1.7,.21,"air",.53}, gravity={15.3,1.93,.36,"rise",.55},
+    eclipse={17.5,2.45,.54,"impact",.68},
     tick={8.5,.075,.135,"click",2.22},
 }
 local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_explosion_03.mp3",

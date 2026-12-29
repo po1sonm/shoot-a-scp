@@ -49,6 +49,9 @@
       "Staff": {
         "$path": "src/Staff.luau"
       },
+      "CaptureAnomaly": {
+        "$path": "src/CaptureAnomaly.luau"
+      },
       "CaptureAudio": {
         "$path": "src/CaptureAudio.luau"
       },

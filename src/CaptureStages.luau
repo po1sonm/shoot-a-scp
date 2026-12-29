@@ -1,5 +1,6 @@
 -- A stage is evaluated in absolute exposure time. Skips go straight to the
 -- settled pose without playing the missed impacts or running delayed tweens.
+local Anomaly=require(script.Parent.CaptureAnomaly)
 local Frame=require(script.Parent.CaptureFrame)
 local T=require(script.Parent.CaptureTiming)
 local U,H=UDim2.fromOffset,Color3.fromHex
@@ -10,6 +11,7 @@ local ranks={
     {"EPIC","C388FF",1.047,.25,"epic"},
     {"METALLIC FRAME","9BDEFF",1.045,.91,"alloy"},
     {"GOLDEN FRAME","FFC53A",1.058,.84,"crown"},
+    {"BLACK GALACTIC FRAME","E895FF",1.041,1.87,"eclipse"},
 }
 local function tile(K,parent,c)
     local p=K.new(parent,"Frame",0,0,1,1)
@@ -103,6 +105,7 @@ local function goldFountain(K,parent)
 end
 return function(K,back,card,clock,options,play)
     local max=math.min(#clock.start,#ranks)
+    local sky=max>=6 and Anomaly(K,back,tile,place)
     local rays=max>=2 and spokes(K,back)
     local burst=max>=2 and pop(K,back)
     local chips=max>=3 and spectrum(K,back)
@@ -110,6 +113,7 @@ return function(K,back,card,clock,options,play)
     local gold=max>=5 and goldFountain(K,back)
     local metal=max>=4 and Frame(K,card,max)
     local sounded,locks,forging=1,0,false
+    local low,charge=false,false
     return function(t,stage,u)
         back.Visible=t>=clock.base
         stage=math.min(stage,max)
@@ -174,6 +178,28 @@ return function(K,back,card,clock,options,play)
             result.y=31*tension-32*crown
             result.x=options.shake and 10*hit or 0
             sparkle=sin(pi*T.unit((u-.53)/.30))^2
+        elseif stage==6 then
+            if not low then
+                low=true
+                if age<.12 then play("void") end
+            end
+            if not charge and age>=.21 then
+                charge=true
+                if age<.34 then play("gravity") end
+            end
+            local pull=T.ease(u/.68)
+            local snap=T.ease((u-.71)/.13)
+            local tension=pull*(1-snap)
+            local spin=T.ease(T.unit((u-.29)/.462)^2.1)
+            local finish=sin(pi*T.unit((u-.748)/.252))
+            local kick=sin(pi*T.unit((u-.71)/.194))
+            result.size+=-.53*tension+.13*kick-.03*finish
+            result.angle=360*spin-22*tension+6*finish
+            result.x=39*sin(pi*2*u)*tension+(options.shake and 14*hit or 0)
+            result.y=67*tension-17*kick+(options.shake and 8*hit or 0)
+            result.depth=-.36*tension+.084*kick
+            sparkle=sin(pi*T.unit((u-.705)/.143))^2
+            sky(t,u,sparkle,options.flash)
         end
         if sounded<stage and since>=0 then
             sounded=stage
@@ -189,6 +215,7 @@ return function(K,back,card,clock,options,play)
         result.shade=stage==2 and .065*ramp or .065+.052*ramp
         if stage>=4 then result.shade=.117+.043*ramp end
         if stage>=5 then result.shade=.16+.063*ramp end
+        if stage==6 then result.shade=.223+.14*ramp-.061*T.ease((u-.76)/.24) end
         if gold then gold(t,stage==5 and u or 0,stage==5 and ramp or 0) end
         if chips then
             chips(t,stage~=3 and 0 or u,stage==3 and sparkle or 0)
