@@ -1,0 +1,45 @@
+{
+  "name": "SCPPhoto",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace"
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Specimens": {
+        "$className": "Folder"
+      },
+      "Action": {
+        "$className": "RemoteEvent"
+      },
+      "Catalog": {
+        "$path": "src/Catalog.luau"
+      },
+      "Models": {
+        "$path": "src/Models.luau"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Game": {
+        "$path": "src/Game.luau"
+      },
+      "Profiles": {
+        "$path": "src/Profiles.luau"
+      },
+      "Server": {
+        "$path": "src/Server.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Photo": {
+          "$path": "src/Photo.client.luau"
+        }
+      }
+    }
+  }
+}

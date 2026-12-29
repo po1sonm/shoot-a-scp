@@ -30,7 +30,7 @@ function C.zone(p)
     return 1
 end
 function C.range(p)
-    return math.min(C.length*C.zone(p),92+math.floor(p.xp*2.4)+12*(p.cam-1))
+    return math.min(C.length*C.zone(p),92+math.floor(p.xp*2.55)+12*(p.cam-1))
 end
 function C.money(n)
     for i,u in ipairs({"Qi","Qa","T","B","M","K"}) do

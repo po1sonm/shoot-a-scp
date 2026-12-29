@@ -1,0 +1,219 @@
+local R=game:GetService("ReplicatedStorage")
+local Players=game:GetService("Players")
+local C=require(R.Catalog)
+local A=require(R.Models)
+local P=require(script.Parent.Profiles)
+local G=require(script.Parent.Game)(C,math.random)
+local event=R.Action
+local world=workspace.Patrol
+local function tag(part,title)
+    local b=Instance.new("BillboardGui")
+    b.Size=UDim2.fromOffset(175,34)
+    b.StudsOffset=Vector3.new(0,2,0)
+    b.MaxDistance=90
+    b.Parent=part
+    local label=Instance.new("TextLabel")
+    label.Size=UDim2.fromScale(1,1)
+    label.BackgroundTransparency=1
+    label.Font=Enum.Font.FredokaOne
+    label.TextColor3=Color3.new(1,1,1)
+    label.TextStrokeTransparency=0
+    label.TextSize=18
+    label.Text=title
+    label.Parent=b
+    return label
+end
+local function prompt(part,text,fn)
+    local q=Instance.new("ProximityPrompt")
+    q.ActionText=text
+    q.MaxActivationDistance=13
+    q.RequiresLineOfSight=false
+    q.Parent=part
+    q.Triggered:Connect(fn)
+end
+local owners={}
+local function state(pl,msg,item,menu)
+    event:FireClient(pl,G.profiles[pl.UserId],msg,item,menu)
+end
+tag(world.Kiosk.Shop,"МАГАЗИН")
+prompt(world.Kiosk.Shop,"Выбрать камеру",function(pl) state(pl,nil,nil,"Камеры") end)
+tag(world.Scout.Hunter,"★ Следопыт")
+prompt(world.Scout.Hunter,"Задание",function(pl) state(pl,nil,nil,"Задание") end)
+for i,pen in world.Pens:GetChildren() do
+    owners[pen.Name]=tag(pen.Owner,"Свободно")
+    for _,sign in {pen.PenSign,pen.DummySign} do
+        prompt(sign,"Улучшения",function(pl)
+            local p=G.profiles[pl.UserId]
+            if p and "Pen"..p.seat==pen.Name then state(pl,nil,nil,"Загон") end
+        end)
+    end
+end
+local function garden(pl,p)
+    local pen=world.Pens["Pen"..p.seat]
+    owners[pen.Name].Text=pl.DisplayName.."  •  +"..C.money(C.income(p)).."/с"
+    if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
+    local stock=Instance.new("Folder")
+    stock.Name="Stock"
+    stock.Parent=pen
+    local dummy=A.dummy(p.dummy)
+    dummy:PivotTo(pen.Base.CFrame*CFrame.new(0,2.65,0))
+    dummy.Parent=stock
+    prompt(dummy.PrimaryPart,"Тренировка",function(who)
+        if who==pl then state(pl,nil,nil,"Загон") end
+    end)
+    for j,v in p.pen do
+        local m=A.creature(v.kind,v.mut)
+        m:ScaleTo(v.size)
+        m:PivotTo(pen.Pad.CFrame*CFrame.new((j-1)%4*7-10.5,2,math.floor((j-1)/4)*10-5)*CFrame.Angles(0,math.pi,0))
+        m.Parent=stock
+        tag(m.PrimaryPart,"+"..C.money(v.rate).."/с")
+    end
+end
+local function equip(char,p)
+    local hand=char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+    if not hand then return end
+    if char:FindFirstChild("Camera") then char.Camera:Destroy() end
+    local m=A.camera(p.cam)
+    m:ScaleTo(.65)
+    m:PivotTo(hand.CFrame*CFrame.new(0,-.45,-.45))
+    for _,part in m:GetChildren() do
+        part.Massless=true
+        part.Anchored=false
+        local w=Instance.new("WeldConstraint")
+        w.Part0=hand w.Part1=part w.Parent=part
+    end
+    m.Parent=char
+end
+local last,busy,saving={},{},{}
+local function join(pl)
+    local id=pl.UserId
+    if busy[id] or G.profiles[id] then return end
+    while saving[id] do task.wait() end
+    busy[id]=true
+    local ok,data=pcall(P.read,id)
+    busy[id]=nil
+    if pl.Parent~=Players then return end
+    if not ok then pl:Kick("Не удалось загрузить профиль") return end
+    local p=G.join(id,data)
+    if not p then pl:Kick("Все шесть загонов заняты") return end
+    garden(pl,p)
+    local function spawnChar(char)
+        local root=char:WaitForChild("HumanoidRootPart",10)
+        if not root then return end
+        if not char:IsDescendantOf(workspace) then char.AncestryChanged:Wait() end
+        task.wait(.15)
+        if char~=pl.Character then return end
+        char:PivotTo(CFrame.new((p.seat-3.5)*34,10,32))
+        char:WaitForChild("Humanoid",5)
+        equip(char,p)
+    end
+    pl.CharacterAdded:Connect(spawnChar)
+    if pl.Character then task.spawn(spawnChar,pl.Character) end
+    state(pl)
+end
+Players.PlayerAdded:Connect(join)
+for _,pl in Players:GetPlayers() do task.spawn(join,pl) end
+
+local function save(id,p)
+    while saving[id] do task.wait() end
+    saving[id]=true
+    local ok,err=pcall(P.write,id,p)
+    saving[id]=nil
+    if not ok then warn(err) end
+end
+Players.PlayerRemoving:Connect(function(pl)
+    last[pl]=nil
+    local p=G.leave(pl.UserId)
+    if p then
+        local pen=world.Pens["Pen"..p.seat]
+        if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
+        owners[pen.Name].Text="Свободно"
+        save(pl.UserId,p)
+    end
+end)
+game:BindToClose(function()
+    for id,p in G.profiles do task.spawn(save,id,p) end
+    while next(saving) do task.wait() end
+end)
+local targets=Instance.new("Folder")
+targets.Name="Targets"
+targets.Parent=world
+local serial=0
+local function spawnTarget(lane)
+    serial+=1
+    local k=(lane-1)%8
+    local zone=math.floor((lane-1)/8)
+    local depth=27+54*math.floor(k/2)+216*zone
+    local side=if k%2==0 then 1 else -1
+    local kind=zone*8+math.random(8)
+    local model=A.creature(kind,1)
+    local size=math.random(85,130)/100
+    model:ScaleTo(size*1.5)
+    
+    model.Name=tostring(serial)
+    model:SetAttribute("Depth",depth)
+    model:SetAttribute("Kind",kind)
+    local duration=math.random(10,16)
+    local start=workspace:GetServerTimeNow()-math.random()*duration*.45
+    model:SetAttribute("Start",start)
+    model:SetAttribute("Duration",duration)
+    model:SetAttribute("Side",side)
+    model:PivotTo(CFrame.new(46*side,3,-depth))
+    model.Parent=targets
+    G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model}
+end
+for i=1,16 do spawnTarget(i) end
+event.OnServerEvent:Connect(function(pl,op,id,aim)
+    local p=G.profiles[pl.UserId]
+    local now=workspace:GetServerTimeNow()
+    if not p or now-(last[pl] or 0)<.09 or type(op)~="string" then return end
+    last[pl]=now
+    if op=='sync' then state(pl) return end
+    local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    if op=="quest" and (root.Position-world.Scout.Stand.Position).Magnitude>16 then state(pl,"Подойди к следопыту") return end
+    if op=="home" or op=="launch" or op=="scout" then
+        local pos=if op=="home" then Vector3.new((p.seat-3.5)*34,10,34) elseif op=="scout" then Vector3.new(42,10,18) else Vector3.new(0,10,4)
+        pl.Character:PivotTo(CFrame.new(pos))
+        return
+    end
+    local target=type(id)=="number" and G.live[id]
+    if op=="photo" then
+        if not target or typeof(aim)~="Vector3" or not ((aim-target.model.PrimaryPart.Position).Magnitude<=5.5) then state(pl,"Промах") return end
+        if math.abs(root.Position.X)>48 or math.abs(root.Position.Z-4)>6 or math.abs(root.Position.Y-9)>8 then state(pl,"Встань на старт") return end
+    end
+    local ok,msg,item=G.act(pl.UserId,op,id,now)
+    if ok then
+        if op=="photo" then target.model:Destroy() task.delay(1,spawnTarget,target.lane)
+        elseif op=="place" or op=="take" or op=="dummy" then garden(pl,p)
+        elseif op=="camera" then equip(pl.Character,p) end
+    end
+    state(pl,msg,item)
+end)
+local seconds=0
+task.spawn(function()
+    while task.wait(1) do
+        seconds+=1
+        for id,p in G.profiles do
+            G.tick(p)
+            local pl=Players:GetPlayerByUserId(id)
+            if pl then event:FireClient(pl,p.cash) end
+            if seconds%60==0 then task.spawn(save,id,p) end
+        end
+    end
+end)
+while task.wait(.05) do
+    local now=workspace:GetServerTimeNow()
+    for id,t in G.live do
+        local m=t.model
+        if now>=t.expires then
+            G.live[id]=nil
+            m:Destroy()
+            task.defer(spawnTarget,t.lane)
+        else
+            local u=(now-m:GetAttribute("Start"))/m:GetAttribute("Duration")
+            local side=m:GetAttribute("Side")
+            m:PivotTo(CFrame.new(side*(46-92*u),3+math.abs(math.sin(now*5+id))*.7,-t.depth)*CFrame.Angles(0,math.pi-side*.65,0))
+        end
+    end
+end
