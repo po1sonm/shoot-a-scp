@@ -59,6 +59,12 @@ local function optics(rig,subject,center,span,clock,options)
             b.Transparency=1-T.unit(opacity)
         end
     end
+    local shock,seal,dust={},{},{}
+    for i=1,20 do
+        shock[i]=strip(rig,"FFFFFF")
+        seal[i]=strip(rig,i%4==0 and "FFF1A3" or "55DBFF")
+        dust[i]=strip(rig,i%3==0 and "FFF4AC" or "BAFAFF")
+    end
     local scan=strip(rig,"CBFFFF")
     local retired=false
     local function extinguish()
@@ -75,7 +81,9 @@ local function optics(rig,subject,center,span,clock,options)
             halo:Destroy()
             glow:Destroy()
             scan.Transparency=1
-            for _,b in ipairs(ring) do b.Transparency=1 end
+            for _,list in ipairs({ring,shock,seal,dust}) do
+                for _,b in ipairs(list) do b.Transparency=1 end
+            end
             return
         end
         local axis=CFrame.lookAt(origin,center)
@@ -116,16 +124,35 @@ local function optics(rig,subject,center,span,clock,options)
         end
         local pulse=arrival>=0 and (1-T.unit(arrival/.46))^2 or 0
         local wave=T.unit(arrival/.74)
-        local aura=math.sin(fold*math.pi)
+        local buildup=T.ease(arrival/T.hold)
+        local aura=buildup*(1-fold)*.74+math.sin(fold*math.pi)*.56
         nose.CFrame=CF(tip+lift)
         glow.Brightness=options.flash and (aperture*.9+power*1.25+4*pulse+aura) or 0
-        halo.OutlineTransparency=1-.65*T.ease((t-clock.last)/.72)*(1-fold)
-        halo.FillTransparency=1-(options.flash and .58*pulse or 0)-.25*aura
+        halo.OutlineTransparency=1-(.65+.34*buildup)*T.ease((t-clock.last)/.72)*(1-fold)
+        halo.FillTransparency=1-(options.flash and .74*pulse or 0)-.46*aura
         local plane=CFrame.lookAt(center+lift,view.Position)
         if arrival>=0 then
             local radius=span*(.12+1.02*(1-(1-wave)^3))
             circle(ring,plane*CFrame.Angles(.48,0,.17),radius,span*(.014+.023*(1-wave)),
                 wave*.64,.94*(1-wave*wave))
+            local echo=T.unit((arrival-.085)/.53)
+            circle(shock,plane*CFrame.Angles(-.65,.39,-.21),span*(.17+.77*math.sqrt(echo)),
+                span*.025,-echo*1.6,math.sin(math.pi*echo^.54))
+            local aperture=span*(.7-.16*buildup)*(1-.81*fold)
+            circle(seal,plane*CFrame.Angles(.22+.39*fold,.17,0),aperture,span*.014,
+                -arrival*1.6-fold*2.7,.84*aura)
+            -- A radial shock throws motes out. Gravity first bends, then collects them.
+            for j,b in ipairs(dust) do
+                local burst=T.unit(arrival/(.23+.039*(j%5)))
+                local curl=T.ease((arrival-.16-(j%4)*.04)/(T.hold-.28))
+                local a=j*2.39996+curl*(1.34+.20*(j%7))+fold*3.1
+                local r=span*(.14+(1-(1-burst)^3)*(.5+.063*(j%6))-.26*curl)*(1-.94*fold)
+                local w=span*(.012+.006*(j%4))*(1-.65*fold)
+                b.Size=V(w,w*(1+4*(1-burst)+2*fold),w)
+                b.CFrame=plane*CFrame.Angles(0,0,a)*CF(0,r,.12*span*math.sin(3*a+j))
+                    *CFrame.Angles(0,0,-curl*.84)
+                b.Transparency=1-T.unit(burst*6)*(1-fold^3)*(.68+.3*math.sin(j+t*8))
+            end
         end
         if fold>0 then
             local scale=span*(1-.80*fold)
@@ -222,7 +249,10 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
     local expose=optics(rig,subject,center,span,clock,options)
     local function draw(t)
         local strike=T.unit((t-T.shutter)/.18)
-        local shake=options.shake and math.sin(strike*math.pi*3)*(1-strike)*.036 or 0
+        local beat=math.max(0,t-clock.hit)
+        local recoil=math.sin(beat*21)*math.exp(-beat*8)*(1-T.ease(beat/.45))
+        local bump=options.shake and math.sin(beat*61)*math.exp(-beat*11)*.034 or 0
+        local shake=options.shake and math.sin(strike*math.pi*3)*(1-strike)*.036+bump or 0
         local anchor=torso.Position+V(0,.58,0)+direction*1.35
         local mount=CFrame.lookAt(anchor,center)
         local frame=mount*T.pose(t)
@@ -269,13 +299,14 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local settle=T.ease((t-clock.hit)/T.hold)
         local stop=center-direction*span*(2.09-.16*settle)*narrow
             +up*(span*.21)+endSide*(span*(.49-.20*settle))
-        local lift=up*(span*.37*fold)
+        local lift=up*(span*(.37*fold+.041*math.sin(math.pi*fold)))
         local travel=eye:Lerp(stop,push)+up*(math.sin(push*math.pi)*.74)+lift
         local lead=origin:Lerp(tip,T.ease((u-.21)/.26))
         local aim=(lead+lift-travel).Unit:Lerp((center+lift-travel).Unit,.50+.50*push).Unit
         local look=(closeAim-eye).Unit:Lerp(aim,orbit).Unit
-        local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,0,shake-.03*math.sin(orbit*math.pi))
+        local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi))
         local fov=47+1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
+        if options.shake then fov-=2.2*recoil end
         local intro=T.ease(t/.39)
         if entry and intro<1 then
             view=entry.cf:Lerp(view,intro)
@@ -292,13 +323,15 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
             subject:PivotTo(impact-V(step*remaining,0,0))
             if walk then walk(contactDistance-remaining) end
         elseif t<clock.film then
-            subject:PivotTo(impact)
+            local kick=CF(center+direction*span*.19*recoil+up*span*.058*math.abs(recoil))
+                *CFrame.fromAxisAngle(right,-.36*recoil)*CFrame.fromAxisAngle(direction,.16*recoil)
+            subject:PivotTo(kick*impact.Rotation*CF(-offset.Position))
             if walk then walk(contactDistance) walk=nil end
         else
-            local size=1-.80*fold
+            local size=1-.80*fold+.046*math.sin(2*math.pi*fold)
             subject:ScaleTo(subjectScale*size)
             local portrait=CFrame.lookAt(center+lift,view.Position).Rotation*CFrame.Angles(0,.39,0)
-            local pivot=impact.Rotation:Lerp(portrait,fold)*CFrame.Angles(0,0,-.16*math.sin(math.pi*fold))
+            local pivot=impact.Rotation:Lerp(portrait,fold)*CFrame.Angles(.16*math.sin(math.pi*fold),0,-.29*math.sin(math.pi*fold))
             subject:PivotTo(CF(center+lift)*pivot*CF(-offset.Position*size))
         end
     end

@@ -89,7 +89,8 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local home=T.ease((t-clock.finish+.54)/.34)
         dim.BackgroundTransparency=1-.5*diceFade-.59*fold-.32*home
         local flash=T.unit((t-T.shutter)/.18)
-        white.BackgroundTransparency=1-(options.flash and t>=T.shutter and .78*(1-flash)^2 or 0)
+        local impact=t>=clock.hit and .36*(1-T.unit((t-clock.hit)/.23))^2 or 0
+        white.BackgroundTransparency=1-(options.flash and t>=T.shutter and (.78*(1-flash)^2+impact) or 0)
         diceLayer.Visible=diceFade>0
         spin(t)
         local result=t>=clock.last
