@@ -63,8 +63,8 @@ return function(gui,K,C)
             actions:BindActionAtPriority("ExposurePose",function() return Enum.ContextActionResult.Sink end,
                 false,3200,table.unpack(Enum.PlayerActions:GetEnumItems()))
             session:add(function() actions:UnbindAction("ExposurePose") end)
-            local function play(name,gain)
-                if options.sound then Audio.play(screen,name,gain) end
+            local function play(name,gain,pitch)
+                if options.sound then Audio.play(screen,name,gain,pitch) end
             end
             local function close() session:close() end
             session:connect(humanoid.Died,close)
@@ -89,7 +89,7 @@ return function(gui,K,C)
             end)
             local paint=UI(screen,K,C,item,clock,subject,options,play,skip)
             local cues={{T.release-.09,"turn"},{T.catch,"catch"},{T.shutter,"shutter"},
-                {T.roll,"spin"},{clock.beam,"beam"},{clock.hit,"hit"},{clock.film,"fold"}}
+                {T.roll,"spin"},{clock.beam-.51,"charge"},{clock.beam,"beam"},{clock.hit,"hit"},{clock.film,"fold"}}
             local nextCue=1
             local function frame(dt)
                 if active~=session then return end

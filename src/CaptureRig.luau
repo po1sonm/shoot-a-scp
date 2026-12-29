@@ -21,8 +21,8 @@ end
 local function optics(rig,subject,center,span,clock,options)
     local rays={}
     for i,layer in ipairs({
-        {"86EAFF",1.25,.94},{"49DFFF",.97,.88},{"54EDFF",.71,.73},
-        {"91FCFF",.47,.44},{"FFFFFF",.27,.015},
+        {"86EAFF",1.52,.94},{"49DFFF",1.12,.87},{"54EDFF",.78,.70},
+        {"91FCFF",.54,.41},{"FFFFFF",.31,.015},
     }) do
         local p=strip(rig,layer[1])
         p.Shape=Enum.PartType.Cylinder
@@ -44,7 +44,12 @@ local function optics(rig,subject,center,span,clock,options)
     local rim,ring,streaks={},{},{}
     for i=1,14 do rim[i]=strip(rig,"D4FFFF") end
     for i=1,24 do ring[i]=strip(rig,i%3==0 and "FFF2B2" or "86FFFF") end
-    for i=1,10 do streaks[i]=strip(rig,i%2==0 and "FFFFFF" or "88F3FF") end
+    local iris,wake={},{}
+    for i=1,12 do
+        iris[i]=strip(rig,i%2==0 and "FFEEAD" or "D9FFFF")
+        wake[i]=strip(rig,"81ECFF")
+    end
+    for i=1,18 do streaks[i]=strip(rig,i%2==0 and "FFFFFF" or "88F3FF") end
     local function circle(parts,plane,radius,width,rotation,opacity)
         for j,b in ipairs(parts) do
             if opacity>.001 then
@@ -58,7 +63,7 @@ local function optics(rig,subject,center,span,clock,options)
     local retired=false
     local function extinguish()
         for _,layer in ipairs(rays) do layer[1].Transparency=1 end
-        for _,group in ipairs({rim,streaks}) do
+        for _,group in ipairs({rim,streaks,iris,wake}) do
             for _,part in ipairs(group) do part.Transparency=1 end
         end
     end
@@ -79,7 +84,16 @@ local function optics(rig,subject,center,span,clock,options)
         local power=T.ease((t-clock.beam)/.085)*(1-T.ease(arrival/.32))
         local dist=(view.Position-tip).Magnitude
         local width=math.clamp(.94+dist*.012,1,1.65)*(.8+.2*power)
+        local charge=T.ease((t-clock.beam+.51)/.51)
+        local aperture=charge*(1-T.ease(arrival/.12))
+        circle(iris,axis*CF(0,0,-.045),.28+.46*(1-charge)+.14*power,.042,
+            charge*2.7+flight*3,aperture*.9)
         if power>0 then
+            width*=1+.044*math.sin(21*t)
+            -- A second expanding wave travels inside the illuminated column.
+            local sweep=(flight*2.3)%1
+            circle(wake,axis*CF(0,0,-length*(.45+.53*sweep)),width*(.32+.42*sweep),
+                width*.053,-flight*4,power*math.sin(math.pi*sweep)*.83)
             for _,layer in ipairs(rays) do
                 local p,w=layer[1],layer[2]*width
                 p.Size=V(math.max(.01,length),w,w)
@@ -90,11 +104,11 @@ local function optics(rig,subject,center,span,clock,options)
             circle(rim,axis*CF(0,0,-length),width*(.54+.18*flight),.067*width,
                 flight*2.8,power*(1-T.ease(arrival/.14)))
             for j,b in ipairs(streaks) do
-                local u=(j*.38197+flight*1.35)%1
-                local tail=math.min(length,15)*(1-u)
+                local u=(j*.38197+flight*(1.55+j%4*.29))%1
+                local tail=math.min(length,19)*(1-u)
                 local h=math.min(.07+math.min(.63,tail)*(.35+.46*u),2*tail)
-                b.Size=V(.04,.04,math.max(.01,h))
-                b.CFrame=axis*CFrame.Angles(0,0,j*2.4+flight*.92)*CF(0,width*(.43+.52*u),-length+tail)
+                b.Size=V(.057,.057,math.max(.01,h*1.32))
+                b.CFrame=axis*CFrame.Angles(0,0,j*2.4+flight*(j%2==0 and 4 or -4))*CF(0,width*(.43+.52*u),-length+tail)
                 b.Transparency=1-.85*math.sin(math.pi*u)*power
             end
         elseif rays[5][1].Transparency<1 then
@@ -104,7 +118,7 @@ local function optics(rig,subject,center,span,clock,options)
         local wave=T.unit(arrival/.74)
         local aura=math.sin(fold*math.pi)
         nose.CFrame=CF(tip+lift)
-        glow.Brightness=options.flash and (power*1.25+4*pulse+aura) or 0
+        glow.Brightness=options.flash and (aperture*.9+power*1.25+4*pulse+aura) or 0
         halo.OutlineTransparency=1-.65*T.ease((t-clock.last)/.72)*(1-fold)
         halo.FillTransparency=1-(options.flash and .58*pulse or 0)-.25*aura
         local plane=CFrame.lookAt(center+lift,view.Position)
@@ -215,7 +229,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         prop:PivotTo(frame)
         -- Let go during the flip. Only the prop rotates through a full turn.
         local free=T.ease((t-T.release)/.115)*(1-T.ease((t-T.catch+.115)/.115))
-        local loose=mount*CF(0,.20+.13*math.cos((t-T.release)*8),-.03)
+        local reach=math.sin(math.pi*T.unit((t-T.release)/(T.catch-T.release)))
+        local loose=mount*CF(.09*reach,.37-.31*reach,-.04+.09*reach)*CFrame.Angles(-.18*reach,0,.07*reach)
         local cradle=frame:Lerp(loose,free)
         local function hand(s)
             return torso.CFrame:PointToObjectSpace(cradle:PointToWorldSpace(V(s*(.70+.18*free),-.09,.03)))
@@ -241,13 +256,13 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local orbit=T.ease((t-clock.last)/T.orbit)
         local narrow=math.max(1,.89/math.max(.32,aspect))
         local angle=math.min(1.04,1.45*math.atan(aspect*math.tan(math.rad(27.5))))
-        local peak=math.sin(math.pi*T.unit((t-.44)/.96))
+        local peak=math.sin(math.pi*T.ease((t-.43)/1.02))
         local closeAngle=2.08-.29*T.ease((t-.40)/1.08)
         local a=closeAngle+(angle-closeAngle)*orbit
         local radius=(4.52+.38*peak+.84*orbit-.50*math.sin(orbit*math.pi))*narrow
         local eye=anchor+(side*math.sin(a)-direction*math.cos(a))*radius
             +up*(.56-.72*peak+.70*orbit)+direction*orbit*.68
-        local closeAim=anchor+direction*.15+up*(.17+.74*peak)
+        local closeAim=anchor+direction*.15+up*(.17+.96*peak)
         -- Bisect the two sight lines. Keep both ends in frame for the launch,
         -- then ease into a tracking shot behind the front of the beam.
         local push=flight*T.ease((u-.23)/.72)
@@ -260,7 +275,7 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local aim=(lead+lift-travel).Unit:Lerp((center+lift-travel).Unit,.50+.50*push).Unit
         local look=(closeAim-eye).Unit:Lerp(aim,orbit).Unit
         local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,0,shake-.03*math.sin(orbit*math.pi))
-        local fov=47+orbit*8-15*push+4*math.sin(push*math.pi)
+        local fov=47+1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
         local intro=T.ease(t/.39)
         if entry and intro<1 then
             view=entry.cf:Lerp(view,intro)

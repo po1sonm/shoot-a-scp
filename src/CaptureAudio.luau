@@ -1,29 +1,47 @@
--- Import cinema/Stage1.wav as one audio asset owned by the experience.
+-- Owner import: cinema/Exposure.wav, a single bank. Times are source seconds.
 local Audio={assetId=0}
--- cue: sprite offset, length, gain, fallback speed, optional speed in the imported bank
 local bank={
-    turn={0,.32,.34,.73,.54}, catch={3,.13,.16,1.1,.82},
-    shutter={1,.34,.50,1.9}, spin={2,.56,.28,1.2,.56},
-    stop={3,.13,.31,1.5}, beam={4,.41,.26,.62,.36}, hit={5,.68,.39,.52,.84},
-    fold={0,.32,.22,.8,.49},
-    tick={6,.057,.15,2.1}, paper={7,.46,.38,1.24},
+    -- offset, duration, level, local fallback, fallback pitch
+    turn={.10,.71,.29,"air",1.56}, catch={1,.17,.22,"tap",.91},
+    shutter={1.3,.36,.48,"click",1.92}, spin={2,.99,.31,"roll",1.33},
+    stop={3.2,.15,.37,"tap",1.65}, charge={3.6,.53,.27,"rise",1.1},
+    beam={4.3,1.16,.41,"air",1.63}, hit={5.6,1.05,.51,"impact",.84},
+    fold={6.9,.76,.34,"rise",1.32}, paper={7.9,.38,.38,"tap",1.13},
+    tick={8.5,.075,.135,"click",2.22},
 }
-local template=Instance.new("Sound")
+local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_explosion_03.mp3",
+    click="volume_slider.ogg",tap="action_jump_land.mp3",roll="action_footsteps_plastic.mp3"}
 local imported=Audio.assetId>0
-template.SoundId=imported and ("rbxassetid://"..Audio.assetId) or "rbxasset://sounds/volume_slider.ogg"
+local templates={}
+for key,file in pairs(imported and {bank=""} or files) do
+    local template=Instance.new("Sound")
+    template.SoundId=imported and ("rbxassetid://"..Audio.assetId) or "rbxasset://sounds/"..file
+    templates[key]=template
+end
 task.spawn(function()
-    pcall(function() game:GetService("ContentProvider"):PreloadAsync({template}) end)
+    local list={}
+    for _,v in pairs(templates) do table.insert(list,v) end
+    pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
 end)
-function Audio.play(parent,name,gain)
+function Audio.play(parent,name,gain,pitch)
     local cue=bank[name]
-    if not imported and (name=="turn" or name=="beam" or name=="spin" or name=="fold") then return end
-    local sound=template:Clone()
+    local key=cue[4]
+    local sound=templates[imported and "bank" or key]:Clone()
     sound.Name=name
-    sound.PlaybackSpeed=imported and (cue[5] or 1) or cue[4]
-    sound.Volume=cue[3]*(gain or 1)*(imported and 1 or .54)
+    sound.PlaybackSpeed=(pitch or 1)*(imported and 1 or cue[5])
+    sound.Volume=cue[3]*(gain or 1)*(imported and 1 or .59)
+    local duration=cue[2]/(pitch or 1)
     sound.Parent=parent
-    sound.TimePosition=imported and cue[1] or 0
+    if imported then
+        sound.PlaybackRegionsEnabled=true
+        sound.PlaybackRegion=NumberRange.new(cue[1],cue[1]+cue[2])
+        sound.TimePosition=cue[1]
+    elseif key=="air" or key=="rise" or key=="roll" then
+        sound.Looped=true
+        game:GetService("TweenService"):Create(sound,TweenInfo.new(duration,Enum.EasingStyle.Sine),
+            {PlaybackSpeed=key=="rise" and 2.45 or .71,Volume=sound.Volume*(key=="rise" and 1.65 or .06)}):Play()
+    end
     sound:Play()
-    game:GetService("Debris"):AddItem(sound,cue[2]/(imported and sound.PlaybackSpeed or 1)+.025)
+    game:GetService("Debris"):AddItem(sound,duration+.015)
 end
 return Audio

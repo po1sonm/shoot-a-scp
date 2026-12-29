@@ -43,6 +43,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     local diceLayer=K.new(pin,"Frame",0,0,0,0)
     local spin=Dice(diceLayer,item,clock,play,C)
     local luck=title(K,diceLayer,-238,630,86,"Luck","E4FFA6","65D442",68)
+    local values=K.label(diceLayer,-396,163,792,38,"d1000   "..table.concat(item.dice,"   ·   "),23,"D6F6FF")
     local card=K.new(pin,"Frame",-176,-218,352,424)
     local growth=Instance.new("UIScale",card)
     card.AnchorPoint=Vector2.new(.5,.5)
@@ -92,6 +93,9 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         diceLayer.Visible=diceFade>0
         spin(t)
         local result=t>=clock.last
+        values.Visible=result
+        values.TextTransparency=1-diceFade
+        values.UIStroke.Transparency=1-diceFade
         luck(result and "Luck ×"..item.mult or "Luck",diceFade*(result and pulse(t-clock.last) or 1))
         card.Visible=fold>0
         badge(nil,pulse(show))
