@@ -6,6 +6,7 @@ local pi,sin,cos=math.pi,math.sin,math.cos
 local ranks={
     {"NORMAL","BDDFFF",1,0},
     {"SUPER RARE","86EF54",1.022,.18,"spring"},
+    {"EPIC","C388FF",1.047,.25,"epic"},
 }
 local function tile(K,parent,c)
     local p=K.new(parent,"Frame",0,0,1,1)
@@ -54,10 +55,37 @@ local function pop(K,parent)
         end
     end
 end
+-- Two opposing arcs pass behind the film. Particles appear close at the
+-- horizontal extrema of the orbit, then shrink and fall away.
+local function spectrum(K,parent)
+    local chips={}
+    for i=1,28 do
+        local p=tile(K,parent,"FFFFFF")
+        p.BackgroundColor3=Color3.fromHSV((.56+i*.152)%1,.61,1)
+        chips[i]=p
+    end
+    return function(t,u,light)
+        local rise=T.ease(u/.25)
+        for i,p in ipairs(chips) do
+            local hand=i%2==0 and 1 or -1
+            local lane=(i%7)/7
+            local a=i*2.39+hand*(t*.91+rise*1.7)
+            local z=.55+.45*cos(a)
+            local r=(221+lane*132+44*sin(pi*u))*rise
+            local x=cos(a)*r*1.18
+            local y=sin(a)*r*.69+hand*x*.33
+            local w=(4+10*z)*(1+.9*light)
+            place(p,x,y,w*(.28+math.abs(cos(t*6+i))),w*1.62,math.deg(a)+270*u,
+                rise*(.46+.33*z+.21*light))
+        end
+    end
+end
 return function(K,back,card,clock,options,play)
     local max=math.min(#clock.start,#ranks)
     local rays=max>=2 and spokes(K,back)
     local burst=max>=2 and pop(K,back)
+    local chips=max>=3 and spectrum(K,back)
+    local inner=max>=3 and spokes(K,back)
     local sounded=1
     return function(t,stage,u)
         back.Visible=t>=clock.base
@@ -83,6 +111,16 @@ return function(K,back,card,clock,options,play)
             result.y=16*wind-29*spring
             result.x=options.shake and 6*hit or 0
             sparkle=sin(pi*T.unit((u-.13)/.57))^2
+        elseif stage==3 then
+            local inhale=sin(pi*T.unit(u/.245))
+            local surge=sin(pi*T.unit((u-.155)/.50))
+            local settle=sin(pi*T.unit((u-.66)/.34))
+            result.size+=-.14*inhale+.167*surge-.052*settle
+            result.angle=11*inhale-13*surge+4*settle
+            result.depth=-.19*inhale+.088*surge-.042*settle
+            result.x=26*sin(2*pi*u)*sin(pi*u)+(options.shake and 9*hit or 0)
+            result.y=-24*surge+11*settle
+            sparkle=sin(pi*T.unit((u-.14)/.41))^2
         end
         if sounded<stage and since>=0 then
             sounded=stage
@@ -95,9 +133,13 @@ return function(K,back,card,clock,options,play)
         if stage==2 and since<0 then result.titleScale=0 end
         result.ink=H(prev[2]):Lerp(tone,intro)
         result.flare=options.flash and sparkle*.18 or 0
-        result.shade=.065*ramp
+        result.shade=stage==2 and .065*ramp or .065+.052*ramp
+        if chips then
+            chips(t,stage<3 and 0 or stage==3 and u or 1,stage==3 and sparkle or 0)
+            inner(-t*1.7,1.21+.23*spring,stage==3 and (.17+sparkle*.15)*ramp or 0,H("72DCFF"))
+        end
         burst(stage==2 and u or 1)
-        rays(t,1+.32*spring,(.14+sparkle*(options.flash and .63 or .19))*ramp,result.ink)
+        rays(t,1+.32*spring,(.14+sparkle*(options.flash and .63 or .19))*(stage==2 and ramp or 1),result.ink)
         return result
     end
 end
