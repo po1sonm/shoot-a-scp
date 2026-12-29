@@ -41,8 +41,8 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     pin.Position=UDim2.fromScale(.5,.5)
     local scale=Instance.new("UIScale",pin)
     local diceLayer=K.new(pin,"Frame",0,0,0,0)
-    local spin=Dice(diceLayer,item,clock,play)
-    local luck=title(K,diceLayer,-266,630,94,"Luck","FFFBB8","FFAF23",78)
+    local spin=Dice(diceLayer,item,clock,play,C)
+    local luck=title(K,diceLayer,-238,630,86,"Luck","E4FFA6","65D442",68)
     local card=K.new(pin,"Frame",-176,-218,352,424)
     local growth=Instance.new("UIScale",card)
     card.AnchorPoint=Vector2.new(.5,.5)
@@ -78,20 +78,21 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     exit.Position=UDim2.new(1,-18,1,-16)
     exit.ZIndex=10
     local lastValue,lastTick,developed=0,-1,false
-    local zoom=0
-    local initCF,center
+    local zoom,startZoom,initial,center
     return function(t)
         local bounds=root.AbsoluteSize
         scale.Scale=math.clamp(math.min(bounds.Y/805,bounds.X/984),.2,2.3)
-        local diceFade=T.ease((t-T.roll+.14)/.2)*(1-T.ease((t-clock.beam+.18)/.18))
-        local fold=T.ease((t-clock.film)/.32)
+        local diceFade=T.ease((t-T.roll+.09)/.22)*(1-T.ease((t-clock.last-.42)/.26))
+        local fold=T.ease((t-clock.film)/T.collapse)
         local show=t-clock.reveal
-        dim.BackgroundTransparency=1-.47*diceFade-.59*fold
+        local home=T.ease((t-clock.finish+.54)/.34)
+        dim.BackgroundTransparency=1-.5*diceFade-.59*fold-.32*home
         local flash=T.unit((t-T.shutter)/.18)
         white.BackgroundTransparency=1-(options.flash and t>=T.shutter and .78*(1-flash)^2 or 0)
         diceLayer.Visible=diceFade>0
         spin(t)
-        luck(t>=clock.last and "Luck ×"..item.mult or "Luck",diceFade*(t>=clock.last and pulse(t-clock.last) or 1))
+        local result=t>=clock.last
+        luck(result and "Luck ×"..item.mult or "Luck",diceFade*(result and pulse(t-clock.last) or 1))
         card.Visible=fold>0
         badge(nil,pulse(show))
         stats.Visible=show>=0
@@ -100,36 +101,37 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         counter(nil,0)
         if fold<=0 then return end
 
-        local retired=t>=clock.film+.31
-        local expand=T.ease((t-clock.film-.24)/.36)
-        local size=.33+.67*expand
+        -- Keep the optical centre over the world model during the hand-off.
+        local develop=T.ease((t-clock.transfer)/T.develop)
+        local size=.53+.47*develop
         if show>=0 then size=1+.06*math.sin(show*21)*math.exp(-show*7) end
         growth.Scale=size
-        card.Position=U(0,13-19*expand)
-        card.Rotation=-17*(1-expand)+math.sin(expand*math.pi)*6+math.sin(math.max(0,show)*2)*1.15
-        local density=T.ease((t-clock.film-.30)/.085)
+        card.Position=U(0,43.5*.53*(1-develop)-6*develop)
+        card.Rotation=-12*(1-fold)-6*math.sin(develop*math.pi)+math.sin(math.max(0,show)*2)*1.15
+        local density=T.ease((t-clock.transfer)/.21)
         paper.BackgroundTransparency=1-density
         shadow.BackgroundTransparency=1-density
         plate.BackgroundTransparency=1-density
         for _,b in ipairs({paper,shadow,plate}) do b.UIStroke.Transparency=1-fold end
-        if not retired then return end
-        if not initCF then
-            -- Carry the same shrinking model into the exposure, with no second roll.
+        if t<clock.transfer then return end
+        if not initial then
+            -- Express the camera in model space before placing the same clone on paper.
+            local world=workspace.CurrentCamera
+            local pivot=subject:GetPivot()
+            local delta=world.CFrame.Position-subject:GetBoundingBox().Position
+            initial=pivot:VectorToObjectSpace(delta.Unit)
+            local ratio=.53*307*scale.Scale/math.max(1,world.ViewportSize.Y)
+            startZoom=delta.Magnitude*ratio*math.tan(math.rad(world.FieldOfView/2))/math.tan(math.rad(eye.FieldOfView/2))
+            subject.Parent=preview
+            subject:PivotTo(CFrame.identity)
             local cf,sz=subject:GetBoundingBox()
             center=cf.Position
             zoom=math.max(sz.Y,sz.X+.36*sz.Z,sz.Z)*2.64
-            initCF=workspace.CurrentCamera.CFrame.Position-center
-            subject.Parent=preview
         end
-        local develop=T.ease((t-clock.film-.31)/.43)
         local portrait=Vector3.new(.47,.27,-1).Unit
-        local yaw=math.atan2(initCF.X,initCF.Z)
-        local target=math.atan2(portrait.X,portrait.Z)
-        local delta=math.atan2(math.sin(target-yaw),math.cos(target-yaw))
-        local a=yaw+delta*develop
-        local normal=Vector3.new(math.sin(a),.17+.10*develop,math.cos(a)).Unit
-        eye.CFrame=CFrame.lookAt(center+normal*zoom*(1.05-.05*develop),center)
-        preview.ImageColor3=H("A7A7B5"):Lerp(H("EBE8E1"),develop)
+        local normal=initial:Lerp(portrait,develop).Unit
+        eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop),center)
+        preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop)
         wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("D3EBF3"),develop),H("191B35"):Lerp(H("849BB6"),develop))
         if not developed and show>=0 then
             developed=true
@@ -140,7 +142,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             exit.TextLabel.Text="Дальше"
             play("paper")
         end
-        local u=T.unit((t-clock.film-.30)/.34)
+        local u=T.unit((t-clock.transfer)/T.develop)
         local n=clock.odds
         local value=math.min(n,math.floor(n^(1-(1-u)^3)))
         if u==1 then value=n end

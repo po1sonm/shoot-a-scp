@@ -1,9 +1,21 @@
--- A d1000 roll is displayed as a numerical die, not reduced modulo six.
+-- Render each confirmed d1000 in its existing Catalog band. No new roll.
 local T=require(script.Parent.CaptureTiming)
 local V,CF,H=Vector3.new,CFrame.new,Color3.fromHex
-local digits={"abcdef","bc","abdeg","abcdg","bcfg","acdfg","acdefg","abc","abcdefg","abcdfg"}
-local bars={a={0,.39},b={.22,.195},c={.22,-.195},d={0,-.39},e={-.22,-.195},f={-.22,.195},g={0,0}}
-local function cube(number)
+local q=math.pi/2
+-- Outward normals +Z, +Y, +X, -X, -Y, -Z. Opposites sum to seven.
+local faces={
+    CFrame.identity,CFrame.Angles(-q,0,0),CFrame.Angles(0,q,0),
+    CFrame.Angles(0,-q,0),CFrame.Angles(q,0,0),CFrame.Angles(0,math.pi,0),
+}
+local pips={
+    {{0,0}},
+    {{-1,-1},{1,1}},
+    {{-1,-1},{0,0},{1,1}},
+    {{-1,-1},{1,1},{-1,1},{1,-1}},
+    {{-1,-1},{1,1},{-1,1},{1,-1},{0,0}},
+    {{-1,-1},{-1,0},{-1,1},{1,-1},{1,0},{1,1}},
+}
+local function cube()
     local m=Instance.new("Model")
     local function block(size,cf,color)
         local p=Instance.new("Part")
@@ -16,74 +28,63 @@ local function cube(number)
         p.Parent=m
         return p
     end
-    m.PrimaryPart=block(V(1.91,1.91,1.91),CF(),"BAD8FC")
-    for i=1,6 do
-        local face=i<=4 and CFrame.Angles(0,(i-1)*math.pi*.5,0) or CFrame.Angles(i==5 and math.pi/2 or -math.pi/2,0,0)
-        block(V(1.77,1.77,.07),face*CF(0,0,.975),"FFFFFF")
-        if i>1 then
-            -- Decorative facet marks on the backs, only the front is a score.
-            block(V(.76,.76,.03),face*CF(0,0,1.02)*CFrame.Angles(0,0,.785),"424271")
-            block(V(.38,.38,.04),face*CF(0,0,1.05)*CFrame.Angles(0,0,.785),"81F0FF")
-        end
-    end
-    local value=tostring(number)
-    local scale=math.min(1.5,1.62/(.65*#value))
-    for i=1,#value do
-        local pattern=digits[tonumber(value:sub(i,i))+1]
-        for j=1,#pattern do
-            local xy=bars[pattern:sub(j,j)]
-            local x=((i-(#value+1)/2)*.65+xy[1])*scale
-            local w,h=.115,.39
-            if xy[1]==0 then w,h=.48,.115 end
-            block(V(w*scale,h*scale,.035),CF(x,xy[2]*scale,1.03),"171635")
+    m.PrimaryPart=block(V(1.92,1.92,1.92),CF(),"D1DEF1")
+    for number,face in ipairs(faces) do
+        block(V(1.86,1.86,.08),face*CF(0,0,.96),"FFFEFA")
+        for _,xy in ipairs(pips[number]) do
+            local pos=face*CF(xy[1]*.52,xy[2]*.52,1)*CFrame.Angles(0,q,0)
+            local w=number==1 and .46 or .34
+            block(V(.035,w,w),pos,"16152A").Shape=Enum.PartType.Cylinder
         end
     end
     return m
 end
-return function(parent,item,clock,play)
+return function(parent,item,clock,play,C)
     local view=Instance.new("ViewportFrame")
     view.Size=UDim2.fromOffset(900,420)
-    view.Position=UDim2.fromOffset(-450,-216)
+    view.Position=UDim2.fromOffset(-450,-210)
     view.BackgroundTransparency=1
-    view.Ambient=H("D5D8FA")
+    view.Ambient=H("C6C9EA")
     view.LightColor=H("FFFFFF")
     view.LightDirection=V(-.5,-.7,-.85)
     view.Parent=parent
     local camera=Instance.new("Camera",view)
     camera.FieldOfView=30
-    camera.CFrame=CF(0,0,15)
+    camera.CFrame=CF(0,0,22)
     view.CurrentCamera=camera
-    local dice={}
+    local dice,landing={},{}
     for i,number in ipairs(item.dice) do
-        local m=cube(number)
+        local m=cube()
+        landing[i]=faces[C.tier(number)]:Inverse()
         m.Parent=view
         dice[i]=m
     end
     local cols=math.min(#dice,4)
     local stopped=0
     return function(t)
-        local fade=T.ease((t-clock.beam+.18)/.17)
+        local fade=T.ease((t-clock.last-.42)/.26)
         view.Visible=t>=T.roll and fade<1
         if not view.Visible then return end
-        view.ImageTransparency=fade
+        view.ImageTransparency=1-(1-fade)*T.ease((t-T.roll)/.16)
         for i,m in ipairs(dice) do
             local stop=T.firstStop+(i-1)*T.stagger
             local dt=t-stop
-            local u=T.unit(1+dt/(T.firstStop-T.roll))
-            local spin=(1-u)^2
+            local u=T.unit((t-T.roll)/(stop-T.roll))
+            local spin=(1-u)^1.8
             local row=math.floor((i-1)/cols)
             local across=math.min(cols,#dice-row*cols)
-            local x=((i-1)%cols-(across-1)*.5)*2.92
-            local y=#dice>4 and (1-2*row)*1.51 or 0
-            local bounce=dt>=0 and math.sin(dt*33)*math.exp(-dt*15) or 0
-            local z=-7*(1-T.ease(u*3))+bounce*.85+math.sin(u*math.pi)*1.46
-            if #dice==1 then z=z+4 end
-            local roll=(i%2==0 and 1 or -1)
-            m:PivotTo(CF(x,y-1.2*(1-u)^3+math.sin(u*math.pi)*.74,z)*
-                CFrame.Angles(spin*math.pi*3.5,roll*spin*math.pi*4.25,roll*(spin*2+bounce*.1)))
+            local x=((i-1)%cols-(across-1)*.5)*3.48
+            local y=#dice>4 and (1-2*row)*1.73 or 0
+            local bounce=dt>=0 and math.sin(dt*27)*math.exp(-dt*12) or 0
+            local z=-6*(1-T.ease(u*3))+bounce*.62+math.sin(u*math.pi)*1.12
+            local sign=i%2==0 and 1 or -1
+            local lift=-1.7*(1-u)^3+math.sin(u*math.pi)*.97+bounce*.15
+            m:PivotTo(CF(x,y+lift,z)*
+                CFrame.Angles(.14+spin*math.pi*3.5,sign*(.16+spin*math.pi*4.25),sign*(spin*2+bounce*.13))*
+                landing[i])
             if dt>=0 and stopped<i then
                 stopped=i
-                play("stop",1/math.sqrt(#dice))
+                if dt<.14 then play("stop",1/math.sqrt(#dice)) end
             end
         end
     end

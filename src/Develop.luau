@@ -19,7 +19,7 @@ return function(gui,K,C)
     function D.cancel()
         if active then active:close() end
     end
-    function D.show(item,impact,index,done)
+    function D.show(item,impact,index,done,entry)
         D.cancel()
         local session={cleanup={}}
         active=session
@@ -71,17 +71,25 @@ return function(gui,K,C)
             session:connect(player.CharacterRemoving,close)
             session:connect(gui.Destroying,close)
             session:connect(workspace:GetPropertyChangedSignal("CurrentCamera"),close)
-            local draw,subject=Rig(session,character,cam,item,impact,index,clock,options)
+            local draw,subject=Rig(session,character,cam,item,impact,index,clock,options,entry)
             local t=0
             local function skip()
                 if active~=session then return end
-                if t<clock.reveal then t=clock.reveal+.16 else close() end
+                if t<clock.reveal then
+                    for _,child in ipairs(screen:GetChildren()) do
+                        if child:IsA("Sound") then child:Stop() end
+                    end
+                    t=clock.reveal+.16
+                else
+                    close()
+                end
             end
             session:connect(inputs.InputBegan,function(input,used)
                 if not used and input.KeyCode==Enum.KeyCode.E then skip() end
             end)
             local paint=UI(screen,K,C,item,clock,subject,options,play,skip)
-            local cues={{0,"turn"},{T.shutter,"shutter"},{T.roll,"spin"},{clock.beam,"beam"},{clock.hit,"hit"}}
+            local cues={{T.release-.09,"turn"},{T.catch,"catch"},{T.shutter,"shutter"},
+                {T.roll,"spin"},{clock.beam,"beam"},{clock.hit,"hit"},{clock.film,"fold"}}
             local nextCue=1
             local function frame(dt)
                 if active~=session then return end

@@ -397,6 +397,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         developing.cancel()
         pending=false
         S.busy=true
+        local entry={cf=cam.CFrame,fov=cam.FieldOfView}
         leave(false)
         visible(false)
         hud(false)
@@ -405,7 +406,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             S.busy=false
             send("developed",item.id)
             if gui.Parent then hud(true) refresh() end
-        end)
+        end,entry)
     end
     S.option=developing.option
     return S
