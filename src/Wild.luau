@@ -88,8 +88,9 @@ return function(K,C,profile)
         local bind=if factory and factory:IsA("ModuleScript") then require(factory)
             elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
         if not bind then return end
+        if not m.PrimaryPart then return false end
         local sample,step,speed,offset,turnFeet=bind(m)
-        if not sample then return end
+        if not sample then return false end
         if 2*radius<step then return function() end end
         local pos=if radius<step then Vector3.new(0,0,step*.5) else Vector3.zero
         m:PivotTo(home*CFrame.new(pos))
@@ -159,6 +160,14 @@ return function(K,C,profile)
         local viewer=workspace.CurrentCamera.CFrame.Position
         for m,d in pets do
             if d.advance or (d.home.Position-viewer).Magnitude>120 then continue end
+            -- A replicated Model can arrive before its Bone descendants.
+            if d.advance==false then
+                if not d.retry or now>=d.retry then
+                    d.retry=now+.25
+                    d.advance=penWalker(m,d.rng,d.home,d.span)
+                end
+                continue
+            end
             if now>=d.start+d.delay then
                 local r=d.rng
                 d.from=d.dest
