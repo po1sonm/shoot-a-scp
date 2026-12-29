@@ -54,7 +54,14 @@ act("sell",0/0,time,false)
 act("train",1,time,false)
 act("train",2,time+1,false)
 act("camera",5,time,false)
-act("place",1,time,true)
+act("place",1,time,false)
+test(p.xp==0 and p.hand==1 and C.income(p)==0,"held")
+test(not G.place(1,1,1,1,true),"not developed")
+test(not G.returnPet(1,2) and G.returnPet(1,1) and not G.returnPet(1,1),"delivery once")
+act("sell",1,time,false)
+test(not G.place(1,2,1,1,true) and not G.place(1,1,1,1,false),"ownership and distance")
+test(not G.place(1,1,1,3,true) and G.place(1,1,1,1,true),"slots")
+test(not G.place(1,1,1,2,true) and C.income(p)==4,"income once")
 act("sell",1,time,false)
 act("batch",{1},time,false)
 act("capacity",2,time,false)
@@ -63,6 +70,17 @@ for i,n in {641,866,961,992,1000} do
     spawn(i+5) face=(n-.5)/1000
     focus(i+5)
     local it=complete(i+5)
+    test(G.returnPet(1,it.id),"return")
+    if i==1 then
+        test(G.place(1,1,it.id,2,true),"fill")
+    elseif i==2 then
+        test(not G.place(1,1,it.id,2,true) and p.hand==it.id,"full")
+        act("take",2,time,true)
+        test(G.place(1,1,it.id,2,true),"retry")
+        act("take",it.id,time,true)
+    else
+        act("stash",it.id,time,true)
+    end
     test(it.tier==i+1 and it.rate==it.base*it.mult and it.dice[1]==n,"tier")
 end
 act("favorite",2,time,true)
@@ -70,7 +88,8 @@ local before=p.cash
 act("sell",2,time,false)
 for _,ids in {{2,3},{3,3},{1,3},{3,99},{},{3,0/0}} do act("batch",ids,time,false) end
 test(p.cash==before and #p.bag==5,"atomic")
-local value=p.bag[2].price+p.bag[3].price
+local value=0
+for _,v in p.bag do if v.id==3 or v.id==4 then value+=v.price end end
 act("batch",{3,4},time,true)
 act("batch",{3,4},time,false)
 test(p.cash==before+value and #p.bag==3,"exact bulk")
@@ -82,9 +101,11 @@ act("sell",2,time,true)
 act("dummy",1,time,true)
 act("capacity",1,time,true)
 test(p.capacity==2 and p.dummy==2,"upgrades")
+act("carry",5,time,true)
+act("batch",{5},time,false)
 local raw=serde.encode("json",G.leave(1))
 local restored=new(C,math.random).join(1,serde.decode("json",raw))
-test(restored.cash==p.cash and restored.serial==p.serial and restored.bag[1].mult==p.bag[1].mult,"save")
+test(restored.hand==5 and C.carried(restored).id==5 and restored.cash==p.cash and restored.serial==p.serial and restored.bag[1].mult==p.bag[1].mult,"save")
 -- Progress through actual purchases from a fresh profile. No balance edits.
 G=new(C,function() return .25 end)
 p=G.join(1)
@@ -92,22 +113,37 @@ time,token=0,0
 local ticks,photos,training=0,0,0
 for cam=2,5 do
     local spec=C.cameras[cam]
-    while p.xp<spec.xp or p.cash<spec[2] do
+    while p.cash<spec[2] do
         test(ticks<900,"excessive grind")
         local i=photos+1
         spawn(i,27,1+photos%8)
         focus(i)
         local it=complete(i)
         photos+=1
-        if photos<=2 then act("place",it.id,time,true) else act("sell",it.id,time,true) end
+        test(G.returnPet(1,it.id),"delivery")
+        if photos<=2 then test(G.place(1,1,it.id,photos,true),"placed")
+        else act("stash",it.id,time,true) act("sell",it.id,time,true) end
         time+=1
-        if p.xp<spec.xp then act("train",1,time,true) training+=1 end
+
         for _=1,4 do G.tick(p) ticks+=1 end
     end
-    test(C.zone(p)==1,"locked until purchase")
+    test(C.zone(p)==1 and p.xp==0,"no XP from wild")
     act("camera",cam,time,true)
 end
-test(C.zone(p)==2 and C.range(p)>=243,"unlocked")
+test(C.zone(p)==1 and C.range(p)==92 and p.cam==5,"cameras never unlock")
+act("train",1,time,false)
+G.drill(1,true)
+test(not G.track(1,"begin",-2,time+1,token+1,true),"foreign")
+test(not G.track(1,"begin",-1,time+1,token+1,false),"invalid sample")
+while C.zone(p)==1 do
+    time+=1.2
+    focus(-1) complete(-1)
+    training+=1
+    test(training<=22 and p.xp==10*training,"practice only")
+end
+G.drill(1,false)
+test(not G.track(1,"begin",-1,time+1,token+1,true),"not in practice")
+test(C.zone(p)==2 and C.range(p)==257 and training==22,"unlocked")
 print("Conservative route:",photos,"captures,",training,"drills,",ticks,"income ticks,",p.xp,"XP, cash",p.cash)
 act("collect",1,time,true)
 act("collect",1,time,false)
@@ -116,11 +152,13 @@ for id=101,103 do
     spawn(id,243,9)
     focus(id)
     local item=complete(id)
+    test(G.returnPet(1,item.id),"yellow delivery")
+    act("stash",item.id,time,true)
     test(#item.dice==4,"dice")
 end
 act("quest",0,time,true) act("quest",0,time,false)
 act("camera",1,time,true)
-test(C.zone(p)==1 and C.range(p)==92,"downgrade")
+test(C.zone(p)==2 and C.range(p)==257,"downgrade")
 act("camera",5,time,true)
 -- Endgame boundary tests, separate from the economy simulation.
 p.cash=1e7 p.xp=5000

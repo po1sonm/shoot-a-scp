@@ -32,18 +32,22 @@ center.ZIndex=8 tip.ZIndex=10
 local p,win,page,sight
 local selected,zone,filter,slot=1,1,1,nil
 local money=label(cash,57,-59,235,44,"$100",34,"80FF4C",true)
-local xp=label(cash,56,-103,255,40,"0 XP",28,"FF6254",true)
+local xp=label(cash,56,-103,310,40,"0 XP",21,"FF6254",true)
+local skill=box(cash,14,-144,271,34,"322956","151027",12)
+local gauge=box(skill,2,2,5,30,"6FE1FF","1C82FF",10,false,true)
+local meters=label(skill,2,0,267,34,"",18)
 icon(cash,"Coins",9,-62,46) icon(cash,"XP",9,-106,46)
 local toast=label(tip,-370,1,740,53,"",33)
 local serial=0
 local function notice(s)
     serial+=1 local n=serial
+    tip.Position=UDim2.fromScale(.5,sight and sight.active and .8 or 0)
     toast.Text=s
     task.delay(2,function() if n==serial then toast.Text="" end end)
 end
 if game:GetService("UserInputService").TouchEnabled then cash.Position=UDim2.new(0,0,1,-145) end
 local function hud(show)
-    for _,v in {left,right,top,hot} do v.Visible=show end
+    for _,v in {left,right,top,hot,cash} do v.Visible=show end
 end
 local function close()
     if win then win:Destroy() end
@@ -73,7 +77,7 @@ local function shop()
     for i=first,last do
         local c=C.cameras[i]
         local owned=p.owned[tostring(i)]
-        local locked=not owned and (not p.owned[tostring(i-1)] or p.xp<c.xp)
+        local locked=not owned and not p.owned[tostring(i-1)]
         local x=510-(last-first+1)*124+(i-first)*248+6
         local a=box(win,x,99,235,400,c[4],Color3.fromHex(c[4]):Lerp(Color3.fromHex("141127"),.56):ToHex(),17)
         label(a,0,8,235,37,c[1],28)
@@ -81,9 +85,9 @@ local function shop()
         preview(a,A.camera(i),0,61,235,157)
         icon(a,"Dice",15,205,45)
         label(a,62,209,64,40,"×"..c[3],26,nil,true)
-        label(a,110,209,115,40,c.reach.." м",23)
+        label(a,110,209,115,40,"Удача",19)
         label(a,0,250,235,35,string.format("Фокус  %.2f с",c.focus),20)
-        label(a,2,286,231,31,locked and ("Ур. "..(i-1).."  •  "..c.xp.." XP") or (c.assist>=.25 and "Помощь  "..math.round(c.assist*100).."%" or "Камера "..i),17,"FFEF86")
+        label(a,2,286,231,31,locked and ("Нужна камера "..(i-1)) or (c.assist>0 and "Помощь  "..math.round(c.assist*100).."%" or "Ручное наведение"),17,"FFEF86")
         button(a,11,328,213,58,(p.cam==i or locked) and "gray" or owned and "blue" or "lime",
             p.cam==i and "В руках" or owned and "Взять" or C.money(c[2]),function()
                 if i~=p.cam then send("camera",i) end
@@ -93,7 +97,7 @@ local function shop()
     icon(win,"Coins",194,519,47)
     label(win,250,517,177,55,C.money(p.cash),24,"87FF54",true)
     label(win,425,517,170,55,shopPage.." / "..pages,24)
-    label(win,597,517,216,55,p.xp.." XP",24,"FFD74D")
+    label(win,590,511,250,66,"Дальность растёт\nу манекена",17,"FFD74D")
     button(win,851,517,147,55,"blue","Далее",function() shopPage=shopPage%pages+1 open("Камеры") end)
 end
 local function index()
@@ -133,7 +137,7 @@ local function index()
     local bonus=box(win,716,355,268,239,"373641","15121B",17,"484554")
     icon(bonus,"Coins",9,15,97)
     label(bonus,108,22,151,40,"За зону",21)
-    label(bonus,106,61,151,48,"+"..C.money(zone*500),31,"8EFF61")
+    label(bonus,106,61,151,48,"+"..C.money(zone*C.zoneReward),31,"8EFF61")
     label(bonus,0,114,268,40,C.zones[zone][1],23)
     local claimed=p.claimed[tostring(zone)]
     button(bonus,10,164,248,64,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
@@ -144,8 +148,16 @@ local function garden()
     win=K.window(center,835,577,"Мой загон",false,close)
     local a=box(win,16,99,280,459,"48BDFF","4634A4")
     label(a,0,5,280,43,"Манекен  "..p.dummy,27)
-    preview(a,A.dummy(p.dummy),0,48,280,235)
-    button(a,12,288,256,70,"lime","+"..C.dummy[p.dummy][1].." XP",function() send("train",p.seat) end,32)
+    preview(a,A.dummy(p.dummy),0,44,280,153)
+    local range,points,f=C.skillText(p)
+    label(a,5,193,270,34,range,22)
+    progress(a,15,230,250,36,f,points)
+    button(a,12,280,256,62,"lime","Тренировка • +"..C.dummy[p.dummy][1].." XP",function()
+        if p.hand then notice("Убери SCP в альбом") return end
+        close() send("practice",p.seat)
+    end,18)
+    local nextDummy=C.dummy[p.dummy+1]
+    label(a,8,343,264,34,nextDummy and "Дальше +"..nextDummy[1].." XP за кадр" or "Навык на практике",17,"FFE678")
     button(a,12,380,256,61,"gold",p.dummy==#C.dummy and "Максимум" or "Улучшить "..C.money(C.dummy[p.dummy][2]),function() send("dummy",p.seat) end)
     local m=C.pens[p.capacity]
     label(win,310,97,501,48,#p.pen.." / "..m[1].."     +"..C.money(C.income(p)).."/с",32,"98FF3F")
@@ -158,7 +170,8 @@ local function garden()
     for j=1,8 do
         local i=j+8*(penPage-1)
         local x,y=316+(j-1)%4*126,157+math.floor((j-1)/4)*154
-        local v=p.pen[i]
+        local v
+        for _,pet in p.pen do if pet.slot==i then v=pet break end end
         if v then
             local b=card(win,x,y,115,137,v.kind,v.mut)
             label(b,0,0,115,32,C.money(v.rate).."/с",18,"8FFF56")
@@ -166,7 +179,7 @@ local function garden()
         else
             local b=box(win,x,y,115,137,"524F63","262435")
             label(b,0,0,115,137,i>m[1] and "×" or "+",50,i>m[1] and "827F98" or "ADFF61")
-            K.hit(b,function() if i>m[1] then notice("Нажми «Расширить»") else open("Альбом") end end)
+            K.hit(b,function() if i>m[1] then notice("Нажми «Расширить»") elseif p.hand then close() send("home") else open("Альбом") end end)
         end
     end
     button(win,316,479,256,64,"gold",p.capacity==#C.pens and "Максимум" or "Расширить "..C.money(m[2]),function() send("capacity",p.seat) end)
@@ -183,10 +196,10 @@ function open(name)
     else
         win=K.window(center,660,431,"Следопыт",false,close)
         icon(win,"Quest",22,110,200)
-        label(win,234,109,409,51,"Янтарный каньон",30)
-        label(win,234,165,409,38,"3 SCP  •  Камера 5  •  180 XP",21)
-        progress(win,243,222,390,39,p.score/3,p.score.."/3")
-        label(win,234,271,409,52,"+$600",34,"84FF46")
+        label(win,234,109,409,51,C.zones[2][1],30)
+        label(win,234,165,409,38,C.questGoal.." SCP  •  Дальность от "..C.zones[2][2].." м",21)
+        progress(win,243,222,390,39,p.score/C.questGoal,p.score.."/"..C.questGoal)
+        label(win,234,271,409,52,"+"..C.money(C.questReward),34,"84FF46")
         button(win,18,342,300,65,"blue","К следопыту",function() close() send("scout") end)
         button(win,335,342,306,65,p.quest==2 and "gray" or "lime",({"Принять","Забрать","Выполнено"})[p.quest+1],function() send("quest") end)
     end
@@ -215,19 +228,22 @@ local function bar()
     for i=1,n do
         local v=p.bag[#p.bag-i+1]
         local b=card(hot,x+i*53,-61,48,49,v.kind,v.mut)
-        label(b,0,-5,48,17,C.money(v.rate).."/с",12,"92FF63")
+        label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.money(v.rate).."/с",12,"92FF63")
         K.hit(b,function() slot=v.id open("Альбом") end)
     end
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
+require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,open)
 local fx
 fx=button(top,-198,77,175,37,"gray",sight.effects(),function() fx.TextLabel.Text=sight.effects(true) end,15)
 remote.OnClientEvent:Connect(function(data,msg,item,menu)
     if data=="miss" then sight.miss(msg,item) return end
     if type(data)=="number" then if p then p.cash=data end
     elseif data then
+        if page and p and not p.hand and data.hand and not item then close() end
         p=data
         if not item then bar() end
+        if menu=="PracticeXP" then sight.trained() menu=nil end
         if item then
             selected=item.kind zone=C.species[item.kind].zone
             sight.flash(item,bar)
@@ -236,7 +252,10 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu)
     end
     if p then
         money.Text=C.money(p.cash).."   +"..C.money(C.income(p)).."/с"
-        xp.Text=p.xp.." XP"
+        local range,points,f=C.skillText(p)
+        xp.Text=points
+        meters.Text="Навык "..C.level(p).."  •  "..range
+        gauge.Size=UDim2.fromOffset(math.max(5,267*f),30)
     end
 end)
 repeat send("sync") task.wait(.5) until p

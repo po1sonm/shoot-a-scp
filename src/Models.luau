@@ -77,26 +77,63 @@ function A.creature(i,mut)
     end
     return m
 end
+-- The target stays on the torso. Hands, sleeves and cuffs move around the shoulders.
+local poses={{8,-8,5,5},{12,134,10,26},{110,110,24,24},{22,22,82,82},{142,40,18,40},{80,80,-24,-24}}
+function A.pose(m,i)
+    local a=poses[i]
+    for _,v in m:GetChildren() do
+        local side=v:GetAttribute("Arm")
+        if not side then continue end
+        local j=side<0 and 1 or 2
+        local cf=m.PrimaryPart.CFrame*CFrame.new(side*1.52,.83,0)
+            *CFrame.Angles(math.rad(a[j]),0,side*math.rad(a[j+2]))*v:GetAttribute("Rest")
+        game:GetService("TweenService"):Create(v,TweenInfo.new(.5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{CFrame=cf}):Play()
+    end
+end
 function A.dummy(t)
     local m,b=make("Training")
     local c=C.dummy[t][3]
-    m.PrimaryPart=b("Post",0,0,0,.63,4.4,.63,"623923")
-    b("Belt",0,-.74,0,2.76,.35,1.66,"353956")
-    b("Buckle",0,-.74,-.86,.62,.44,.18,"FFBF26")
-    b("Ribbon",0,1.56,0,2.3,.42,2.14,"FF5954")
-    b("Suit",0,.24,0,2.55,2.64,1.54,c)
-    b("Head",0,2.45,0,1.96,1.91,1.91,c)
-    b("Band",0,2.55,0,2.05,.6,2,"242447")
-    b("Hat",0,3.46,0,2.6,.42,2.6,"312854")
-    b("HatTop",0,3.96,0,1.94,.64,1.96,c)
-    for _,s in {-1,1} do
-        b("Arm",s*1.81,.42,0,1,1.84,1.16,c)
-        b("Eye",s*.44,2.52,-1.04,.32,.24,.12,"FFFEAF",true)
-        if t>1 then b("Badge",s*1.9,1.36,0,1.12,.4,1.42,"FFF192") end
+    local deep=({"394B72","1C4773","543035","341A69","094754","65213C","1F1A51","2B224C"})[t]
+    local gold=t==8 and "FFCD36" or c
+    m.PrimaryPart=b("Torso",0,0,0,2,2,1,deep)
+    local head=b("Head",0,1.5,0,2,1,1,"FFCB93")
+    local mesh=Instance.new("SpecialMesh",head)
+    mesh.MeshType=Enum.MeshType.Head mesh.Scale=V(1.25,1.25,1.25)
+    Instance.new("Decal",head).Texture="rbxasset://textures/face.png"
+    b("Zip",0,0,-.51,.1,1.95,.065,"EEEDEE")
+    b("Belt",0,-.8,0,2.1,.23,1.13,"231D36")
+    b("Buckle",0,-.8,-.6,.38,.2,.1,gold)
+    for _,side in {-1,1} do
+        local function sleeve(n,y,w,h,tone)
+            local part=b(n,side*1.52,y,0,w,h,w,tone)
+            part:SetAttribute("Arm",side)
+            part:SetAttribute("Rest",CF(0,y-.83,0))
+        end
+        sleeve("Sleeve",.18,1,1.64,deep)
+        sleeve("Hand",-.81,.96,.4,t>=3 and "25213E" or "FFCB93")
+        sleeve("Cuff",-.51,1.025,.17,c)
+        b("Pants",side*.5,-1.85,0,.99,1.7,.96,"252C47")
+        b("Boot",side*.5,-2.8,-.09,.98,.4,1.21,deep)
+        b("Sole",side*.5,-2.92,-.1,1,.13,1.25,gold)
+        b("Jacket",side*.55,.08,-.52,.76,1.46,.08,c)
+        if t>=2 then b("Pocket",side*.53,.19,-.6,.53,.45,.12,deep) end
+        if t>=3 then b("Shade",side*.32,1.53,-.61,.58,.34,.15,"18163A")
+            b("Reflection",side*.32-.09,1.61,-.71,.19,.055,.05,c,true) end
+        if t>=4 then b("Ear",side*.72,1.48,0,.29,.62,.56,c) end
+        if t>=5 then sleeve("Epaulet",.89,1.15,.29,gold) end
+        if t>=6 then b("Fin",side*.99,1.7,.3,.2,1.14,.28,gold,true).CFrame*=CFrame.Angles(0,0,-side*.41) end
+        if t>=7 then b("Wing",side*1.21,.66,.85,.58,2.37,.33,c,true).CFrame*=CFrame.Angles(0,0,-side*.66) end
     end
-    for j=1,3 do local d=1.92-j*.44
-        local q=b("Mark",0,.33,-.74-j*.09,.12,d,d,j==2 and "FFFFFF" or "FF3241")
-        q.Shape=Enum.PartType.Cylinder q.CFrame*=CFrame.Angles(0,math.pi/2,0)
+    if t>=2 then
+        b("Cap",0,2.12,0,1.42,.42,1.43,c)
+        b("Visor",0,1.97,-.73,1.51,.11,.73,deep)
+    end
+    if t>=3 then b("Bridge",0,1.52,-.65,.33,.13,.09,"201E31") end
+    if t>=4 then b("Scarf",0,.89,0,1.65,.32,1.36,gold) end
+    if t>=5 then b("Medal",.53,.24,-.71,.32,.32,.1,"FFE159",true).CFrame*=CFrame.Angles(0,0,.78) end
+    if t>=6 then b("Cape",0,-.51,.82,2.22,2.89,.19,deep).CFrame*=CFrame.Angles(-.12,0,0) end
+    if t==8 then
+        for j=-2,2 do b("Crown",j*.3,2.4,-.54,.21,.56-(math.abs(j)%2)*.24,.2,gold,true) end
     end
     return m
 end

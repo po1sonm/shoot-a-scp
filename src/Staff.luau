@@ -59,9 +59,45 @@ local function staff(parent,name,pos,coat,trim)
         gear("Glove",1.02,.44,1.02,s*1.5,-.8,0,"242942")
         gear("Shoe",1,.39,1.18,s*.5,-2.805,-.07,"22233C")
     end
+    for _,side in {-1,1} do
+        gear("Panel",.65,1.34,.1,side*.54,-.06,-.53,scout and "68873C" or name=="Vendor" and "5996F9" or "11BC91")
+        gear("Pocket",.48,.42,.12,side*.55,-.33,-.63,coat)
+        gear("Hair",.19,.46,.64,side*.63,1.76,.11,"653C2B")
+    end
+    gear("Zip",.11,1.44,.14,0,.03,-.57,"FFE3AE")
+    if name=="Vendor" then
+        gear("Camera",1.14,.68,.44,-.15,-.34,-.88,"20243B")
+        local lens=block(m,"Lens",Vector3.new(.23,.48,.48),cf*CFrame.new(-.18,-.34,-1.2)*CFrame.Angles(0,math.pi/2,0),"4FD3FF")
+        lens.Shape=Enum.PartType.Cylinder
+        gear("Glint",.12,.1,.06,-.23,-.27,-1.32,"FFFFFF")
+    elseif scout then
+        gear("Backpack",1.71,1.8,.91,0,.15,.87,"86572F")
+        for _,side in {-1,1} do
+            gear("Strap",.18,1.61,.12,side*.83,.09,-.65,"A05A32")
+            gear("Glasses",.56,.31,.17,side*.32,1.56,-.63,"192C46")
+            gear("Shine",.2,.08,.04,side*.32,1.62,-.74,"A7F2FF")
+        end
+        gear("Bridge",.21,.09,.13,0,1.56,-.63,"192C46")
+    else
+        gear("Apron",1.78,1.43,.14,0,-.17,-.71,"183440")
+        gear("Pouch",1.42,.51,.22,0,-.49,-.82,"1EB687")
+        gear("Note",.75,.42,.08,-.2,-.07,-.82,"A8FF40")
+        gear("Band",.18,.43,.09,-.2,-.07,-.89,"FFD33B")
+        gear("Headset",.32,.68,.47,.71,1.47,-.02,"22223A")
+    end
     m.Parent=parent
 end
 return function(world)
+    for _,shop in {world.Kiosk,world.Market} do
+        local sign=Instance.new("SurfaceGui",shop.Header)
+        sign.Face=Enum.NormalId.Back sign.CanvasSize=Vector2.new(600,120) sign.LightInfluence=0
+        local label=Instance.new("TextLabel",sign)
+        label.BackgroundTransparency=1 label.Size=UDim2.fromScale(1,1)
+        label.Font=Enum.Font.GothamBlack label.TextStrokeTransparency=0 label.TextSize=82
+        label.Text=shop==world.Market and "ПРОДАЖА SCP" or "КАМЕРЫ"
+        label.TextColor3=H(shop==world.Market and "A7FF59" or "FFDE52")
+    end
+    task.spawn(staff,world.Market,"Trader",Vector3.new(60,8.4,9),"087662","FFBC20")
     task.spawn(staff,world.Scout,"Ranger",Vector3.new(42,6.5,16),"266059","FFC334")
     task.spawn(staff,world.Kiosk,"Vendor",Vector3.new(-58,8.4,9),"3551AF","FF6353")
 end

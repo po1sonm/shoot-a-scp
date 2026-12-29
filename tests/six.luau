@@ -15,14 +15,21 @@ for round=1,60 do
         local uid=(round-1+offset)%6+1
         local ok=G.track(uid,"finish",round,t+1.15,round,true)
         check(ok==(offset==0))
+        if ok then
+            local item=G.profiles[uid].hand
+            check(G.returnPet(uid,item))
+            check(not G.place(uid,uid%6+1,item,1,true))
+            check(G.act(uid,"stash",item,t+1.6))
+        end
         check(not G.act(uid,"train",uid%6+1,t+1.7))
         check(not G.act(uid,"capacity",uid%6+1,t+1.8))
     end
 end
 for i=1,6 do
     local p=G.profiles[i]
-    check(#p.bag==10 and p.xp==50)
-    check(G.act(i,"place",1,200))
+    check(#p.bag==10 and p.xp==0)
+    check(G.act(i,"carry",1,200))
+    check(G.place(i,i,1,1,true))
     check(G.act(i,"batch",{2,3,4},201))
     check(not G.act(i,"batch",{2,3,4},202))
     check(G.act(i,"camera",2,203))

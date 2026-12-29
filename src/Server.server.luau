@@ -26,7 +26,8 @@ end
 local function prompt(part,text,fn)
     local q=Instance.new("ProximityPrompt")
     q.ActionText=text
-    q.MaxActivationDistance=13
+    q.MaxActivationDistance=if part.Name=="Torso" then 9 else 7
+    q:SetAttribute("Station",true)
     q.RequiresLineOfSight=false
     q.Parent=part
     q.Triggered:Connect(fn)
@@ -36,9 +37,11 @@ local function state(pl,msg,item,menu)
     event:FireClient(pl,G.profiles[pl.UserId],msg,item,menu)
 end
 require(R.Staff)(world)
-tag(world.Kiosk.Shop,"МАГАЗИН")
+tag(world.Kiosk.Shop,"Мира  •  Камеры")
+tag(world.Market.Seller,"Феликс  •  Продажа")
+prompt(world.Market.Seller,"Продать SCP",function(pl) state(pl,nil,nil,"Альбом") end)
 prompt(world.Kiosk.Shop,"Выбрать камеру",function(pl) state(pl,nil,nil,"Камеры") end)
-tag(world.Scout.Hunter,"★ Следопыт")
+tag(world.Scout.Hunter,"Рэй  •  Следопыт")
 prompt(world.Scout.Hunter,"Задание",function(pl) state(pl,nil,nil,"Задание") end)
 for i,pen in world.Pens:GetChildren() do
     owners[pen.Name]=tag(pen.Owner,"Свободно")
@@ -49,41 +52,55 @@ for i,pen in world.Pens:GetChildren() do
         end)
     end
 end
-local function board(part,caption)
-    local face=part:FindFirstChildOfClass("SurfaceGui")
-    if not face then
-        face=Instance.new("SurfaceGui")
-        face.CanvasSize=Vector2.new(440,220)
-        face.Face=Enum.NormalId.Front
-        face.Parent=part
-        local l=Instance.new("TextLabel")
+local function board(part,caption,level,list,used)
+    local face=part:FindFirstChildOfClass("SurfaceGui") or Instance.new("SurfaceGui")
+    face:ClearAllChildren()
+    face.CanvasSize=Vector2.new(600,300) face.Face=Enum.NormalId.Front
+    face.LightInfluence=0 face.MaxDistance=76 face.Parent=part
+    local nextRow=level and list[level+1]
+    local function row(y,h,txt,c1,c2)
+        local back=Instance.new("Frame",face)
+        back.Size=UDim2.fromOffset(580,h) back.Position=UDim2.fromOffset(10,y)
+        back.BackgroundColor3=Color3.new(1,1,1) back.BorderSizePixel=0
+        local l=Instance.new("TextLabel",back)
         l.Size=UDim2.fromScale(1,1) l.BackgroundTransparency=1 l.Font=Enum.Font.GothamBlack
-        l.TextSize=54 l.TextColor3=Color3.fromHex("FFF085") l.TextStrokeTransparency=0
-        l.Parent=face
+        l.TextColor3=Color3.new(1,1,1) l.TextScaled=true l.Text=txt
+        local pad=Instance.new("UIPadding",l)
+        pad.PaddingTop=UDim.new(0,10) pad.PaddingBottom=UDim.new(0,10)
+        pad.PaddingLeft=UDim.new(0,15) pad.PaddingRight=UDim.new(0,15)
+        local g=Instance.new("UIGradient",back)
+        g.Color=ColorSequence.new(Color3.fromHex(c1),Color3.fromHex(c2)) g.Rotation=90
+        Instance.new("UICorner",back).CornerRadius=UDim.new(0,15)
+        Instance.new("UIStroke",l).Thickness=5
     end
-    face.TextLabel.Text=caption
+    local suffix=level and (" • "..level..(nextRow and " → "..level+1 or "")) or ""
+    row(10,85,caption..suffix,used and "FFE852" or "63DFFF",used and "FF7F1B" or "1874DE")
+    if not level then row(105,180,"Свободно","403355","171427") return end
+    local effect=list[level][1]..(nextRow and " → "..nextRow[1] or "")
+    row(102,96,used and effect.." мест" or "+"..effect.." XP","403355","171427")
+    row(205,85,(used and used.." занято  •  " or "")..(nextRow and C.money(list[level][2]) or "МАКС"),"BEFF6B","30B755")
 end
+local practice
 local function garden(pl,p)
     local pen=world.Pens["Pen"..p.seat]
-    board(pen.DummySign,"МАНЕКЕН\n+"..C.dummy[p.dummy][1].." XP")
-    board(pen.PenSign,"ЗАГОН\n"..#p.pen.." / "..C.pens[p.capacity][1])
+    board(pen.DummySign,"Манекен",p.dummy,C.dummy)
+    board(pen.PenSign,"Загон",p.capacity,C.pens,#p.pen)
     owners[pen.Name].Text=pl.DisplayName.."  •  +"..C.money(C.income(p)).."/с"
     if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
     local stock=Instance.new("Folder")
     stock.Name="Stock"
     stock.Parent=pen
     local dummy=A.dummy(p.dummy)
-    dummy:PivotTo(pen.Base.CFrame*CFrame.new(0,2.65,0))
+    dummy:PivotTo(pen.Base.CFrame*CFrame.new(0,3.45,0))
+    dummy:SetAttribute("Trainer",p.seat)
     dummy.Parent=stock
     prompt(dummy.PrimaryPart,"Тренировка",function(who)
-        if who==pl then state(pl,nil,nil,"Загон") end
+        local root=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+        if who==pl and root and G.profiles[who.UserId]==p and not p.hand and (root.Position-pen.Base.Position).Magnitude<=10 then practice(pl,p,true) end
     end)
     for j,v in p.pen do
         local m=A.creature(v.kind,v.mut)
-        local cols=math.clamp(math.ceil(math.sqrt(#p.pen*1.25)),2,6)
-        local rows=math.ceil(#p.pen/cols)
-        local dx,dz=28/cols,23/rows
-        local spacing=math.min(dx,dz)
+        local x,z,spacing=C.layout(p.capacity,v.slot)
         m:ScaleTo(v.size)
         local _,extent=m:GetBoundingBox()
         local radius=Vector2.new(extent.X,extent.Z).Magnitude/2
@@ -91,8 +108,6 @@ local function garden(pl,p)
         if factor<1 then m:ScaleTo(m:GetScale()*factor) end
         local cf,size=m:GetBoundingBox()
         local foot=m:GetPivot().Y-cf.Y+size.Y/2
-        local x=((j-1)%cols-(cols-1)*.5)*dx
-        local z=(math.floor((j-1)/cols)-(rows-1)*.5)*dz
         local home=pen.Pad.CFrame*CFrame.new(x,foot+.08,z)
         m:PivotTo(home)
         m:SetAttribute("Home",home)
@@ -135,13 +150,57 @@ local function lift(char,on)
             ik.EndEffector=char[side.."Hand"]
             ik.Target=aim ik.SmoothTime=.045 ik.Weight=0 ik.Parent=hum
         end
+        ik.Target.Position=Vector3.new((side=="Right" and .72 or -.72),.57,-1.32)
         game:GetService("TweenService"):Create(ik,t,{Weight=on and 1 or 0}):Play()
     end
 end
 local function equip(char,p)
     local hand=char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+    local carried=char:FindFirstChild("HeldSCP")
+    if carried then carried:Destroy() end
+    local hum=char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        for _,side in {"Left","Right"} do
+            local ik=hum:FindFirstChild("Photo"..side)
+            if ik then ik.Weight=0 end
+        end
+    end
     if not hand then return end
     if char:FindFirstChild("Camera") then char.Camera:Destroy() end
+    if C.carried(p) then
+        local v=C.carried(p)
+        local body=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+        if not body then return end
+        local m=A.creature(v.kind,v.mut)
+        m.Name="HeldSCP" m:SetAttribute("Item",v.id)
+        local _,extent=m:GetBoundingBox()
+        m:ScaleTo(m:GetScale()*2.2/math.max(extent.X,extent.Y,extent.Z))
+        m:PivotTo(body.CFrame*CFrame.new(0,-.17,-1.62))
+        for _,b in m:GetDescendants() do
+            if b:IsA("BasePart") then
+                b.CanCollide=false b.CanTouch=false b.CanQuery=false b.Massless=true
+                local weld=Instance.new("WeldConstraint")
+                weld.Part0=body weld.Part1=b weld.Parent=b b.Anchored=false
+            end
+        end
+        m.Parent=char
+        for _,side in {"Left","Right"} do
+            local ik=hum:FindFirstChild("Photo"..side)
+            if not ik and char:FindFirstChild(side.."UpperArm") then
+                local aim=Instance.new("Attachment",body)
+                aim.Name="Grip"..side
+                ik=Instance.new("IKControl")
+                ik.Name="Photo"..side ik.Type=Enum.IKControlType.Position
+                ik.ChainRoot=char[side.."UpperArm"] ik.EndEffector=char[side.."Hand"]
+                ik.Target=aim ik.Parent=hum
+            end
+            if ik then
+                ik.Target.Position=Vector3.new(side=="Right" and .76 or -.76,-.55,-1.68)
+                game:GetService("TweenService"):Create(ik,TweenInfo.new(.15),{Weight=1}):Play()
+            end
+        end
+        return
+    end
     local m=A.camera(p.cam)
     m:ScaleTo(.65)
     m:PivotTo(hand.CFrame*CFrame.new(0,-.45,-.45))
@@ -158,6 +217,27 @@ local function equip(char,p)
     mount.Part0=hand mount.Part1=m.PrimaryPart mount.Parent=m
     m.Parent=char
     lift(char,false)
+end
+practice=function(pl,p,on)
+    G.drill(pl.UserId,on)
+    pl:SetAttribute("Practice",G.training[pl.UserId])
+    if on then
+        local base=world.Pens["Pen"..p.seat].Base.Position
+        local at=base+Vector3.new(0,3.5,-C.drill.offset)
+        pl.Character:PivotTo(CFrame.lookAt(at,at+Vector3.zAxis))
+    end
+end
+local function home(pl,p)
+    local at=world.Pens["Pen"..p.seat].Pad.Position+Vector3.new(0,3.7,-23)
+    pl.Character:PivotTo(CFrame.lookAt(at,at+Vector3.new(.78,0,-.62)))
+end
+local function deliver(pl,p,id)
+    if G.profiles[pl.UserId]~=p or not G.returnPet(pl.UserId,id) then return end
+    if pl.Character and pl.Character:FindFirstChild("HumanoidRootPart") then
+        home(pl,p)
+        equip(pl.Character,p)
+    end
+    state(pl)
 end
 local last,busy,saving={},{},{}
 local function join(pl)
@@ -180,7 +260,10 @@ local function join(pl)
         if char~=pl.Character then return end
         char:PivotTo(CFrame.lookAt(Vector3.new((p.seat-3.5)*34,10,32),Vector3.new(0,10,4)))
         char:WaitForChild("Humanoid",5)
+        practice(pl,p,false)
+        if p.hand then G.pending[id]=nil home(pl,p) end
         equip(char,p)
+        state(pl)
     end
     pl.CharacterAdded:Connect(spawnChar)
     if pl.Character then task.spawn(spawnChar,pl.Character) end
@@ -246,13 +329,28 @@ local function checkSample(p,t,sample,root)
     if not t or not atDeck(root.Position) or not root.Parent:FindFirstChild("Camera") then return false end
     local o,d=sample.origin,sample.direction
     if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
-    local spec=C.cameras[p.cam]
     if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
         and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
     local delta=t.model.PrimaryPart.Position-o
     local along=delta:Dot(d)
-    local r=math.min(11,along*spec.radius*1.35)
+    local r=math.min(11,along*C.radius*1.35)
     return along>0 and (delta-d*along).Magnitude<=r+1.7
+end
+local function validDrill(p,root)
+    local pen=world.Pens["Pen"..p.seat]
+    local point=pen.Base.Position+Vector3.new(0,3,-C.drill.offset)
+    return (root.Position-point).Magnitude<=C.drill.reach and root.Parent:FindFirstChild("Camera")~=nil
+end
+local function drillSample(p,sample,root)
+    if not validDrill(p,root) then return false end
+    local pen=world.Pens["Pen"..p.seat]
+    local trainer=pen.Stock:FindFirstChild("Training")
+    if not trainer or trainer:GetAttribute("Trainer")~=p.seat then return false end
+    local o,d=sample.origin,sample.direction
+    if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
+    local target=trainer.PrimaryPart.Position
+    local eye=target+Vector3.new(0,1.1,-7)
+    return (o-eye).Magnitude<.25 and math.abs(d.Magnitude-1)<.01 and d:Dot((target-eye).Unit)>.989
 end
 local function award(pl,target)
     local camera=pl.Character:FindFirstChild("Camera")
@@ -283,18 +381,40 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
     local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
     local hum=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
     if not root or not hum or hum.Health<=0 then G.cancel(uid) return end
+    if op=="developed" then deliver(pl,p,id) return end
+    if G.pending[uid] then return end
+    if op=="endPractice" then practice(pl,p,false) return end
     if op=="begin" or op=="hold" or op=="finish" then
         if type(aim)~="table" or type(id)~="number" or id%1~=0 then G.cancel(uid) return end
         local t=G.live[id]
-        local ok,msg,item=G.track(uid,op,id,now,aim.token,checkSample(p,t,aim,root))
-        if item then award(pl,t) state(pl,msg,item)
+        local valid=if G.training[uid] then drillSample(p,aim,root) else checkSample(p,t,aim,root)
+        local ok,msg,item,drilled=G.track(uid,op,id,now,aim.token,valid)
+        if item then
+            award(pl,t) state(pl,msg,item)
+            task.delay(C.returnDelay,deliver,pl,p,item.id)
+        elseif drilled then state(pl,msg,nil,"PracticeXP")
         elseif not ok and (op~="hold" or not q.failed) then
             q.failed=true event:FireClient(pl,"miss",msg,aim.token)
         elseif ok then q.failed=false end
         return
     end
-    if now-(last[pl] or 0)<.08 or op=="photo" then return end
+    if now-(last[pl] or 0)<.08 or op=="photo" or G.training[uid] then return end
     last[pl]=now
+    if op=="practice" then
+        if id~=p.seat or p.hand then state(pl,"Сначала освободи руки") return end
+        practice(pl,p,true)
+        return
+    end
+    if op=="place" then
+        if type(aim)~="table" or not C.empty(p,aim.slot) then state(pl,"Место занято") return end
+        local x,z=C.layout(p.capacity,aim.slot)
+        local pos=world.Pens["Pen"..p.seat].Pad.Position+Vector3.new(x,3,z)
+        local ok,msg=G.place(uid,aim.seat,id,aim.slot,(root.Position-pos).Magnitude<=C.placementRadius)
+        if ok then garden(pl,p) equip(pl.Character,p) end
+        state(pl,msg)
+        return
+    end
+    if op=="launch" and p.hand then state(pl,"Сначала размести SCP") return end
     if op=="quest" and (root.Position-world.Scout.Stand.Position).Magnitude>16 then state(pl,"Подойди к следопыту") return end
     if op=="back" or op=="home" or op=="launch" or op=="scout" then
         G.cancel(uid)
@@ -305,7 +425,10 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
     if type(id)~="number" and op~="batch" then return end
     local ok,msg,item=G.act(uid,op,id,now)
     if ok then
-        if op=="place" or op=="take" or op=="dummy" or op=="capacity" then garden(pl,p)
+        if op=="carry" or op=="stash" then
+            if op=="carry" then home(pl,p) end
+            equip(pl.Character,p)
+        elseif op=="take" or op=="dummy" or op=="capacity" then garden(pl,p)
         elseif op=="camera" then equip(pl.Character,p) if atDeck(root.Position) then lift(pl.Character,true) end end
     end
     state(pl,msg,item)
@@ -314,17 +437,22 @@ local poses={}
 local function pose(pl)
     local char=pl.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
-    if not root or not char:FindFirstChild("Camera") then return end
+    if not root then return end
+    local p=G.profiles[pl.UserId]
+    if not p then return end
     local v=root.Position
-    local on=atDeck(v)
+    if G.training[pl.UserId] and not validDrill(p,root) then practice(pl,p,false) end
+    local on=(atDeck(v) and not p.hand) or G.training[pl.UserId]~=nil
     if not on then G.cancel(pl.UserId) end
     if v.Z<-.5 or v.Y < -6 or math.abs(v.X)>110 or v.Z>86 then
         char:PivotTo(CFrame.new(0,10,19))
         G.cancel(pl.UserId)
     end
-    if poses[char]==on then return end
-    poses[char]=on
-    if on then root.CFrame=CFrame.new(v) end
+    local mode=if p.hand then "carry" elseif on then "focus" else "walk"
+    if poses[char]==mode then return end
+    poses[char]=mode
+    if on and not G.training[pl.UserId] then root.CFrame=CFrame.new(v) end
+    if p.hand and not char:FindFirstChild("UpperTorso") then on=true end
     if char:FindFirstChild("UpperTorso") then lift(char,on) return end
     for _,joint in char:GetDescendants() do
         if not joint:IsA("Motor6D") then continue end

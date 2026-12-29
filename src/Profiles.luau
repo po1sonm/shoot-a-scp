@@ -34,7 +34,7 @@ function P.read(id)
     end
     if raw then
         local p=Http:JSONDecode(raw)
-        assert(p.version==1 or p.version==2)
+        assert(p.version==1 or p.version==2 or p.version==3)
         return p
     end
 end

@@ -32,14 +32,14 @@ return function(K,C,profile)
         if not depth or not tone then return end
         local dark=depth>C.length and not open
         local tag=Instance.new("BillboardGui")
-        tag.Name="Unknown" tag.Size=UDim2.fromOffset(110,45)
-        tag.StudsOffsetWorldSpace=Vector3.new(0,3.8,0)
+        tag.Name="Unknown" tag.Size=UDim2.fromOffset(148,44)
+        tag.StudsOffsetWorldSpace=Vector3.new(0,4.3,0)
         tag.MaxDistance=106 tag.Parent=m.PrimaryPart
         tag.Enabled=not dark
         local d={label=tag,depth=depth}
         models[m]=d
-        for j,txt in {"???","$???/s"} do
-            local l=K.label(tag,0,(j-1)*21,110,22,txt,j==1 and 17 or 15,C.rarity[tone][2])
+        for j,txt in {C.showWildRarity and C.rarity[tone][1] or "???","$???/s"} do
+            local l=K.label(tag,0,(j-1)*21,148,22,txt,j==1 and 17 or 15,C.rarity[tone][2])
             if tone==7 then l.UIStroke.Color=H("DBBDFF") end
             if tone==8 then
                 l.TextColor3=Color3.new(1,1,1)
@@ -74,18 +74,29 @@ return function(K,C,profile)
     gate(false)
     -- Separate padded home cells keep even the largest neighbours apart.
     local pets={}
+    local trainers={}
     local pens=workspace.Patrol.Pens
     local function watch(m)
-        if not m:IsA("Model") or not m:GetAttribute("Home") then return end
+        if not m:IsA("Model") then return end
+        if m:GetAttribute("Trainer") then trainers[m]=0 return end
+        if not m:GetAttribute("Home") then return end
         local rng=Random.new(m:GetAttribute("Seed"))
         pets[m]={home=m:GetAttribute("Home"),span=m:GetAttribute("Roam"),rng=rng,
             start=0,delay=rng:NextNumber(.1,2),dest=CFrame.identity}
     end
     pens.DescendantAdded:Connect(watch)
-    pens.DescendantRemoving:Connect(function(m) pets[m]=nil end)
+    pens.DescendantRemoving:Connect(function(m) pets[m]=nil trainers[m]=nil end)
     for _,m in pens:GetDescendants() do watch(m) end
+    local A=require(game.ReplicatedStorage.Models)
     local function wander()
         local now=os.clock()
+        for m,current in trainers do
+            local nextPose=1+(math.floor(workspace:GetServerTimeNow()/C.drill.poseSeconds)+m:GetAttribute("Trainer"))%6
+            if current~=nextPose and m.PrimaryPart then
+                A.pose(m,nextPose)
+                trainers[m]=nextPose
+            end
+        end
         local viewer=workspace.CurrentCamera.CFrame.Position
         for m,d in pets do
             if (d.home.Position-viewer).Magnitude>120 then continue end

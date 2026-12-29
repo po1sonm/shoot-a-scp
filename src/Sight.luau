@@ -24,6 +24,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local top=anchor(.5,0)
     local exit=anchor(1,0)
     local aim=K.new(gui,"Frame",0,0,0,0)
+    local training=false
     local distance,axis,side,blend,retreat=0,0,0,0,false
     local init=true
     local old,oldFov,limit,beam,wall,locked,previous
@@ -67,6 +68,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     end
     visible(false)
     local title=K.label(top,-400,23,800,59,"Зажми ЛКМ и веди SCP",35)
+    local practiceInfo=K.label(top,-360,86,720,43,"",25,"9FFF7A")
     local track=K.panel(root,66,-146,23,292,"FFB372","DD1416",12)
     local dot=K.icon(track,"Camera",-13,264,50)
     local count=K.label(root,6,222,148,35,"",22)
@@ -92,7 +94,8 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         if locked and locked.Parent then locked.AutoRotate=true end
         cam.CameraType=Enum.CameraType.Custom
         cam.FieldOfView=oldFov or 70
-        if back then send("back") end
+        if training then send("endPractice") elseif back then send("back") end
+        training=false
     end
     K.button(exit,-137,16,124,44,"gray","E   Уйти",function() leave(true) end,21)
     for i=1,4 do
@@ -115,7 +118,10 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         bb.AlwaysOnTop=false bb.Parent=wall
         K.label(bb,0,0,420,36,"Максимальная дальность • "..limit.." м",23,"FF4844")
     end
-    local function enter(hum)
+    local function enter(hum,isTraining)
+        training=isTraining
+        title.Text=training and "Зажми ЛКМ на манекене" or "Зажми ЛКМ и веди SCP"
+        practiceInfo.Visible=training
         old=cam.CFrame oldFov=cam.FieldOfView
         previous=input.MouseIconEnabled
         distance=0 side=0 blend=0
@@ -125,12 +131,12 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         actions:BindActionAtPriority("PhotoHold",function() return Enum.ContextActionResult.Sink end,false,3100,unpack(Enum.PlayerActions:GetEnumItems()))
         input.MouseIconEnabled=false
         consumed=false
-        boundary()
+        if training then limit=C.range(profile()) root.Visible=false else boundary() end
     end
-    local function nearest(xy,r)
+    local function nearest(xy,r,trainer)
         local best,score=nil,math.huge
-        for _,m in workspace.Patrol.Targets:GetChildren() do
-            if not m.PrimaryPart or (m:GetAttribute("Depth") or math.huge)>limit then continue end
+        for _,m in (if training then {trainer} else workspace.Patrol.Targets:GetChildren()) do
+            if not m.PrimaryPart or (not training and (m:GetAttribute("Depth") or math.huge)>limit) then continue end
             local point,on=cam:WorldToViewportPoint(m.PrimaryPart.Position)
             local err=(V(point.X,point.Y)-xy).Magnitude
             if on and err<=math.min(r,cam.ViewportSize.Y*7/math.max(point.Z,1)) and err<score then best=m score=err end
@@ -139,16 +145,16 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     end
     local function sample(op,xy)
         local ray=cam:ViewportPointToRay(xy.X,xy.Y)
-        send(op,tonumber(lockedTarget.Name),{token=token,origin=cam.CFrame.Position,direction=ray.Direction})
+        send(op,if training then -profile().seat else tonumber(lockedTarget.Name),{token=token,origin=cam.CFrame.Position,direction=ray.Direction})
     end
-    local function follow(xy)
+    local function follow(xy,trainer)
         local spec=C.cameras[profile().cam]
-        local radius=cam.ViewportSize.Y*spec.radius
+        local radius=cam.ViewportSize.Y*(training and C.drillRadius or C.radius)
         local now=os.clock()
         if lockedTarget and (not lockedTarget.Parent or not lockedTarget.PrimaryPart) then
             cancel() consumed=true
         end
-        local m=lockedTarget or nearest(xy,radius)
+        local m=lockedTarget or nearest(xy,radius,trainer)
         if m then
             local pt,on=cam:WorldToViewportPoint(m.PrimaryPart.Position)
             local projected=V(pt.X,pt.Y)
@@ -206,34 +212,61 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             init=false
             cam.CFrame=CFrame.lookAt(pos+(pos-Vector3.new(0,pos.Y,4)).Unit*13+Vector3.new(0,5,0),pos+Vector3.new(0,1,0))
         end
-        local inside=pos.Z>0 and pos.Z<=6.35 and math.abs(pos.X)<=48 and math.abs(pos.Y-11)<5
-        if not inside then leave(false) retreat=false return end
-        if not S.active and not retreat and not menu() then enter(hum) end
+        local drill=pl:GetAttribute("Practice")==profile().seat
+        local trainer
+        if drill then
+            local pen=workspace.Patrol.Pens["Pen"..profile().seat]
+            local stock=pen:FindFirstChild("Stock")
+            trainer=stock and stock:FindFirstChild("Training")
+            if not trainer or not trainer.PrimaryPart then return end
+        end
+        local inside=drill or pos.Z>0 and pos.Z<=6.35 and math.abs(pos.X)<=48 and math.abs(pos.Y-11)<5
+        if not inside or profile().hand or (S.active and training~=drill) then leave(false) retreat=false return end
+        if not S.active and not retreat and not menu() and not S.busy then enter(hum,drill) end
         if not S.active or S.busy then return end
-        if C.range(profile())~=limit then boundary() end
+        if not drill and C.range(profile())~=limit then boundary() end
         distance=math.clamp(distance+(axis+held("W")-held("S"))*C.speed*dt,0,math.max(0,limit-27))
         side=math.clamp(side+(held("D")-held("A"))*dt*24,-26,26)
         blend=math.min(1,blend+dt*2.45)
         local ease=1-(1-blend)^3
         local eye=Vector3.new(side,14,6-distance)
-        cam.CFrame=old:Lerp(CFrame.lookAt(eye,eye+Vector3.new(0,-.155,-1)),ease)
+        local goal=CFrame.lookAt(eye,eye+Vector3.new(0,-.155,-1))
+        if drill then
+            local center=trainer.PrimaryPart.Position
+            goal=CFrame.lookAt(center+Vector3.new(0,1.1,-7),center)
+            local range,xp=C.skillText(profile())
+            practiceInfo.Text=range.."   •   "..xp.."   •   +"..C.dummy[profile().dummy][1].." XP"
+        end
+        cam.CFrame=old:Lerp(goal,ease)
         cam.FieldOfView=oldFov+(68-oldFov)*ease
         dot.Position=UDim2.fromOffset(-13,264-264*distance/math.max(1,limit-27))
         count.Text=math.floor(distance).." / "..limit.." м"
         local xy=if touch then V(touch.Position.X,touch.Position.Y) elseif input.MouseEnabled then input:GetMouseLocation() else cam.ViewportSize/2
         if blend<1 or xy.X<=1 or xy.Y<=1 or xy.X>=cam.ViewportSize.X-1 or xy.Y>=cam.ViewportSize.Y-1 then xy=cam.ViewportSize/2 end
-        follow(xy)
+        follow(xy,trainer)
     end)
     function S.miss(msg,n)
         if n~=token then return end
         lockedTarget=nil pending=false consumed=pressed
         notice(msg)
     end
+    function S.trained()
+        pending=false
+        local b=K.new(gui,"Frame",0,0,0,0)
+        b.Size=UDim2.fromScale(1,1) b.BackgroundColor3=Color3.new(1,1,1)
+        b.BackgroundTransparency=.63
+        tween:Create(b,TweenInfo.new(.24),{BackgroundTransparency=1}):Play()
+        game:GetService("Debris"):AddItem(b,.3)
+        local click=Instance.new("Sound",gui)
+        click.SoundId="rbxasset://sounds/volume_slider.ogg" click.PlaybackSpeed=1.8 click:Play()
+        game:GetService("Debris"):AddItem(click,1)
+    end
     function S.flash(item,refresh)
         pending=false S.busy=true
+        leave(false)
         visible(false) input.MouseIconEnabled=true
         developing.show(item,function()
-            S.busy=false refresh()
+            S.busy=false refresh() send("developed",item.id)
             if S.active then visible(true) input.MouseIconEnabled=false end
         end)
     end

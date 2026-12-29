@@ -1,23 +1,28 @@
 -- Plain data shared by the build, game and deterministic tests.
 local C = {
-    seats=6, length=216, half=48, speed=58, cooldown=.52,
-    capture={gap=.28,sample=.065,grace=.025,cooldown=.45,limit=80,photoXP=5,sale=6,initial=100},
-    zones={{"Лаймовый луг",0,"73E623",camera=1,haze=.12},{"Янтарный каньон",180,"FFC63A",camera=5,haze=.33}},
+    seats=6, length=216, half=48, speed=58,
+    capture={gap=.28,sample=.065,grace=.025,cooldown=.45,limit=80,sale=6,initial=100},
+    zones={{"Лаймовый луг",0,"73E623",haze=.12},{"Янтарный каньон",243,"FFC63A",haze=.33}},
+    showWildRarity=true, radius=.048, drillRadius=.092,
+    -- Required practice XP and longitudinal range, independent of equipment.
+    skill={{0,92},{40,140},{90,194},{150,216},{220,257},{330,304},{470,350},{660,380},{900,409},{1250,432}},
+    drill={cooldown=1.1,poseSeconds=2.8,offset=10,reach=3.8},
+    placementRadius=5.6, returnDelay=9, zoneReward=500, questReward=600, questGoal=3,
     rebirth={enabled=false},
     rarity={{"Обычный","E4E9F4"},{"Необычный","50F06B"},{"Редкий","31B6FF"},{"Элитный","FFD445"},
         {"Легенда","FF4857"},{"Мифический","CD76FF"},{"Теневой","383247"},{"Космический","8CE3FF"}},
-    -- Name, price, luck dice, body finish, rarity. Radius is a fraction of viewport height.
+    -- Name, price, luck dice, body finish, rarity. The shared radius is a fraction of viewport height.
     cameras={
-        {"Искра",0,1,"FFBB20",1,focus=1.15,reach=92,radius=.048,assist=0,xp=0},
-        {"Полярис",160,2,"16E7AB",2,focus=.96,reach=140,radius=.052,assist=0,xp=20},
-        {"Комета",550,2,"309AFF",3,focus=.81,reach=194,radius=.056,assist=.03,xp=55},
-        {"Квазар",1400,3,"E055FF",4,focus=.67,reach=216,radius=.059,assist=.07,xp=100},
-        {"Солярис",3200,4,"FF5732",4,focus=.56,reach=257,radius=.061,assist=.13,xp=180},
-        {"Сириус",7200,4,"54D4F0",5,focus=.46,reach=304,radius=.063,assist=.18,xp=270},
-        {"Аврора",15500,5,"FF72B7",5,focus=.36,reach=340,radius=.065,assist=.25,xp=400},
-        {"Зенит",35000,6,"A277FF",6,focus=.27,reach=367,radius=.068,assist=.35,xp=590},
-        {"Затмение",86000,7,"53567D",7,focus=.19,reach=409,radius=.071,assist=.48,xp=850},
-        {"Горизонт",190000,8,"8DFFDF",8,focus=.12,reach=432,radius=.075,assist=.6,xp=1250},
+        {"Искра",0,1,"FFBB20",1,focus=1.15,assist=0},
+        {"Полярис",160,2,"16E7AB",2,focus=.96,assist=0},
+        {"Комета",550,2,"309AFF",3,focus=.81,assist=0},
+        {"Квазар",1400,3,"E055FF",4,focus=.67,assist=0},
+        {"Солярис",3200,4,"FF5732",4,focus=.56,assist=0},
+        {"Сириус",7200,4,"54D4F0",5,focus=.46,assist=0},
+        {"Аврора",15500,5,"FF72B7",5,focus=.36,assist=.25},
+        {"Зенит",35000,6,"A277FF",6,focus=.27,assist=.35},
+        {"Затмение",86000,7,"53567D",7,focus=.19,assist=.48},
+        {"Горизонт",190000,8,"8DFFDF",8,focus=.12,assist=.6},
     },
     dummy={{10,60,"B46C38"},{16,250,"B8DBFF"},{24,650,"FFD33C"},{35,1600,"B948FE"},
         {48,4100,"74E7E7"},{68,10500,"FF6980"},{92,24000,"5983FF"},{130,0,"FFFFFF"}},
@@ -39,12 +44,35 @@ for i,name in ipairs(C.names) do
         rarity=if zone==1 then ({1,1,1,2,2,3,3,4})[k] else ({3,3,4,4,5,6,7,8})[k],rate=({4,5,6,8,10,14,18,28})[k]*zone,
         color=C.colors[i],shape=k}
 end
-function C.zone(p)
-    for i=#C.zones,1,-1 do if p.xp>=C.zones[i][2] and p.cam>=C.zones[i].camera then return i end end
+function C.level(p)
+    for i=#C.skill,1,-1 do if p.xp>=C.skill[i][1] then return i end end
     return 1
 end
-function C.range(p)
-    return math.min(C.length*C.zone(p),C.cameras[p.cam].reach)
+function C.range(p) return C.skill[C.level(p)][2] end
+function C.zone(p)
+    return if C.range(p)>=C.zones[2][2] then 2 else 1
+end
+function C.skillText(p)
+    local i=C.level(p)
+    local nextStep=C.skill[i+1]
+    return C.range(p).." м"..(nextStep and " → "..nextStep[2].." м" or " • МАКС"),
+        (nextStep and p.xp.." / "..nextStep[1].." XP" or p.xp.." XP"),
+        if nextStep then (p.xp-C.skill[i][1])/(nextStep[1]-C.skill[i][1]) else 1
+end
+function C.carried(p)
+    if p.hand then for _,v in p.bag do if v.id==p.hand then return v end end end
+end
+function C.layout(capacity,n)
+    local count=C.pens[capacity][1]
+    local cols=math.clamp(math.ceil(math.sqrt(count*1.25)),2,6)
+    local rows=math.ceil(count/cols)
+    local dx,dz=28/cols,23/rows
+    return ((n-1)%cols-(cols-1)*.5)*dx,(math.floor((n-1)/cols)-(rows-1)*.5)*dz,math.min(dx,dz)
+end
+function C.empty(p,n)
+    if type(n)~="number" or n%1~=0 or n<1 or n>C.pens[p.capacity][1] then return false end
+    for _,v in p.pen do if v.slot==n then return false end end
+    return true
 end
 function C.tier(face)
     for i=#C.frames,1,-1 do if face>=C.frames[i][1] then return i end end

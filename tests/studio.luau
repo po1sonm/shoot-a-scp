@@ -55,10 +55,24 @@ task.spawn(function()
     link:FireAllClients(id,workspace:GetServerTimeNow()+1)
     local deadline=os.clock()+18
     repeat task.wait(.25) until count(sent)==6 or os.clock()>deadline
-    task.wait(.5)
-    local awards=0
-    for _,p in G.profiles do awards+=#p.bag end
-    st:EndTest(("players=%d seats=%d began=%d peak=%d finished=%d sent=%d awards=%d"):format(count(joined),count(G.seats),count(began),peak,count(complete),count(sent),awards))
+    part="delivery"
+    local awards,hands,atHome=0,0,0
+    local untilDelivery=os.clock()+12
+    repeat
+        task.wait(.25)
+        awards,hands,atHome=0,0,0
+        for pl in joined do
+            local p=G.profiles[pl.UserId]
+            awards+=#p.bag
+            local held=pl.Character:FindFirstChild("HeldSCP")
+            if held and held:GetAttribute("Item")==p.hand then
+                hands+=1
+                local point=world.Pens["Pen"..p.seat].Pad.Position+Vector3.new(0,3.7,-23)
+                if (pl.Character:GetPivot().Position-point).Magnitude<3 and #p.pen==0 and C.income(p)==0 then atHome+=1 end
+            end
+        end
+    until atHome>0 or os.clock()>untilDelivery
+    st:EndTest(("players=%d seats=%d began=%d peak=%d finished=%d sent=%d awards=%d held=%d home=%d"):format(count(joined),count(G.seats),count(began),peak,count(complete),count(sent),awards,hands,atHome))
 end)
 ]=]
 local clientProbe=[=[

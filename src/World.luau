@@ -121,7 +121,7 @@ for i=1,C.seats do
         end
         part(p,"Post",x+s*4,7.8,52,.85,3.6,.85,"B2733A",true)
         part(p,"Stake",x+s*9.5,8,50.8,.8,4,.8,"92441B",true)
-        part(p,s==-1 and "DummySign" or "PenSign",x+s*9.5,9.4,50.2,9.3,4.8,.7,"975323",true)
+        part(p,s==-1 and "DummySign" or "PenSign",x+s*9.5,9.4,50.2,9.3,4.8,.7,"282033",true)
     end
     for _,h in {7,8.45} do part(p,"Rail",x,h,78,30,.56,.58,"FFD37B",true) end
     part(p,"Owner",x,13,64,1,1,1,"FFFFFF").Transparency=1
@@ -137,8 +137,8 @@ part(booth,"Counter",-58,10.2,13,18,.55,6.6,"FFEE9B",true)
 for _,s in {-1,1} do part(booth,"Pillar",-58+s*7,13,11,.85,12,.85,"B26737",true) end
 for j=-4,4 do
     local c=j%2==0 and "FF3655" or "FFFAED"
-    part(booth,"Awning",-58+j*2.3,18,13,2.3,.6,9,c).CFrame*=CFrame.Angles(.15,0,0)
-    part(booth,"Frill",-58+j*2.3,16.85,17.4,2.3,1.6,.6,c)
+    part(booth,"Awning",-58+j*2.3,18,13,2.3,.6,9,c,true).CFrame*=CFrame.Angles(.15,0,0)
+    part(booth,"Frill",-58+j*2.3,16.85,17.4,2.3,1.6,.6,c,true)
 end
 part(booth,"Shop",-58,12,16,1,1,1,"FFFFFF").Transparency=1
 local npc=group(world,"Scout")
@@ -150,6 +150,11 @@ for _,p in pens:GetChildren() do
     local x=p.Pad.CFrame.Position.X
     for _,side in {-1,1} do
         local xx=x+side*9.5
+        part(p,"FrameBottom",xx,6.89,50.2,9.98,.42,1,"FFAC26")
+        for _,k in {-1,1} do
+            part(p,"SideFrame",xx+k*4.86,9.4,50.2,.41,4.88,.97,"DA8432")
+            part(p,"Pin",xx+k*4.86,9.42,49.64,.23,.23,.14,"FFDF74")
+        end
         part(p,"Trim",xx,12,50.2,10.2,.55,1.15,"FFCD4A")
         for _,s in {-1,1} do
             part(p,"Bolt",xx+s*4,11,49.77,.34,.34,.22,"FFE697")
@@ -170,5 +175,47 @@ for i,c in {"F4F7FF","222447","19CFFF","1458AC"} do
 end
 part(booth,"Glint",-58.45,20.6,16.5,.55,.55,.25,"FFFFFF",false,true)
 for i=1,3 do part(booth,"Doormat",-58,6.08,17+i*1.4,12,.15,1.4,i==2 and "FFF2AE" or "FF5146") end
+part(booth,"BackWall",-58,11.8,7.3,18,11.6,.5,"A55C36",true)
+for _,s in {-1,1} do
+    part(booth,"SideWall",-58+s*8.6,11.7,10.4,.55,11.4,5.73,"C67B47",true)
+    for i=1,3 do
+        part(booth,"Shelf",-58+s*5,9+i*2.35,8.35,5,.3,1.6,"FFCF71",true)
+        for k=-1,1 do
+            part(booth,"Parcel",-58+s*5+k*1.45,9.78+i*2.35,8.3,1.27,1.25,1.25,({"4CD7E9","FD5689","9EE859"})[k+2])
+        end
+    end
+end
+local market=group(world,"Market")
+for _,b in booth:GetChildren() do
+    if b.Name:sub(1,4)=="Lens" or b.Name=="Glint" then continue end
+    local copy=b:Clone()
+    copy.CFrame+=Vector3.new(118,0,0)
+    if copy.Name=="Shop" then copy.Name="Seller" end
+    if copy.Name=="Awning" or copy.Name=="Frill" then
+        if b.Color.G<.8 then copy.Color=Color3.fromHex("12BA85") end
+    elseif copy.Name=="Desk" or copy.Name=="Doormat" then copy.Color=Color3.fromHex("1BC498") end
+    copy.Parent=market
+end
+part(market,"Register",55.6,11.12,14,2.4,1.25,1.4,"253C4C",true)
+part(market,"Receipt",55.6,11.96,14,.98,.62,.06,"FFF5CB")
+part(market,"Screen",55.6,11.29,14.74,2,.53,.08,"81FF71",false,true)
+for j=1,5 do
+    part(market,"Cash",60,18.6+j*.61,13,9,.57,3,j%2==0 and "46C334" or "89F445",true)
+end
+part(market,"Band",60,20.43,13,2.25,3.22,3.23,"FFD633",true)
+for k=1,3 do
+    local coin=part(market,"Token",64,10.42+k*.36,14,.34,1.82,1.82,"FFCC25",true)
+    coin.Shape=Enum.PartType.Cylinder coin.CFrame*=CFrame.Angles(0,0,math.pi/2)
+end
+for _,shop in {booth,market} do
+    local x=shop==booth and -58 or 60
+    part(shop,"Header",x,16.3,17.92,12,2.35,.44,"282441",true)
+    part(shop,"Lip",x,15.08,17.9,12.4,.16,.55,shop==booth and "FFCB3B" or "69FF95",false,true)
+    for _,s in {-1,1} do
+        part(shop,"Planter",x+s*8.6,7.08,18.4,2.1,2.14,2.1,"AB5E37",true)
+        part(shop,"Leaves",x+s*8.6,8.85,18.4,2.44,1.62,2.44,"7CED32")
+        part(shop,"Bud",x+s*8.6,9.95,18.4,1,.8,1,shop==market and "FFD61E" or "F76CBB")
+    end
+end
 return world
 end

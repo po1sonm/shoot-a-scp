@@ -8,11 +8,12 @@ return function(K,C,card,send,notice,open)
         return if sort==1 then it.price elseif sort==2 then it.rate else C.species[it.kind].rarity
     end
     return function(win,p,slot)
+        if slot then filter=1 end
         local items,valid={},{}
         local sum,count=0,0
         for n,collection in {p.bag,p.pen} do
             for _,it in collection do
-                if n==1 and not it.favorite then valid[it.id]=it.price end
+                if n==1 and it.id~=p.hand and not it.favorite then valid[it.id]=it.price end
                 if filter==1 or filter==n+1 or (filter==4 and it.favorite) then
                     table.insert(items,{item=it,inPen=n==2})
                 end
@@ -33,22 +34,26 @@ return function(K,C,card,send,notice,open)
         label(head,94,35,274,46,C.money(sum),30,"8AFF59",true)
         local function refresh() open("Альбом") end
         button(head,365,15,146,56,"gray","Сбросить",function() table.clear(chosen) refresh() end,20)
+        local function confirm(ids,amount,description)
+            if win:FindFirstChild("ConfirmSale") then return end
+            local modal=box(win,198,195,524,239,"463B59","191624",24,"FFFFFF")
+            modal.Name="ConfirmSale" modal.ZIndex=20
+            local block=K.new(win,"TextButton",-900,-900,3000,3000)
+            block.Text="" block.ZIndex=19 block.BackgroundColor3=Color3.new() block.BackgroundTransparency=.5
+            label(modal,0,21,524,54,"Продать "..#ids.." за $"..amount.."?",32)
+            label(modal,0,84,524,42,description,20)
+            button(modal,20,143,225,66,"gray","Назад",refresh)
+            button(modal,267,143,232,66,"red","Подтвердить",function()
+                if not modal.Parent then return end
+                if #ids==1 then send("sell",ids[1]) else send("batch",ids) end
+                modal:Destroy() block:Destroy()
+            end)
+        end
         button(head,529,13,344,61,count>0 and "lime" or "gray","Продать выбранных",function()
             if count==0 then notice("Отметь снимки в списке") return end
             local ids={}
             for id in chosen do table.insert(ids,id) end
-            local modal=box(win,198,195,524,239,"463B59","191624",24,"FFFFFF")
-            modal.ZIndex=20
-            local block=K.new(win,"TextButton",-900,-900,3000,3000)
-            block.Text="" block.ZIndex=19 block.BackgroundColor3=Color3.new() block.BackgroundTransparency=.5
-            label(modal,0,21,524,54,"Продать "..count.." за "..C.money(sum).."?",32)
-            label(modal,0,84,524,42,"Только отмеченные снимки",20)
-            button(modal,20,143,225,66,"gray","Назад",refresh)
-            button(modal,267,143,232,66,"red","Подтвердить",function()
-                if not modal.Parent then return end
-                send("batch",ids)
-                modal:Destroy() block:Destroy()
-            end)
+            confirm(ids,sum,"Только отмеченные снимки")
         end,23)
         local tab=({"Все SCP","Альбом","В загоне","Избранное"})[filter]
         button(win,18,196,201,48,"blue",tab.."  ›",function() filter=filter%4+1 position=0 refresh() end,19)
@@ -80,18 +85,20 @@ return function(K,C,card,send,notice,open)
             label(a,127,7,250,37,s.name,27,color,true)
             label(a,127,44,287,29,C.rarity[s.rarity][1].."  •  ×"..it.mult,18,nil,true)
             label(a,127,77,275,35,C.money(it.rate).."/с",24,"87FF54",true)
-            label(a,421,6,174,44,d.inPen and "В загоне" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
+            label(a,421,6,174,44,d.inPen and "В загоне" or p.hand==it.id and "В руках" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
             label(a,618,6,178,44,C.money(it.price),27,"8EFF5E")
             button(a,359,62,52,46,it.favorite and "gold" or "gray","★",function() send("favorite",it.id) end,22)
-            button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or "В загон",function() send(d.inPen and "take" or "place",it.id) end,20)
+            button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or p.hand==it.id and "Убрать" or "В руки",function() send(d.inPen and "take" or p.hand==it.id and "stash" or "carry",it.id) end,20)
             if valid[it.id] then
-                button(a,606,62,166,46,"red","Продать",function() send("sell",it.id) end,20)
+                button(a,606,62,166,46,"red","Продать",function()
+                    confirm({it.id},it.price,s.name.."  •  №"..it.id.."  •  "..C.money(it.rate).."/с")
+                end,20)
                 button(a,799,38,66,60,picked and "lime" or "gray",picked and "✓" or "○",function()
                     chosen[it.id]=not picked or nil
                     refresh()
                 end,29)
             else
-                label(a,605,58,264,50,d.inPen and "Сначала забери" or "В избранном",18,"FFD981")
+                label(a,605,58,264,50,d.inPen and "Сначала забери" or p.hand==it.id and "Сначала убери" or "В избранном",18,"FFD981")
             end
         end
         task.defer(function()

@@ -1,11 +1,11 @@
 -- No yielding inside a transaction. Only the server owns live targets and profiles.
 return function(C,roll)
-    local G={seats={},profiles={},live={},timers={},focus={},nonce={}}
+    local G={seats={},profiles={},live={},timers={},focus={},nonce={},training={},pending={}}
     function G.join(uid,saved)
         if G.profiles[uid] then return nil end
         for seat=1,C.seats do
             if not G.seats[seat] then
-                local p=saved or {version=2,cash=C.capture.initial,xp=0,cam=1,owned={["1"]=true},dummy=1,capacity=1,
+                local p=saved or {version=3,cash=C.capture.initial,xp=0,cam=1,owned={["1"]=true},dummy=1,capacity=1,
                     bag={},pen={},seen={},claimed={},serial=0,quest=0,score=0}
                 if p.version==1 then
                     for _,items in {p.pen,p.bag} do
@@ -16,6 +16,12 @@ return function(C,roll)
                     end
                     p.version=2
                 end
+                if p.version==2 then
+                    -- Keep earned XP as-is. Camera ownership never grants skill.
+                    for i,v in p.pen do v.slot=i end
+                    p.version=3
+                end
+                if not C.carried(p) then p.hand=nil end
                 p.seat=seat
                 G.nonce[uid]=0
                 G.seats[seat]=uid
@@ -28,7 +34,7 @@ return function(C,roll)
     function G.leave(uid)
         local p=G.profiles[uid]
         if not p then return end
-        G.focus[uid],G.nonce[uid]=nil,nil
+        G.focus[uid],G.nonce[uid],G.training[uid],G.pending[uid]=nil,nil,nil,nil
         G.seats[p.seat]=nil
         G.profiles[uid],G.timers[uid]=nil,nil
         return p
@@ -42,6 +48,17 @@ return function(C,roll)
     -- No client operation can pass the private proof required to award a photo.
     local proof={}
     function G.cancel(uid) G.focus[uid]=nil end
+    function G.drill(uid,on)
+        G.cancel(uid)
+        local p=G.profiles[uid]
+        G.training[uid]=if on and p and not p.hand then p.seat else nil
+    end
+    function G.returnPet(uid,id)
+        local p=G.profiles[uid]
+        if not p or not id or G.pending[uid]~=id or p.hand~=id then return false end
+        G.pending[uid]=nil
+        return true
+    end
     function G.track(uid,op,id,now,token,valid)
         local p=G.profiles[uid]
         local t=G.live[id]
@@ -49,11 +66,17 @@ return function(C,roll)
             G.cancel(uid)
             return false,reason
         end
-        if not p or not valid or not t or now>=t.expires then return reject("Цель потеряна") end
-        if not p.owned[tostring(p.cam)] or t.depth>C.range(p) or C.species[t.kind].zone>C.zone(p) then return reject("Вне дальности") end
+        if not p or not valid or p.hand or not p.owned[tostring(p.cam)] then return reject("Цель потеряна") end
+        local drill=G.training[uid]
+        if drill then
+            if id~=-p.seat or drill~=p.seat then return reject("Чужой манекен") end
+        else
+            if not t or now>=t.expires then return reject("Цель потеряна") end
+            if t.depth>C.range(p) or C.species[t.kind].zone>C.zone(p) then return reject("Вне дальности") end
+        end
         if type(token)~="number" or token%1~=0 or token<1 or token>2^31 then return reject("Повторите попытку") end
         if op=="begin" then
-            if G.focus[uid] or token<=G.nonce[uid] or now-G.timers[uid]<C.capture.cooldown then return reject("Затвор закрыт") end
+            if G.focus[uid] or token<=G.nonce[uid] or now-G.timers[uid]<(drill and C.drill.cooldown or C.capture.cooldown) then return reject("Затвор закрыт") end
             G.nonce[uid]=token
             G.focus[uid]={id=id,token=token,start=now,last=now,cam=p.cam,samples=1}
             return true
@@ -64,6 +87,13 @@ return function(C,roll)
         if op=="hold" then return true end
         G.cancel(uid)
         if op~="finish" or now-f.start+C.capture.grace<C.cameras[p.cam].focus then return false,"Недостаточно фокуса" end
+        if drill then
+            local amount=C.dummy[p.dummy][1]
+            G.timers[uid]=f.start
+            local zone=C.zone(p)
+            p.xp+=amount
+            return true,if zone~=C.zone(p) then "Открыт "..C.zones[2][1] else "+"..amount.." XP  •  "..C.range(p).." м",nil,true
+        end
         return G.act(uid,"photo",id,now,proof)
     end
     local function sell(p,ids)
@@ -76,7 +106,7 @@ return function(C,roll)
         end
         local sum,matched=0,0
         for _,it in p.bag do
-            if set[it.id] and not it.favorite then sum+=it.price matched+=1 end
+            if set[it.id] and it.id~=p.hand and not it.favorite then sum+=it.price matched+=1 end
         end
         if matched~=#ids then return false,"Проверь выбор" end
         for j=#p.bag,1,-1 do if set[p.bag[j].id] then table.remove(p.bag,j) end end
@@ -88,15 +118,8 @@ return function(C,roll)
         if op=="batch" and G.profiles[uid] then return sell(G.profiles[uid],id) end
         local p=G.profiles[uid]
         if not p or type(id)~="number" or id%1~=0 or id<0 or id>1e9 then return false,"Неверный запрос" end
-        if op=="photo" or op=="train" then
-            if now-G.timers[uid]<(op=="photo" and C.capture.cooldown or C.cooldown) then return false,"Затвор ещё закрыт" end
-            if op=="train" then
-                if p.seat~=id then return false,"Чужой манекен" end
-                G.timers[uid]=now
-                local xp=C.dummy[p.dummy][1]
-                p.xp+=xp
-                return true,"+"..xp.." XP  •  "..C.range(p).." м"
-            end
+        if op=="photo" then
+            if p.hand or now-G.timers[uid]<C.capture.cooldown then return false,"Руки заняты" end
             local t=G.live[id]
             if not t or now>=t.expires then return false,"Объект ушёл" end
             local s=C.species[t.kind]
@@ -119,12 +142,13 @@ return function(C,roll)
                 tier=tier,mult=mult,mut=if tier>=5 then 4 elseif tier>=4 then 3 elseif tier>=2 then 2 else 1,dice=dice}
             table.insert(p.bag,item)
             p.seen[tostring(t.kind)]=true
-            p.xp+=C.capture.photoXP
-            if s.zone==2 and p.quest==1 then p.score=math.min(3,p.score+1) end
+            p.hand=item.id G.pending[uid]=item.id
+            if s.zone==2 and p.quest==1 then p.score=math.min(C.questGoal,p.score+1) end
             return true,"Снимок",item
         elseif op=="camera" and C.cameras[id] then
+            if p.hand then return false,"Сначала убери SCP в альбом" end
             if not p.owned[tostring(id)] then
-                if p.xp<C.cameras[id].xp or not p.owned[tostring(id-1)] then return false,"Нужны предыдущая камера и "..C.cameras[id].xp.." XP" end
+                if not p.owned[tostring(id-1)] then return false,"Нужна предыдущая камера" end
                 if not spend(p,C.cameras[id][2]) then return false,"Мало денег" end
                 p.owned[tostring(id)]=true
             end
@@ -143,25 +167,47 @@ return function(C,roll)
             for _,list in {p.bag,p.pen} do
                 for _,v in list do if v.id==id then v.favorite=not v.favorite return true end end
             end
-        elseif op=="place" or op=="take" then
-            local items=if op=="take" then p.pen else p.bag
-            for i,v in ipairs(items) do
-                if v.id~=id then continue end
-                if op=="place" and #p.pen>=C.pens[p.capacity][1] then return false,"Расширь загон" end
-                if op=="take" and #p.bag>=C.capture.limit then return false,"Альбом полон" end
-                table.remove(items,i)
-                table.insert(if op=="place" then p.pen else p.bag,v)
-                return true,if op=="place" then "В загоне • +"..C.money(v.rate).."/с" else "В альбоме"
+        elseif op=="stash" and p.hand==id and not G.pending[uid] then
+            p.hand=nil
+            return true,"В альбоме"
+        elseif op=="carry" and not p.hand and not G.training[uid] then
+            for _,v in p.bag do
+                if v.id==id then
+                    p.hand=id G.cancel(uid)
+                    return true,"Найди свободную метку"
+                end
+            end
+        elseif op=="take" then
+            if #p.bag>=C.capture.limit then return false,"Альбом полон" end
+            for i,v in p.pen do
+                if v.id==id then
+                    table.remove(p.pen,i) v.slot=nil
+                    table.insert(p.bag,v)
+                    return true,"В альбоме"
+                end
             end
         elseif op=="collect" and C.zones[id] and not p.claimed[tostring(id)] and C.count(p,id)==8 then
             p.claimed[tostring(id)]=true
-            p.cash+=500*id
-            return true,"Коллекция • +"..C.money(500*id)
+            p.cash+=C.zoneReward*id
+            return true,"Коллекция • +"..C.money(C.zoneReward*id)
         elseif op=="quest" and C.zone(p)>=2 then
-            if p.quest==0 then p.quest=1 return true,"Сними 3 объекта в каньоне" end
-            if p.quest==1 and p.score==3 then p.quest=2 p.cash+=600 return true,"Награда • +$600" end
+            if p.quest==0 then p.quest=1 return true,"Снимки в каньоне • "..C.questGoal end
+            if p.quest==1 and p.score==C.questGoal then p.quest=2 p.cash+=C.questReward return true,"Награда • +"..C.money(C.questReward) end
         end
         return false,"Действие недоступно"
+    end
+    function G.place(uid,seat,id,slot,near)
+        local p=G.profiles[uid]
+        if not p or p.seat~=seat or not near or not p.hand or p.hand~=id or G.pending[uid] then return false,"Подойди к своей метке" end
+        if not C.empty(p,slot) or #p.pen>=C.pens[p.capacity][1] then return false,"Место занято" end
+        for i,v in p.bag do
+            if v.id==id then
+                table.remove(p.bag,i) v.slot=slot p.hand=nil
+                table.insert(p.pen,v)
+                return true,"В загоне • +"..C.money(v.rate).."/с"
+            end
+        end
+        return false,"Питомец недоступен"
     end
     return G
 end

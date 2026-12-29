@@ -1,6 +1,6 @@
 local rb=require("@lune/roblox")
 local fs=require("@lune/fs")
-local dm=rb.deserializePlace(fs.readFile("SCPPhoto_v3.rbxl"))
+local dm=rb.deserializePlace(fs.readFile("SCPPhoto_v4.rbxl"))
 local function normalize(s)
     return (s:gsub("^\239\187\191",""):gsub("\r",""):gsub("%s+$",""))
 end
@@ -15,10 +15,17 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==14,tostring(scripts))
+assert(scripts==15,tostring(scripts))
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
 assert(dm.ServerScriptService.Lease and dm.ReplicatedStorage.Staff)
+for _,k in {world.Market,world.Kiosk} do
+    local roofs=0
+    for _,v in k:GetChildren() do
+        if v.Name=="Awning" then roofs+=1 assert(v.CanCollide) end
+        if v.Name=="BackWall" or v.Name=="SideWall" then assert(v.CanCollide) end
+    end
+    assert(roofs==9)
+end
 print("Verified",scripts,"embedded sources, six pens, two zones, no QA probes")
-
