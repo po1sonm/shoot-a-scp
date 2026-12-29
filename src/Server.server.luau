@@ -23,6 +23,75 @@ local function tag(part,title)
     label.Parent=b
     return label
 end
+-- Pen owner plates use a separate two-row layout; other world labels keep tag().
+local function ownerTag(part)
+    local board=Instance.new("BillboardGui")
+    board.Name="PenOwnerPlate"
+    board.Size=UDim2.fromOffset(228,86)
+    board.StudsOffset=Vector3.new(0,2,0)
+    board.MaxDistance=90
+    board.LightInfluence=0
+    board.Parent=part
+    local h=Color3.fromHex
+    local function frame(parent,x,y,w,height,top,bottom,radius)
+        local f=Instance.new("Frame",parent)
+        f.Size=UDim2.fromOffset(w,height) f.Position=UDim2.fromOffset(x,y)
+        f.BorderSizePixel=0 f.BackgroundColor3=Color3.new(1,1,1)
+        local corner=Instance.new("UICorner",f)
+        corner.CornerRadius=UDim.new(0,radius)
+        local g=Instance.new("UIGradient",f)
+        g.Color=ColorSequence.new(h(top),h(bottom)) g.Rotation=90
+        return f
+    end
+    local function text(parent,x,y,w,height,max,font)
+        local l=Instance.new("TextLabel",parent)
+        l.Size=UDim2.fromOffset(w,height) l.Position=UDim2.fromOffset(x,y)
+        l.BackgroundTransparency=1 l.Font=font
+        l.TextScaled=true l.TextColor3=h("FFFFFF")
+        local limit=Instance.new("UITextSizeConstraint",l)
+        limit.MinTextSize=9 limit.MaxTextSize=max
+        return l
+    end
+    local back=frame(board,3,3,222,80,"302643","181F36",13)
+    local edge=Instance.new("UIStroke",back)
+    edge.Thickness=2 edge.Color=h("846F9A")
+    local header=frame(back,5,5,212,33,"3C75BC","25446C",9)
+    local owner=text(header,7,1,198,31,23,Enum.Font.GothamBlack)
+    owner.Name="OwnerName"
+    local status=frame(back,5,41,212,34,"284C3C","162D29",9)
+    local hint=text(status,6,3,60,28,12,Enum.Font.GothamBold)
+    hint.Name="IncomeCaption" hint.TextColor3=h("E0EBDA")
+    local amount=text(status,66,1,140,32,24,Enum.Font.GothamBlack)
+    amount.Name="IncomeAmount"
+    return {board=board,owner=owner,caption=hint,amount=amount,edge=edge}
+end
+local function updateOwnerTag(plate,name,rate)
+    local h=Color3.fromHex
+    local occupied=name~=nil
+    local changed=occupied and plate.lastName==name and plate.lastRate~=nil and plate.lastRate~=rate
+    if plate.lastName==name and plate.lastRate==rate and plate.initialized then return end
+    if plate.amountPulse then plate.amountPulse:Cancel() plate.amountPulse=nil end
+    if plate.edgePulse then plate.edgePulse:Cancel() plate.edgePulse=nil end
+    local incomeColor=h(occupied and "B8FF65" or "D3BDD9")
+    local edgeColor=h(occupied and "68D9F5" or "846F9A")
+    plate.owner.Text=name or "Свободно"
+    plate.caption.Text=occupied and "ДОХОД" or "СТАТУС"
+    plate.amount.Text=occupied and ("+"..C.money(rate).."/с") or "Доступен"
+    plate.amount.TextColor3=incomeColor
+    plate.edge.Color=edgeColor
+    plate.lastName=name plate.lastRate=rate plate.initialized=true
+    if changed then
+        -- Brief confirmation pulse only on a real income change, no recurring animation.
+        local tween=game:GetService("TweenService")
+        local info=TweenInfo.new(.48,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
+        plate.amount.TextColor3=h("FFF5B2")
+        plate.edge.Color=h("FFD86C")
+        plate.amountPulse=tween:Create(plate.amount,info,{TextColor3=incomeColor})
+        plate.edgePulse=tween:Create(plate.edge,info,{Color=edgeColor})
+        plate.amountPulse:Play() plate.edgePulse:Play()
+    end
+end
+-- End pen owner plates.
 local function prompt(part,text,fn)
     local q=Instance.new("ProximityPrompt")
     q.ActionText=text
@@ -44,7 +113,9 @@ prompt(world.Kiosk.Shop,"Выбрать камеру",function(pl) state(pl,nil,
 tag(world.Scout.Hunter,"Рэй  •  Следопыт")
 prompt(world.Scout.Hunter,"Задание",function(pl) state(pl,nil,nil,"Задание") end)
 for i,pen in world.Pens:GetChildren() do
-    owners[pen.Name]=tag(pen.Owner,"Свободно")
+    local plate=ownerTag(pen.Owner)
+    owners[pen.Name]=plate
+    updateOwnerTag(plate,nil,nil)
     for _,sign in {pen.PenSign,pen.DummySign} do
         prompt(sign,"Улучшения",function(pl)
             local p=G.profiles[pl.UserId]
@@ -85,7 +156,7 @@ local function garden(pl,p)
     local pen=world.Pens["Pen"..p.seat]
     board(pen.DummySign,"Манекен",p.dummy,C.dummy)
     board(pen.PenSign,"Загон",p.capacity,C.pens,#p.pen)
-    owners[pen.Name].Text=pl.DisplayName.."  •  +"..C.money(C.income(p)).."/с"
+    updateOwnerTag(owners[pen.Name],pl.DisplayName,C.income(p))
     if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
     local stock=Instance.new("Folder")
     stock.Name="Stock"
@@ -286,7 +357,7 @@ Players.PlayerRemoving:Connect(function(pl)
         local pen=world.Pens["Pen"..p.seat]
         if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
         board(pen.DummySign,"МАНЕКЕН") board(pen.PenSign,"ЗАГОН")
-        owners[pen.Name].Text="Свободно"
+        updateOwnerTag(owners[pen.Name],nil,nil)
         save(pl.UserId,p,true)
     end
 end)
