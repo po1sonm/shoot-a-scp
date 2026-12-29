@@ -1,8 +1,12 @@
-# SCP Photo · v4
+# SCP Photo · Stage 1
 
-[Скачать SCPPhoto_v4.rbxl](./SCPPhoto_v4.rbxl?raw=1) · [База знаний](Obsidian/Start.md) · [Изменения](Obsidian/Changes.md) · [Кадры из Studio](shots/README.md)
+[Скачать SCPPhoto_Stage1.rbxl](./SCPPhoto_Stage1.rbxl?raw=1) · [База знаний](Obsidian/Start.md) · [Изменения](Obsidian/Changes.md) · [Архив](shots/README.md)
 
-Откройте **SCPPhoto_v4.rbxl** в Roblox Studio и нажмите Play. Проект рассчитан на шесть личных участков. Studio хранит прогресс в пределах одного запущенного сервера.
+[Превью Blender](cinema/Stage1.mp4) · [Таймлайн и подключение Sound](Obsidian/Exposure.md) · [Звуковой банк](cinema/Stage1.wav)
+
+Сборка подготовлена без запуска Roblox. В превью звучит оригинальная дорожка. Для её воспроизведения в игре нужен AudioId после импорта.
+
+Откройте **SCPPhoto_Stage1.rbxl** в Roblox Studio и нажмите Play. Проект рассчитан на шесть личных участков. Studio хранит прогресс в пределах одного запущенного сервера.
 
 Встаньте на стрелки или нажмите значок камеры. Ведите цель, удерживая ЛКМ. W/S передвигают видоискатель по трассе, A/D смещают в стороны, E выводит из режима. После карточки подойдите к плюсу у своего загона и нажмите E для установки. Доход начинается с размещения.
 
@@ -17,6 +21,6 @@ rojo build -o base.rbxl
 lune run build
 ```
 
-Итогом будет `SCPPhoto_v4.rbxl`. Промежуточный `base.rbxl` не содержит собранного мира. Хранилище Obsidian находится в папке [Obsidian](Obsidian/Start.md).
+Итогом будет `SCPPhoto_Stage1.rbxl`. Промежуточный `base.rbxl` не содержит собранного мира. Хранилище Obsidian находится в папке [Obsidian](Obsidian/Start.md).
 
 [Съёмка](Obsidian/Field.md) · [Манекен](Obsidian/Training.md) · [Загон и продажа](Obsidian/Pens.md) · [Экономика](Obsidian/Economy.md) · [Сервер](Obsidian/Server.md) · [Интерфейс](Obsidian/UI.md) · [Интеграция](Obsidian/Integration.md) · [Проверки](Obsidian/QA.md)

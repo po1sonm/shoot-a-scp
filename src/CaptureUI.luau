@@ -1,0 +1,157 @@
+local T=require(script.Parent.CaptureTiming)
+local Dice=require(script.Parent.CaptureDice)
+local H,U=Color3.fromHex,UDim2.fromOffset
+
+local function pulse(t)
+    if t<0 then return 0 end
+    if t<.14 then return .48+.66*T.ease(t/.14) end
+    local d=t-.14
+    return 1+.14*math.cos(d*24)*math.exp(-d*12)
+end
+local function title(K,p,y,width,height,text,top,bottom,size)
+    local pin=K.new(p,"Frame",0,y,0,0)
+    local scale=Instance.new("UIScale",pin)
+    local shadow=K.label(pin,-width/2,5,width,height,text,size,"19152D")
+    local label=K.label(pin,-width/2,0,width,height,text,size)
+    for _,l in ipairs({shadow,label}) do
+        l.Font=Enum.Font.FredokaOne
+        l.UIStroke.Thickness=math.clamp(size*.079,2,6)
+        l.UIStroke.Color=H("140F28")
+        l.UIStroke.LineJoinMode=Enum.LineJoinMode.Round
+    end
+    local g=Instance.new("UIGradient",label)
+    g.Rotation=90
+    g.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.42,H(top)),
+        ColorSequenceKeypoint.new(.46,H(bottom)),ColorSequenceKeypoint.new(1,H(top))})
+    return function(value,s)
+        pin.Visible=s>.01
+        if value then label.Text=value shadow.Text=value end
+        scale.Scale=math.max(.01,s)
+    end
+end
+
+return function(screen,K,C,item,clock,subject,options,play,skip)
+    local root=K.new(screen,"Frame",0,0,0,0)
+    root.Size=UDim2.fromScale(1,1)
+    local dim=K.new(root,"Frame",0,0,0,0)
+    dim.BackgroundColor3=H("120F29")
+    dim.Size=root.Size
+    local pin=K.new(root,"Frame",0,0,0,0)
+    pin.Position=UDim2.fromScale(.5,.5)
+    local scale=Instance.new("UIScale",pin)
+    local diceLayer=K.new(pin,"Frame",0,0,0,0)
+    local spin=Dice(diceLayer,item,clock,play)
+    local luck=title(K,diceLayer,-266,630,94,"Luck","FFFBB8","FFAF23",78)
+    local card=K.new(pin,"Frame",-176,-218,352,424)
+    local growth=Instance.new("UIScale",card)
+    card.AnchorPoint=Vector2.new(.5,.5)
+    card.Position=U(0,-6)
+    local shadow=K.panel(card,0,7,352,424,"878697","686A82",10,"1C1732",true)
+    local paper=K.panel(card,0,0,352,424,"FFFFFF","F3F0E7",10,"252135",true)
+    local plate=K.panel(paper,15,15,322,307,"2A2E41","191B35",5,"4C4964",true)
+    local wash=plate.UIGradient
+    local preview=K.new(plate,"ViewportFrame",0,0,322,307)
+    preview.Ambient=H("CED2EC")
+    preview.LightColor=H("FFF3DD")
+    preview.LightDirection=Vector3.new(.4,-.8,.62)
+    local eye=Instance.new("Camera",preview)
+    eye.FieldOfView=29
+    preview.CurrentCamera=eye
+    local printName=K.label(paper,9,324,334,54,"",38,"FFFFFF")
+    local base=K.label(paper,10,376,332,37,"",24)
+    local rollClass=K.label(pin,-255,275,510,24,"Ступень броска  "..item.tier.." / "..#C.frames,16,"FFF6CC")
+    local info=C.species[item.kind]
+    local rarity=C.rarity[info.rarity]
+    local counter=title(K,pin,-337,700,80,"","FFFFFF","9FE7FF",64)
+    local caption=K.label(pin,-315,-252,630,30,"Шанс этой ступени или выше",18,"E6F3FF")
+    local badge=title(K,pin,211,650,60,"NORMAL","FFFFFF","CDEAFF",59)
+    local stats=K.panel(pin,-254,301,508,58,"302A4D","18162F",20,"110D21",true)
+    K.label(stats,10,4,245,50,"Luck ×"..item.mult,32,"FFE872")
+    K.label(stats,245,4,248,50,"$"..item.rate.."/с",33,"89FF72")
+    local white=K.new(root,"Frame",0,0,0,0)
+    white.BackgroundColor3=H("F9FFFF")
+    white.Size=root.Size
+    white.ZIndex=7
+    local exit=K.button(root,0,0,166,44,"gray","Пропустить",skip,18)
+    exit.AnchorPoint=Vector2.new(1,1)
+    exit.Position=UDim2.new(1,-18,1,-16)
+    exit.ZIndex=10
+    local lastValue,lastTick,developed=0,-1,false
+    local zoom=0
+    local initCF,center
+    return function(t)
+        local bounds=root.AbsoluteSize
+        scale.Scale=math.clamp(math.min(bounds.Y/805,bounds.X/984),.2,2.3)
+        local diceFade=T.ease((t-T.roll+.14)/.2)*(1-T.ease((t-clock.beam+.18)/.18))
+        local fold=T.ease((t-clock.film)/.32)
+        local show=t-clock.reveal
+        dim.BackgroundTransparency=1-.47*diceFade-.59*fold
+        local flash=T.unit((t-T.shutter)/.18)
+        white.BackgroundTransparency=1-(options.flash and t>=T.shutter and .78*(1-flash)^2 or 0)
+        diceLayer.Visible=diceFade>0
+        spin(t)
+        luck(t>=clock.last and "Luck ×"..item.mult or "Luck",diceFade*(t>=clock.last and pulse(t-clock.last) or 1))
+        card.Visible=fold>0
+        badge(nil,pulse(show))
+        stats.Visible=show>=0
+        rollClass.Visible=show>=0
+        caption.Visible=show>=0
+        counter(nil,0)
+        if fold<=0 then return end
+
+        local retired=t>=clock.film+.31
+        local expand=T.ease((t-clock.film-.24)/.36)
+        local size=.33+.67*expand
+        if show>=0 then size=1+.06*math.sin(show*21)*math.exp(-show*7) end
+        growth.Scale=size
+        card.Position=U(0,13-19*expand)
+        card.Rotation=-17*(1-expand)+math.sin(expand*math.pi)*6+math.sin(math.max(0,show)*2)*1.15
+        local density=T.ease((t-clock.film-.30)/.085)
+        paper.BackgroundTransparency=1-density
+        shadow.BackgroundTransparency=1-density
+        plate.BackgroundTransparency=1-density
+        for _,b in ipairs({paper,shadow,plate}) do b.UIStroke.Transparency=1-fold end
+        if not retired then return end
+        if not initCF then
+            -- Carry the same shrinking model into the exposure, with no second roll.
+            local cf,sz=subject:GetBoundingBox()
+            center=cf.Position
+            zoom=math.max(sz.Y,sz.X+.36*sz.Z,sz.Z)*2.64
+            initCF=workspace.CurrentCamera.CFrame.Position-center
+            subject.Parent=preview
+        end
+        local develop=T.ease((t-clock.film-.31)/.43)
+        local portrait=Vector3.new(.47,.27,-1).Unit
+        local yaw=math.atan2(initCF.X,initCF.Z)
+        local target=math.atan2(portrait.X,portrait.Z)
+        local delta=math.atan2(math.sin(target-yaw),math.cos(target-yaw))
+        local a=yaw+delta*develop
+        local normal=Vector3.new(math.sin(a),.17+.10*develop,math.cos(a)).Unit
+        eye.CFrame=CFrame.lookAt(center+normal*zoom*(1.05-.05*develop),center)
+        preview.ImageColor3=H("A7A7B5"):Lerp(H("EBE8E1"),develop)
+        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("D3EBF3"),develop),H("191B35"):Lerp(H("849BB6"),develop))
+        if not developed and show>=0 then
+            developed=true
+            printName.Text=info.name
+            base.Text=rarity[1]
+            base.TextColor3=H(rarity[2])
+            if info.rarity==7 then base.UIStroke.Color=H("E0BFFF") end
+            exit.TextLabel.Text="Дальше"
+            play("paper")
+        end
+        local u=T.unit((t-clock.film-.30)/.34)
+        local n=clock.odds
+        local value=math.min(n,math.floor(n^(1-(1-u)^3)))
+        if u==1 then value=n end
+        if value~=lastValue then
+            lastValue=value
+            if t-lastTick>.049 then
+                lastTick=t
+                if n>1 then play("tick") end
+            end
+        end
+        local prefix=(u==1 and n~=1 and math.abs(n*(1-((C.frames[item.tier][1]-1)/1000)^#item.dice)-1)>1e-7) and "≈ " or ""
+        counter(prefix.."[1 in "..tostring(value).."]",T.ease(u*3)*(1+.065*math.exp(-22*(t-lastTick))))
+    end
+end

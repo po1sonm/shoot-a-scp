@@ -1,6 +1,6 @@
 local rb=require("@lune/roblox")
 local fs=require("@lune/fs")
-local place=require("@lune/process").args[1] or "SCPPhoto_v4.rbxl"
+local place=require("@lune/process").args[1] or "SCPPhoto_Stage1.rbxl"
 local dm=rb.deserializePlace(fs.readFile(place))
 local function normalize(s)
     return (s:gsub("^\239\187\191",""):gsub("\r",""):gsub("%s+$",""))
@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==16,tostring(scripts))
+assert(scripts==21,tostring(scripts))
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)

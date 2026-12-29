@@ -352,13 +352,7 @@ local function drillSample(p,sample,root)
     local eye=target+Vector3.new(0,1.1,-7)
     return (o-eye).Magnitude<.25 and math.abs(d.Magnitude-1)<.01 and d:Dot((target-eye).Unit)>.989
 end
-local function award(pl,target)
-    local camera=pl.Character:FindFirstChild("Camera")
-    if camera and camera:FindFirstChild("Flash") then
-        local light=Instance.new("PointLight")
-        light.Brightness=7 light.Range=10 light.Parent=camera.Flash
-        game:GetService("Debris"):AddItem(light,.14)
-    end
+local function award(target)
     target.model:Destroy()
     task.delay(1,spawnTarget,target.lane)
 end
@@ -390,7 +384,9 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         local valid=if G.training[uid] then drillSample(p,aim,root) else checkSample(p,t,aim,root)
         local ok,msg,item,drilled=G.track(uid,op,id,now,aim.token,valid)
         if item then
-            award(pl,t) state(pl,msg,item)
+            local impact=t.model:GetPivot()
+            award(t)
+            event:FireClient(pl,p,msg,item,nil,impact)
             task.delay(C.returnDelay,deliver,pl,p,item.id)
         elseif drilled then state(pl,msg,nil,"PracticeXP")
         elseif not ok and (op~="hold" or not q.failed) then
@@ -448,6 +444,8 @@ local function pose(pl)
         char:PivotTo(CFrame.new(0,10,19))
         G.cancel(pl.UserId)
     end
+    -- Keep the existing raised camera grip until the confirmed exposure closes.
+    if G.pending[pl.UserId] then return end
     local mode=if p.hand then "carry" elseif on then "focus" else "walk"
     if poses[char]==mode then return end
     poses[char]=mode

@@ -7,7 +7,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local actions=game:GetService("ContextActionService")
     local run=game:GetService("RunService")
     local S={active=false,busy=false}
-    local developing=require(game.ReplicatedStorage.Develop)(gui,K,C,anchor)
+    local developing=require(game.ReplicatedStorage.Develop)(gui,K,C)
     local wild=require(game.ReplicatedStorage.Wild)(K,C,profile)
     local token,lockedTarget,start,lastSample,pending=0,nil,0,0,false
     local touch,pressed,consumed=nil,false,false
@@ -182,7 +182,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         end
         local tint=if lockedTarget or pending then "66FF82" elseif m then "FFEB50" else "FFFFFF"
         for _,b in brackets do b.BackgroundColor3=Color3.fromHex(tint) end
-        info.Text=if pending then "СНИМОК" elseif consumed then "Отпусти ЛКМ" elseif lockedTarget then math.floor(progress*100).."%" elseif m then "В кадре" else "Готово"
+        info.Text=if pending then "100%" elseif consumed then "Отпусти ЛКМ" elseif lockedTarget then math.floor(progress*100).."%" elseif m then "В кадре" else "Готово"
         fill.Size=UDim2.fromScale(if pending then 1 else progress,1)
         frame.Size=UDim2.fromOffset(radius*2,radius*2)
         local rel=xy-game:GetService("GuiService"):GetGuiInset()
@@ -202,7 +202,9 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     input.WindowFocusReleased:Connect(release)
     local function held(k) return input:IsKeyDown(Enum.KeyCode[k]) and 1 or 0 end
     run.RenderStepped:Connect(function(dt)
-        if not gui.Enabled then return end
+        if not gui.Enabled or S.busy then return end
+        cam=workspace.CurrentCamera
+        if not cam then return end
         local char=pl.Character
         local body=char and char:FindFirstChild("HumanoidRootPart")
         local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -293,24 +295,38 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             task.delay(.14,function() react(m,viewer) end)
         end
         pending=false
-        local b=K.new(gui,"Frame",0,0,0,0)
-        b.Size=UDim2.fromScale(1,1) b.BackgroundColor3=Color3.new(1,1,1)
-        b.BackgroundTransparency=.63
-        tween:Create(b,TweenInfo.new(.24),{BackgroundTransparency=1}):Play()
-        game:GetService("Debris"):AddItem(b,.3)
+        if developing.option("flash") then
+            local b=K.new(gui,"Frame",0,0,0,0)
+            b.Size=UDim2.fromScale(1,1) b.BackgroundColor3=Color3.new(1,1,1)
+            b.BackgroundTransparency=.63
+            tween:Create(b,TweenInfo.new(.24),{BackgroundTransparency=1}):Play()
+            game:GetService("Debris"):AddItem(b,.3)
+        end
+        if not developing.option("sound") then return end
         local click=Instance.new("Sound",gui)
         click.SoundId="rbxasset://sounds/volume_slider.ogg" click.PlaybackSpeed=1.8 click:Play()
         game:GetService("Debris"):AddItem(click,1)
     end
-    function S.flash(item,refresh)
-        pending=false S.busy=true
+    local highestShown=0
+    function S.accept(id)
+        if id<=highestShown then return false end
+        highestShown=id
+        return true
+    end
+    function S.flash(item,refresh,impact)
+        developing.cancel()
+        pending=false
+        S.busy=true
         leave(false)
-        visible(false) input.MouseIconEnabled=true
-        developing.show(item,function()
-            S.busy=false refresh() send("developed",item.id)
-            if S.active then visible(true) input.MouseIconEnabled=false end
+        visible(false)
+        hud(false)
+        if old then cam.CFrame=old end
+        developing.show(item,impact,profile().cam,function()
+            S.busy=false
+            send("developed",item.id)
+            if gui.Parent then hud(true) refresh() end
         end)
     end
-    S.effects=developing.effects
+    S.option=developing.option
     return S
 end

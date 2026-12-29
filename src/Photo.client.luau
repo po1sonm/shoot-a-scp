@@ -341,19 +341,28 @@ local function bar()
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
 require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,open)
-local fx
-fx=button(top,-198,77,175,37,"gray",sight.effects(),function() fx.TextLabel.Text=sight.effects(true) end,15)
-remote.OnClientEvent:Connect(function(data,msg,item,menu)
+for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"sound","Звук"}}) do
+    local key=setting[1]
+    local function title(change)
+        return setting[2].." • "..(sight.option(key,change) and "вкл" or "выкл")
+    end
+    local control
+    control=button(top,-198,77+(i-1)*43,175,35,"gray",title(false),function()
+        control.TextLabel.Text=title(true)
+    end,16)
+end
+remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
     if data=="miss" then sight.miss(msg,item) return end
     if type(data)=="number" then if p then p.cash=data end
     elseif data then
+        if item and not sight.accept(item.id) then return end
         if page and p and not p.hand and data.hand and not item then close() end
         p=data
         if not item then bar() end
         if menu=="PracticeXP" then sight.trained() menu=nil end
         if item then
             selected=item.kind zone=C.species[item.kind].zone
-            sight.flash(item,bar)
+            sight.flash(item,bar,impact)
         elseif msg then notice(msg) end
         if menu or page then open(menu or page) end
     end

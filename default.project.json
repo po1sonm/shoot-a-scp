@@ -45,6 +45,21 @@
       },
       "Staff": {
         "$path": "src/Staff.luau"
+      },
+      "CaptureAudio": {
+        "$path": "src/CaptureAudio.luau"
+      },
+      "CaptureDice": {
+        "$path": "src/CaptureDice.luau"
+      },
+      "CaptureRig": {
+        "$path": "src/CaptureRig.luau"
+      },
+      "CaptureTiming": {
+        "$path": "src/CaptureTiming.luau"
+      },
+      "CaptureUI": {
+        "$path": "src/CaptureUI.luau"
       }
     },
     "ServerScriptService": {
