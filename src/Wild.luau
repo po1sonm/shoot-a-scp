@@ -74,29 +74,19 @@ return function(K,C,profile)
     gate(false)
     -- Separate padded home cells keep even the largest neighbours apart.
     local pets={}
-    local trainers={}
     local pens=workspace.Patrol.Pens
     local function watch(m)
         if not m:IsA("Model") then return end
-        if m:GetAttribute("Trainer") then trainers[m]=0 return end
         if not m:GetAttribute("Home") then return end
         local rng=Random.new(m:GetAttribute("Seed"))
         pets[m]={home=m:GetAttribute("Home"),span=m:GetAttribute("Roam"),rng=rng,
             start=0,delay=rng:NextNumber(.1,2),dest=CFrame.identity}
     end
     pens.DescendantAdded:Connect(watch)
-    pens.DescendantRemoving:Connect(function(m) pets[m]=nil trainers[m]=nil end)
+    pens.DescendantRemoving:Connect(function(m) pets[m]=nil end)
     for _,m in pens:GetDescendants() do watch(m) end
-    local A=require(game.ReplicatedStorage.Models)
     local function wander()
         local now=os.clock()
-        for m,current in trainers do
-            local nextPose=1+(math.floor(workspace:GetServerTimeNow()/C.drill.poseSeconds)+m:GetAttribute("Trainer"))%6
-            if current~=nextPose and m.PrimaryPart then
-                A.pose(m,nextPose)
-                trainers[m]=nextPose
-            end
-        end
         local viewer=workspace.CurrentCamera.CFrame.Position
         for m,d in pets do
             if (d.home.Position-viewer).Magnitude>120 then continue end

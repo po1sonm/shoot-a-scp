@@ -30,7 +30,7 @@ local left,right,cash,top,hot=anchor(0,.5),anchor(1,.5),anchor(0,1),anchor(1,0),
 local center,tip=anchor(.5,.5),anchor(.5,0)
 center.ZIndex=8 tip.ZIndex=10
 local p,win,page,sight
-local selected,zone,filter,slot=1,1,1,nil
+local selected,zone,slot=1,1,nil
 local money=label(cash,57,-59,235,44,"$100",34,"80FF4C",true)
 local xp=label(cash,56,-103,310,40,"0 XP",21,"FF6254",true)
 local skill=box(cash,14,-144,271,34,"322956","151027",12)
@@ -68,18 +68,85 @@ local function card(parent,x,y,w,h,i,mut,hidden)
     return b
 end
 local open
-local shopPage=1
+local Strip=require(R:WaitForChild("CameraStrip"))
+local cameraOffset=0
 local function shop()
     win=K.window(center,1020,594,"Магазин камер",false,close)
-    local pages=math.ceil(#C.cameras/4)
-    local first=(shopPage-1)*4+1
-    local last=math.min(first+3,#C.cameras)
-    for i=first,last do
-        local c=C.cameras[i]
+    local window=win
+    local scroll=Strip.new(#C.cameras,cameraOffset)
+    local viewport=K.new(window,"Frame",10,95,Strip.width,410)
+    viewport.Name="CameraViewport" viewport.ClipsDescendants=true viewport.Active=true
+    local strip=K.new(viewport,"Frame",0,0,scroll.content,410)
+    strip.Name="CameraStrip"
+    local track=box(window,14,508,992,7,"393542","272330",3,false,true)
+    local thumbWidth=992*Strip.width/scroll.content
+    local thumb=box(track,0,0,thumbWidth,7,"FFF2AC","FFC446",3,false,true)
+    track.Visible=scroll.max>0
+    local input=game:GetService("UserInputService")
+    local playerGui=gui.Parent
+    local active,mouseGesture=nil,nil
+    local gestures=setmetatable({},{__mode="k"})
+    local dead=false
+    local links={}
+    local function connect(signal,fn) table.insert(links,signal:Connect(fn)) end
+    local function render()
+        cameraOffset=scroll.offset
+        strip.Position=UDim2.fromOffset(-scroll.offset,0)
+        thumb.Position=UDim2.fromOffset(scroll.max>0 and (992-thumbWidth)*scroll.offset/scroll.max or 0,0)
+    end
+    local function overViewport(position)
+        -- Hit-test in Roblox input coordinates, so the scaled UI and safe inset agree.
+        for _,object in playerGui:GetGuiObjectsAtPosition(position.X,position.Y) do
+            if object==viewport then return true end
+        end
+        return false
+    end
+    local function pointer(kind)
+        return kind==Enum.UserInputType.MouseButton1 or kind==Enum.UserInputType.Touch
+    end
+    local function choose(i)
+        if dead or win~=window or not p then return end
+        if i~=p.cam and Strip.revealed(p,i) then send("camera",i) end
+    end
+    local function activate(i,activation)
+        if not activation then return end
+        if not pointer(activation.UserInputType) then
+            -- Keyboard/gamepad keep native GuiButton activation; pointer gestures are checked below.
+            choose(i)
+            return
+        end
+        local g=gestures[activation]
+        if not g and activation.UserInputType==Enum.UserInputType.MouseButton1 then g=mouseGesture end
+        if not g then return end
+        if g.finished then
+            if g.click and not g.used then g.used=true choose(i) end
+        else
+            -- Activated and InputEnded may arrive in either order. Never buy until
+            -- the complete pointer trajectory is known to have been a click.
+            g.pending=i
+        end
+    end
+    for i,c in ipairs(C.cameras) do
+        local x=scroll.firstX+(i-1)*Strip.pitch
+        if not Strip.revealed(p,i) then
+            -- All locked slots look identical. Never construct their actual camera
+            -- model, display its color/rarity, or create a purchase control.
+            local a=box(strip,x,4,235,400,"45414F","211D2B",17,"665F73")
+            a.Name="CameraCard"..i
+            label(a,0,8,235,37,"???",28,"DAD4E4")
+            label(a,0,44,235,26,"ЗАСЕКРЕЧЕНО",18,"BCC1D0")
+            local silhouette=icon(a,"Camera",51,77,133)
+            silhouette.ImageColor3=Color3.fromHex("15131D")
+            label(a,0,103,235,85,"?",48,"777183")
+            label(a,0,226,235,36,"???",26,"9D97AA")
+            label(a,10,273,215,37,"Открой предыдущую камеру",18,"B6ABC9")
+            local closed=box(a,11,328,213,58,"56515F","35323E",14)
+            label(closed,4,2,205,54,"Закрыто",26,"C8C2D3")
+            continue
+        end
         local owned=p.owned[tostring(i)]
-        local locked=not owned and not p.owned[tostring(i-1)]
-        local x=510-(last-first+1)*124+(i-first)*248+6
-        local a=box(win,x,99,235,400,c[4],Color3.fromHex(c[4]):Lerp(Color3.fromHex("141127"),.56):ToHex(),17)
+        local a=box(strip,x,4,235,400,c[4],Color3.fromHex(c[4]):Lerp(Color3.fromHex("141127"),.56):ToHex(),17)
+        a.Name="CameraCard"..i
         label(a,0,8,235,37,c[1],28)
         label(a,0,44,235,26,C.rarity[c[5]][1],18)
         preview(a,A.camera(i),0,61,235,157)
@@ -87,37 +154,77 @@ local function shop()
         label(a,62,209,64,40,"×"..c[3],26,nil,true)
         label(a,110,209,115,40,"Удача",19)
         label(a,0,250,235,35,string.format("Фокус  %.2f с",c.focus),20)
-        label(a,2,286,231,31,locked and ("Нужна камера "..(i-1)) or (c.assist>0 and "Помощь  "..math.round(c.assist*100).."%" or "Ручное наведение"),17,"FFEF86")
-        button(a,11,328,213,58,(p.cam==i or locked) and "gray" or owned and "blue" or "lime",
-            p.cam==i and "В руках" or owned and "Взять" or C.money(c[2]),function()
-                if i~=p.cam then send("camera",i) end
-            end,26)
+        label(a,2,286,231,31,c.assist>0 and ("Помощь  "..math.round(c.assist*100).."%") or "Ручное наведение",17,"FFEF86")
+        button(a,11,328,213,58,p.cam==i and "gray" or owned and "blue" or "lime",
+            p.cam==i and "В руках" or owned and "Взять" or C.money(c[2]),function(activation) activate(i,activation) end,26)
     end
-    button(win,21,517,147,55,"blue","Назад",function() shopPage=(shopPage-2)%pages+1 open("Камеры") end)
-    icon(win,"Coins",194,519,47)
-    label(win,250,517,177,55,C.money(p.cash),24,"87FF54",true)
-    label(win,425,517,170,55,shopPage.." / "..pages,24)
-    label(win,590,511,250,66,"Дальность растёт\nу манекена",17,"FFD74D")
-    button(win,851,517,147,55,"blue","Далее",function() shopPage=shopPage%pages+1 open("Камеры") end)
+    local function finish(ev,cancelled)
+        if not active then return end
+        local kind=active.input.UserInputType
+        if ev and ev~=active.input and not (kind==Enum.UserInputType.MouseButton1 and ev.UserInputType==kind) then return end
+        local g=active
+        active=nil
+        if cancelled then scroll:cancel() g.click=false
+        else
+            local pos=ev.Position
+            g.click=scroll:finish(pos.X,pos.Y) and overViewport(pos)
+        end
+        g.finished=true
+        render()
+        if g.pending and g.click and not g.used then g.used=true choose(g.pending) end
+    end
+    connect(input.InputBegan,function(ev)
+        if ev.UserInputType==Enum.UserInputType.MouseButton1 and not active then mouseGesture=nil end
+        if dead or active or not pointer(ev.UserInputType) or not overViewport(ev.Position) then return end
+        if input:GetFocusedTextBox() then return end
+        if not scroll:begin(ev.Position.X,ev.Position.Y,viewport.AbsoluteSize.X/Strip.width) then return end
+        local g={input=ev}
+        active=g gestures[ev]=g
+        if ev.UserInputType==Enum.UserInputType.MouseButton1 then mouseGesture=g end
+    end)
+    connect(input.InputChanged,function(ev)
+        if dead then return end
+        local kind=ev.UserInputType
+        if kind==Enum.UserInputType.MouseWheel then
+            if not active and not input:GetFocusedTextBox() and overViewport(input:GetMouseLocation()) then scroll:wheel(ev.Position.Z) end
+        elseif active and (ev==active.input or (active.input.UserInputType==Enum.UserInputType.MouseButton1 and kind==Enum.UserInputType.MouseMovement)) then
+            scroll:move(ev.Position.X,ev.Position.Y)
+            render()
+        end
+    end)
+    connect(input.InputEnded,function(ev)
+        if active and pointer(ev.UserInputType) then finish(ev,ev.UserInputState==Enum.UserInputState.Cancel) end
+    end)
+    connect(input.WindowFocusReleased,function() if active then finish(nil,true) end end)
+    connect(game:GetService("RunService").RenderStepped,function(dt)
+        if not dead and scroll.offset~=scroll.target then scroll:step(dt) render() end
+    end)
+    window.Destroying:Connect(function()
+        dead=true scroll:cancel() active=nil
+        for _,link in links do link:Disconnect() end
+        table.clear(links)
+    end)
+    render()
+    icon(window,"Coins",35,526,47)
+    label(window,94,526,220,51,C.money(p.cash),24,"87FF54",true)
+    label(window,323,519,401,65,"Колёсико • тяни влево и вправо",19)
+    label(window,731,519,254,65,"Дальность растёт\nу манекена",17,"FFD74D")
 end
 local function index()
     win=K.window(center,1000,620,"Индекс SCP",false,close)
-    for i,v in {"Все","Открытые","Редкие"} do
-        local tab=button(win,16+(i-1)*233,98,220,49,filter==i and "blue" or "gray",v,function() filter=i open("Индекс") end,21)
-        icon(tab,({"Index","Camera","XP"})[i],3,3,41)
-    end
+    label(win,16,98,694,49,C.zones[zone][1].."  •  "..C.count(p,zone).."/8",27)
     local n=C.count(p,zone)
     for z,def in C.zones do
         local a=box(win,17,165+(z-1)*170,146,157,z==1 and "BFFF51" or "FFEA67",z==1 and "2FA737" or "CA6816",16,z==zone and "FFFFFF" or "241F26")
         preview(a,A.biome(z),6,24,134,111)
         label(a,3,4,140,32,def[1],17)
-        label(a,0,118,146,35,math.floor(C.count(p,z)*12.5).."%",24)
+        label(a,0,118,146,35,C.count(p,z).."/8",24)
         K.hit(a,function() zone=z selected=(z-1)*8+1 open("Индекс") end)
     end
     local j=0
     for i,s in C.species do
         local seen=p.seen[tostring(i)]
-        if s.zone~=zone or (filter==2 and not seen) or (filter==3 and s.rarity<3) then continue end
+        if s.zone~=zone then continue end
         local b=card(win,177+(j%4)*133,166+math.floor(j/4)*147,122,134,i,1,not seen)
         if selected==i then b.UIStroke.Color=Color3.new(1,1,1) b.UIStroke.Thickness=3 end
         label(b,2,2,118,27,seen and s.name or "???",18)

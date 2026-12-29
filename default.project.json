@@ -16,6 +16,9 @@
       "Catalog": {
         "$path": "src/Catalog.luau"
       },
+      "CameraStrip": {
+        "$path": "src/CameraStrip.luau"
+      },
       "Models": {
         "$path": "src/Models.luau"
       },

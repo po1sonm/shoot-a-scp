@@ -78,9 +78,12 @@ function A.creature(i,mut)
     return m
 end
 -- The target stays on the torso. Hands, sleeves and cuffs move around the shoulders.
-local poses={{8,-8,5,5},{12,134,10,26},{110,110,24,24},{22,22,82,82},{142,40,18,40},{80,80,-24,-24}}
+local poses={{8,-8,5,5},{12,134,10,26},{110,110,24,24},{22,22,82,82},{142,40,18,40},{80,80,-24,-24},
+    {-16,89,13,39},{62,-15,59,9},{30,125,65,12}}
+A.poseCount=#poses
 function A.pose(m,i)
     local a=poses[i]
+    if not a or not m.PrimaryPart then return end
     for _,v in m:GetChildren() do
         local side=v:GetAttribute("Arm")
         if not side then continue end
@@ -88,6 +91,19 @@ function A.pose(m,i)
         local cf=m.PrimaryPart.CFrame*CFrame.new(side*1.52,.83,0)
             *CFrame.Angles(math.rad(a[j]),0,side*math.rad(a[j+2]))*v:GetAttribute("Rest")
         game:GetService("TweenService"):Create(v,TweenInfo.new(.5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{CFrame=cf}):Play()
+    end
+end
+-- Turn the head and its attached accessories, but never move the torso target.
+function A.glance(m,viewer,roll)
+    if not m.PrimaryPart then return end
+    local neck=m.PrimaryPart.CFrame*CFrame.new(0,1.5,0)
+    if (viewer-neck.Position).Magnitude<.1 then return end
+    local facing=CFrame.lookAt(neck.Position,viewer)*CFrame.Angles(0,0,roll)
+    local info=TweenInfo.new(.32,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,0,true,.1)
+    local tween=game:GetService("TweenService")
+    for _,v in m:GetChildren() do
+        local offset=v:GetAttribute("NeckOffset")
+        if offset then tween:Create(v,info,{CFrame=facing*offset}):Play() end
     end
 end
 function A.dummy(t)
@@ -103,6 +119,23 @@ function A.dummy(t)
     b("Zip",0,0,-.51,.1,1.95,.065,"EEEDEE")
     b("Belt",0,-.8,0,2.1,.23,1.13,"231D36")
     b("Buckle",0,-.8,-.6,.38,.2,.1,gold)
+    -- A small calibration lamp responds to a confirmed photograph.
+    -- These cosmetic parts use the same non-queryable geometry helper.
+    local function dial(name,z,thickness,diameter,tone,lit)
+        local disc=b(name,0,.22,z,thickness,diameter,diameter,tone,lit)
+        disc.Shape=Enum.PartType.Cylinder
+        disc.CFrame*=CFrame.Angles(0,math.pi/2,0)
+        return disc
+    end
+    dial("CalibrationHousing",-.59,.15,.65,"20273B")
+    dial("CalibrationBezel",-.685,.065,.49,gold)
+    local lamp=dial("FocusLamp",-.74,.06,.30,"344C55",true)
+    lamp:SetAttribute("IdleColor",lamp.Color)
+    for _,side in {-1,1} do
+        local pivot=b("ShoulderPivot",side*1.05,.82,0,.26,.54,.54,"A0ACB4")
+        pivot.Shape=Enum.PartType.Cylinder
+        pivot.Material=Enum.Material.Metal
+    end
     for _,side in {-1,1} do
         local function sleeve(n,y,w,h,tone)
             local part=b(n,side*1.52,y,0,w,h,w,tone)
@@ -134,6 +167,12 @@ function A.dummy(t)
     if t>=6 then b("Cape",0,-.51,.82,2.22,2.89,.19,deep).CFrame*=CFrame.Angles(-.12,0,0) end
     if t==8 then
         for j=-2,2 do b("Crown",j*.3,2.4,-.54,.21,.56-(math.abs(j)%2)*.24,.2,gold,true) end
+    end
+    local headParts={Head=true,Shade=true,Reflection=true,Ear=true,Fin=true,Cap=true,Visor=true,Bridge=true,Crown=true}
+    for _,v in m:GetChildren() do
+        if v:IsA("BasePart") and headParts[v.Name] then
+            v:SetAttribute("NeckOffset",head.CFrame:ToObjectSpace(v.CFrame))
+        end
     end
     return m
 end

@@ -250,7 +250,48 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         lockedTarget=nil pending=false consumed=pressed
         notice(msg)
     end
+    local models=require(game.ReplicatedStorage.Models)
+    local rng=Random.new()
+    local nextMove=0
+    local function currentTrainer()
+        local p=profile()
+        if not p or not training or not S.active then return nil end
+        local pen=workspace.Patrol.Pens:FindFirstChild("Pen"..p.seat)
+        local stock=pen and pen:FindFirstChild("Stock")
+        local m=stock and stock:FindFirstChild("Training")
+        if m and m.PrimaryPart and m:GetAttribute("Trainer")==p.seat then return m end
+    end
+    local function react(m,viewer)
+        if currentTrainer()~=m then return end
+        local lamp=m:FindFirstChild("FocusLamp")
+        local idle=lamp and lamp:GetAttribute("IdleColor")
+        if lamp and typeof(idle)=="Color3" then
+            lamp.Color=Color3.fromRGB(166,246,216)
+            tween:Create(lamp,TweenInfo.new(.48,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),{Color=idle}):Play()
+        end
+        -- Only a successful practice photo can trigger these rare reactions.
+        if os.clock()<nextMove or rng:NextNumber()>.27 then return end
+        nextMove=os.clock()+C.drill.poseSeconds
+        local pose=((m:GetAttribute("LastPose") or 1)-1+rng:NextInteger(1,models.poseCount-1))%models.poseCount+1
+        m:SetAttribute("LastPose",pose)
+        models.pose(m,pose)
+        local tickSound=Instance.new("Sound",m.PrimaryPart)
+        tickSound.SoundId="rbxasset://sounds/volume_slider.ogg"
+        tickSound.Volume=.13
+        tickSound.PlaybackSpeed=rng:NextNumber(.52,.68)
+        tickSound.RollOffMaxDistance=22
+        tickSound:Play()
+        game:GetService("Debris"):AddItem(tickSound,2)
+        if rng:NextNumber()<=.22 then
+            models.glance(m,viewer,if rng:NextNumber()<.5 then -.24 else .24)
+        end
+    end
     function S.trained()
+        local m=currentTrainer()
+        if m then
+            local viewer=cam.CFrame.Position
+            task.delay(.14,function() react(m,viewer) end)
+        end
         pending=false
         local b=K.new(gui,"Frame",0,0,0,0)
         b.Size=UDim2.fromScale(1,1) b.BackgroundColor3=Color3.new(1,1,1)
