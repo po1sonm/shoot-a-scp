@@ -9,6 +9,7 @@ local ranks={
     {"SUPER RARE","86EF54",1.022,.18,"spring"},
     {"EPIC","C388FF",1.047,.25,"epic"},
     {"METALLIC FRAME","9BDEFF",1.045,.91,"alloy"},
+    {"GOLDEN FRAME","FFC53A",1.058,.84,"crown"},
 }
 local function tile(K,parent,c)
     local p=K.new(parent,"Frame",0,0,1,1)
@@ -82,14 +83,33 @@ local function spectrum(K,parent)
         end
     end
 end
+local function goldFountain(K,parent)
+    local shards={}
+    for i=1,28 do
+        shards[i]=tile(K,parent,({"FFCE2A","FFFAD2","FF9342","FFE678"})[i%4+1])
+    end
+    return function(t,u,active)
+        for i,p in ipairs(shards) do
+            local side=i%2==0 and 1 or -1
+            local row=i%7
+            local f=(u*1.13+.137*i+t*.099)%1
+            local r=sin(pi*f)
+            local w=(4+2*(i%4))*r
+            local x=side*(168+(74+24*row)*r)
+            local y=267-559*f+39*cos(i+f*3)
+            place(p,x,y,w,w*(1.9+r),side*(31-86*f),active*r)
+        end
+    end
+end
 return function(K,back,card,clock,options,play)
     local max=math.min(#clock.start,#ranks)
     local rays=max>=2 and spokes(K,back)
     local burst=max>=2 and pop(K,back)
     local chips=max>=3 and spectrum(K,back)
     local inner=max>=3 and spokes(K,back)
-    local metal=max>=4 and Frame(K,card)
-    local sounded,locks=1,0
+    local gold=max>=5 and goldFountain(K,back)
+    local metal=max>=4 and Frame(K,card,max)
+    local sounded,locks,forging=1,0,false
     return function(t,stage,u)
         back.Visible=t>=clock.base
         stage=math.min(stage,max)
@@ -139,6 +159,21 @@ return function(K,back,card,clock,options,play)
                     if age-stamp<.09 then play("lock",.56,.86+.13*i) end
                 end
             end
+        elseif stage==5 then
+            if not forging then
+                forging=true
+                if age<.12 then play("forge") end
+            end
+            local wind=T.ease(u/.56)
+            local open=T.ease((u-.54)/.13)
+            local tension=wind*(1-open)
+            local crown=sin(pi*T.unit((u-.55)/.43))
+            result.size+=-.21*tension+.126*crown
+            result.angle=12*sin(2*pi*u)*sin(pi*u)-7*tension+5*crown
+            result.depth=-.14*tension+.07*crown
+            result.y=31*tension-32*crown
+            result.x=options.shake and 10*hit or 0
+            sparkle=sin(pi*T.unit((u-.53)/.30))^2
         end
         if sounded<stage and since>=0 then
             sounded=stage
@@ -153,6 +188,8 @@ return function(K,back,card,clock,options,play)
         result.flare=options.flash and sparkle*.18 or 0
         result.shade=stage==2 and .065*ramp or .065+.052*ramp
         if stage>=4 then result.shade=.117+.043*ramp end
+        if stage>=5 then result.shade=.16+.063*ramp end
+        if gold then gold(t,stage==5 and u or 0,stage==5 and ramp or 0) end
         if chips then
             chips(t,stage~=3 and 0 or u,stage==3 and sparkle or 0)
             inner(-t*1.7,1.21+.23*spring,stage>=3 and (.17+sparkle*.15)*(stage==3 and ramp or 1) or 0,result.ink)

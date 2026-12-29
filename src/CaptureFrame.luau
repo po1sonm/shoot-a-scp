@@ -4,6 +4,7 @@ local T=require(script.Parent.CaptureTiming)
 local V,F,H=Vector3.new,CFrame.new,Color3.fromHex
 local pi,sin,cos=math.pi,math.sin,math.cos
 local steel={"19223D","526784","CBEBFF","809FBA","F3FFFF","56769F","ACF4FF"}
+local gold={"532438","A04511","FFF1A2","FFAB19","FFFFD7","FB670B","F94C36"}
 local function part(view)
     local p=Instance.new("Part")
     p.Anchored=true
@@ -26,7 +27,7 @@ local profile={
     {0,-5,22,6,0,1},{0,0,18,6,0,2},{6.8,4,5,3,-.56,3},
     {0,4,9,3,0,4},{-6.2,4.2,5,3,.56,5},{.7,5.7,2,1.4,0,6},
 }
-return function(K,card)
+return function(K,card,max)
     local view=K.new(card,"ViewportFrame",-44,-44,440,512)
     view.Name="FrameMetal"
     view.ZIndex=0
@@ -42,6 +43,7 @@ return function(K,card)
         local axis=CFrame.Angles(0,0,-(i-1)*pi/2)*F(0,vertical and 181 or 217,0)
         local rail={axis=axis,length=vertical and 434 or 362,layers={},plate=part(view),rivet=part(view),glint=part(view)}
         for j in ipairs(profile) do rail.layers[j]=part(view) end
+        if max>=5 then rail.fins={part(view),part(view),part(view)} end
         rails[i]=rail
     end
     return function(t,stage,u)
@@ -54,7 +56,13 @@ return function(K,card)
             local length=r.length*progress
             local origin=r.axis*F(-r.length*.5,0,0)
             local shine=(t*.86+i*.27)%1
-            local function color(j) return H(steel[j]) end
+            -- Heat climbs from the bottom corners up both sides, then seals the crown.
+            local order=({.42,.21,0,.21})[i]
+            local melt=stage==5 and T.ease((u-order)/.29) or stage>5 and 1 or 0
+            local heat=sin(pi*melt)
+            local function color(j)
+                return H(steel[j]):Lerp(H(gold[j]),melt):Lerp(H("FFF9CB"),.65*heat)
+            end
             for j,b in ipairs(profile) do
                 local cf=origin*F(length*.5,b[1],b[2])*CFrame.Angles(b[5],0,0)
                 local light=math.max(0,cos(t*4+i*pi/2+j*.64))^6
@@ -62,11 +70,20 @@ return function(K,card)
             end
             local lock=T.ease((build-.47-.09*(i-1))/.175)
             local endPoint=origin*F(r.length,0,9)
-            local stamp=22+6*sin(pi*lock)
+            local stamp=22+6*sin(pi*lock)+6*melt
             shape(r.plate,endPoint*CFrame.Angles(0,0,pi/2*(1-lock)),stamp,stamp,5,color(2),lock)
             shape(r.rivet,endPoint*F(0,0,4)*CFrame.Angles(0,0,pi/4),11,11,4,color(7),lock)
+            if r.fins then
+                for j,fin in ipairs(r.fins) do
+                    local open=T.ease((melt-j*.061)/.775)
+                    local span=(48-9*j)*open
+                    local hinge=endPoint*F(-12-span*.5,5+j*3,1)
+                        *CFrame.Angles(0,0,(.59-j*.07)*open)
+                    shape(fin,hinge,span,6-j*.72,5,color(j+2),open)
+                end
+            end
             local glint=origin*F(length*shine,0,8)*CFrame.Angles(0,0,.37)
-            shape(r.glint,glint,10,16,1,color(5),.94*progress*sin(pi*shine))
+            shape(r.glint,glint,10+heat*45,16,1,color(5),.94*progress*sin(pi*shine))
         end
     end
 end
