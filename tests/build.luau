@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==23 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==24 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)

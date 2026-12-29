@@ -7,6 +7,7 @@ local bank={
     stop={3.2,.15,.37,"tap",1.65}, charge={3.6,.53,.27,"rise",1.1},
     beam={4.3,1.16,.41,"air",1.63}, hit={5.6,1.05,.51,"impact",.84},
     fold={6.9,.76,.34,"rise",1.32}, paper={7.9,.38,.38,"tap",1.13},
+    spring={9,.74,.38,"tap",1.62},
     tick={8.5,.075,.135,"click",2.22},
 }
 local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_explosion_03.mp3",

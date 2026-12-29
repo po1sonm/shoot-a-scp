@@ -1,4 +1,5 @@
 local T=require(script.Parent.CaptureTiming)
+local Stages=require(script.Parent.CaptureStages)
 local Dice=require(script.Parent.CaptureDice)
 local H,U=Color3.fromHex,UDim2.fromOffset
 
@@ -126,6 +127,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     local stats=K.panel(pin,-254,322,508,58,"302A4D","18162F",20,"110D21",true)
     K.label(stats,10,4,245,50,"Luck ×"..item.mult,32,"FFE872")
     K.label(stats,245,4,248,50,"$"..item.rate.."/с",33,"89FF72")
+    local direct=Stages(K,backdrop,card,clock,options,play)
     local white=K.new(root,"Frame",0,0,0,0)
     white.BackgroundColor3=H("F9FFFF")
     white.Size=root.Size
@@ -143,11 +145,13 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local diceFade=T.ease((t-T.roll+.09)/.22)*(1-T.ease((t-clock.last-.42)/.26))
         local fold=T.ease((t-clock.film)/T.collapse)
         local show=t-clock.reveal
+        local stage,phase=T.phase(clock,t)
+        local fx=direct(t,stage,phase)
         local home=T.ease((t-clock.finish+.54)/.34)
-        dim.BackgroundTransparency=1-.5*diceFade-.59*fold-.32*home
+        dim.BackgroundTransparency=math.max(.04,1-.5*diceFade-.59*fold-.32*home-fx.shade)
         local flash=T.unit((t-T.shutter)/.18)
         local impact=t>=clock.hit and .36*(1-T.unit((t-clock.hit)/.23))^2 or 0
-        white.BackgroundTransparency=1-(options.flash and t>=T.shutter and (.78*(1-flash)^2+impact) or 0)
+        white.BackgroundTransparency=1-fx.flare-(options.flash and t>=T.shutter and (.78*(1-flash)^2+impact) or 0)
         diceLayer.Visible=diceFade>0
         spin(t)
         local result=t>=clock.last
@@ -156,7 +160,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         values.UIStroke.Transparency=1-diceFade
         luck(result and "Luck ×"..item.mult or "Luck",diceFade*(result and pulse(t-clock.last) or 1))
         card.Visible=fold>0
-        badge(nil,pulse(show))
+        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink)
         stats.Visible=show>=0
         identity.Visible=show>=0
         caption.Visible=t>=clock.transfer and exposure~=nil
@@ -168,9 +172,9 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local w=T.unit((t-clock.printAt)/T.wobble)
         local kick=math.sin(math.pi*w)*math.exp(-2*w)
         local size=.53+.47*develop+.17*kick
-        growth.Scale=size
-        card.Position=U(0,43.5*.53*(1-develop)-6*develop-16*kick)
-        card.Rotation=-12*(1-fold)-6*math.sin(develop*math.pi)+11*math.sin(2*math.pi*w)*(1-w)^2
+        growth.Scale=size*fx.size
+        card.Position=U(fx.x,43.5*.53*(1-develop)-6*develop-16*kick+fx.y)
+        card.Rotation=fx.angle-12*(1-fold)-6*math.sin(develop*math.pi)+11*math.sin(2*math.pi*w)*(1-w)^2
         for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
         floor.BackgroundTransparency=1-.39*develop
         contact.BackgroundTransparency=1-.28*develop
@@ -199,7 +203,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         end
         local portrait=Vector3.new(.47,.27,-1).Unit
         local normal=initial:Lerp(portrait,develop).Unit
-        eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop),center)
+        eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop)*(1-fx.depth),center)
         preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop)
         wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
         if not developed and show>=0 then
@@ -210,7 +214,6 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             exit.TextLabel.Text="Дальше"
         end
         if not exposure then return end
-        local stage,phase=T.phase(clock,t)
         local rolling=stage>1 and show<0
         local n=T.dial(exposure,stage,phase)
         local value=display(n,rolling)

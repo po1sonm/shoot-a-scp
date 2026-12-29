@@ -58,6 +58,9 @@
       "CaptureRig": {
         "$path": "src/CaptureRig.luau"
       },
+      "CaptureStages": {
+        "$path": "src/CaptureStages.luau"
+      },
       "CaptureTiming": {
         "$path": "src/CaptureTiming.luau"
       },
