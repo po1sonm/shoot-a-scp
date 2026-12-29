@@ -18,6 +18,15 @@
       },
       "Models": {
         "$path": "src/Models.luau"
+      },
+      "Atlas": {
+        "$path": "src/Atlas.luau"
+      },
+      "Kit": {
+        "$path": "src/Kit.luau"
+      },
+      "Sight": {
+        "$path": "src/Sight.luau"
       }
     },
     "ServerScriptService": {

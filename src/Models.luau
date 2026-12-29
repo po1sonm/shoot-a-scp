@@ -26,6 +26,10 @@ function A.camera(i)
         local v=b("Lens",-.12,0,-.4-j*(.13+i*.018),.22,t[1],t[1],t[2])
         v.Shape=Enum.PartType.Cylinder v.CFrame*=CFrame.Angles(0,math.pi/2,0)
     end
+    for j=1,4 do b("GripRib",-.91,.46-j*.21,-.47,.29,.085,.1,c) end
+    b("Dial",-.76,.78,0,.5,.22,.53,"293053")
+    b("DialCap",-.76,.92,0,.43,.09,.45,c)
+    b("Glass",-.12,-.16,-1.25-i*.08,.21,.1,.07,"83FAFF",true)
     b("Spark",-.27,.16,-.54-5*(.13+i*.018),.19,.2,.04,"FFFFFF",true)
     if i>=2 then b("Strap",1.08,0,0,.23,1.22,.97,c) end
     if i>=3 then b("Sensor",-.83,.82,0,.44,.43,.6,"29243D") end
@@ -61,6 +65,9 @@ function A.dummy(t)
     local m,b=make("Training")
     local c=C.dummy[t][3]
     m.PrimaryPart=b("Post",0,0,0,.63,4.4,.63,"623923")
+    b("Belt",0,-.74,0,2.76,.35,1.66,"353956")
+    b("Buckle",0,-.74,-.86,.62,.44,.18,"FFBF26")
+    b("Ribbon",0,1.56,0,2.3,.42,2.14,"FF5954")
     b("Suit",0,.24,0,2.55,2.64,1.54,c)
     b("Head",0,2.45,0,1.96,1.91,1.91,c)
     b("Band",0,2.55,0,2.05,.6,2,"242447")

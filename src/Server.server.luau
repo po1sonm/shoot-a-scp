@@ -48,8 +48,24 @@ for i,pen in world.Pens:GetChildren() do
         end)
     end
 end
+local function board(part,caption)
+    local face=part:FindFirstChildOfClass("SurfaceGui")
+    if not face then
+        face=Instance.new("SurfaceGui")
+        face.CanvasSize=Vector2.new(440,220)
+        face.Face=Enum.NormalId.Front
+        face.Parent=part
+        local l=Instance.new("TextLabel")
+        l.Size=UDim2.fromScale(1,1) l.BackgroundTransparency=1 l.Font=Enum.Font.GothamBlack
+        l.TextSize=54 l.TextColor3=Color3.fromHex("FFF085") l.TextStrokeTransparency=0
+        l.Parent=face
+    end
+    face.TextLabel.Text=caption
+end
 local function garden(pl,p)
     local pen=world.Pens["Pen"..p.seat]
+    board(pen.DummySign,"МАНЕКЕН\n+"..C.dummy[p.dummy][1].." XP")
+    board(pen.PenSign,"ЗАГОН\n"..#p.pen.." / "..C.pens[p.capacity][1])
     owners[pen.Name].Text=pl.DisplayName.."  •  +"..C.money(C.income(p)).."/с"
     if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
     local stock=Instance.new("Folder")
@@ -127,6 +143,7 @@ Players.PlayerRemoving:Connect(function(pl)
     if p then
         local pen=world.Pens["Pen"..p.seat]
         if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
+        board(pen.DummySign,"МАНЕКЕН") board(pen.PenSign,"ЗАГОН")
         owners[pen.Name].Text="Свободно"
         save(pl.UserId,p)
     end
@@ -172,24 +189,53 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
     local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
     if not root then return end
     if op=="quest" and (root.Position-world.Scout.Stand.Position).Magnitude>16 then state(pl,"Подойди к следопыту") return end
-    if op=="home" or op=="launch" or op=="scout" then
-        local pos=if op=="home" then Vector3.new((p.seat-3.5)*34,10,34) elseif op=="scout" then Vector3.new(42,10,18) else Vector3.new(0,10,4)
+    if op=="back" or op=="home" or op=="launch" or op=="scout" then
+        local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) elseif op=="home" then Vector3.new((p.seat-3.5)*34,10,34) elseif op=="scout" then Vector3.new(42,10,18) else Vector3.new((p.seat-3.5)*6,11,4)
         pl.Character:PivotTo(CFrame.new(pos))
         return
     end
     local target=type(id)=="number" and G.live[id]
     if op=="photo" then
-        if not target or typeof(aim)~="Vector3" or not ((aim-target.model.PrimaryPart.Position).Magnitude<=5.5) then state(pl,"Промах") return end
-        if math.abs(root.Position.X)>48 or math.abs(root.Position.Z-4)>6 or math.abs(root.Position.Y-9)>8 then state(pl,"Встань на старт") return end
+        if not target or typeof(aim)~="Vector3" or not ((aim-target.model.PrimaryPart.Position).Magnitude<=4.6) then state(pl,"Промах") return end
+        if math.abs(root.Position.X)>48 or root.Position.Z>6.35 or root.Position.Z<0 or math.abs(root.Position.Y-11)>6 then state(pl,"Встань на старт") return end
     end
     local ok,msg,item=G.act(pl.UserId,op,id,now)
     if ok then
-        if op=="photo" then target.model:Destroy() task.delay(1,spawnTarget,target.lane)
-        elseif op=="place" or op=="take" or op=="dummy" then garden(pl,p)
+        if op=="photo" then
+            local camera=pl.Character:FindFirstChild("Camera")
+            if camera and camera:FindFirstChild("Flash") then
+                local light=Instance.new("PointLight")
+                light.Brightness=7 light.Range=10 light.Parent=camera.Flash
+                game:GetService("Debris"):AddItem(light,.14)
+            end
+            target.model:Destroy() task.delay(1,spawnTarget,target.lane)
+        elseif op=="place" or op=="take" or op=="dummy" or op=="capacity" then garden(pl,p)
         elseif op=="camera" then equip(pl.Character,p) end
     end
     state(pl,msg,item)
 end)
+local poses={}
+local function pose(pl)
+    local char=pl.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local v=root.Position
+    local on=v.Z>0 and v.Z<=6.35 and math.abs(v.X)<=48 and math.abs(v.Y-11)<5
+    if poses[char]==on then return end
+    poses[char]=on
+    if on then root.CFrame=CFrame.new(v) end
+    for _,joint in char:GetDescendants() do
+        if not joint:IsA("Motor6D") then continue end
+        local name=joint.Name:gsub(" ","")
+        if name~="LeftShoulder" and name~="RightShoulder" then continue end
+        local rest=joint:GetAttribute("PhotoRest") or joint.C0
+        joint:SetAttribute("PhotoRest",rest)
+        local sign=name=="RightShoulder" and 1 or -1
+        local raised=CFrame.new(rest.Position)*CFrame.Angles(1.96,sign*.48,0)*rest.Rotation
+        game:GetService("TweenService"):Create(joint,TweenInfo.new(.24),{C0=on and raised or rest}):Play()
+    end
+end
+setmetatable(poses,{__mode="k"})
 local seconds=0
 task.spawn(function()
     while task.wait(1) do
@@ -204,6 +250,7 @@ task.spawn(function()
 end)
 while task.wait(.05) do
     local now=workspace:GetServerTimeNow()
+    for _,pl in Players:GetPlayers() do pose(pl) end
     for id,t in G.live do
         local m=t.model
         if now>=t.expires then

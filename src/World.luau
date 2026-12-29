@@ -43,6 +43,13 @@ local function portal(side,z,col)
         part(m,"Void",side*46.9,y-.45,z,.3,h+.1,w-2.5,"181032")
     end
     part(m,"Gate",side*46.65,.15,z,2,.3,11,col,false,true)
+    for j=-2,2 do
+        part(m,"Pulse",side*46.45,5+j*1.4,z,0.22,.21,8-math.abs(j)*1.6,col,false,true)
+    end
+    for _,k in {-1,1} do
+        part(m,"Column",side*46.6,5,z+6*k,2,11,1.4,"30335C")
+        part(m,"Glow",side*45.5,5,z+6*k,.3,9,.45,col,false,true)
+    end
     part(m,"Key",side*46.75,13.6,z,.5,1.6,1.6,"FFFFFF",false,true).CFrame*=CFrame.Angles(.78,0,0)
 end
 local function wall(x,y,z,i,side,zid)
@@ -72,12 +79,16 @@ for _,s in {-1,1} do
         part(map,"Edge",x,32,-5,12,12+j%3*3,11,"79DC20",true)
     end
 end
-part(map,"Launch",0,6,3,96,.32,6,"FFA923",true)
-part(map,"Strip",0,6.23,6,96,.24,.7,"FFF8AE",false,true)
+part(map,"Launch",0,6.9,3,96,2,6,"FFA923",true)
+part(map,"Strip",0,7.96,6,96,.24,.7,"FFF8AE",false,true)
 part(map,"PhotoRail",0,12,0,96,28,.4,"FFFFFF",true).Transparency=1
+for step=1,4 do part(map,"Step",0,6.05+step*.19,10.5-step,96,step*.38,1,step%2==0 and "FFC52D" or "FF9216",true) end
 for x=-36,36,12 do for _,s in {-1,1} do
-    part(map,"Arrow",x+s*.87,6.23,3,.72,.1,2.8,"FFFFFF",false,true).CFrame*=CFrame.Angles(0,s*.75,0)
+    part(map,"Arrow",x+s*.87,7.96,3,.72,.1,2.8,"FFFFFF",false,true).CFrame*=CFrame.Angles(0,s*.75,0)
 end end
+for _,side in {-1,1} do
+    for j=1,18 do tree(53*side,31,-j*23,1+(j%3)*.35,j%3==1 and 2 or 1) end
+end
 for i,zdef in ipairs(C.zones) do
     local start=(i-1)*C.length
     floor(-start-C.length,-start,-48,48,zdef[3],if i==1 then "91F11C" else "FFDC36",0)
@@ -147,5 +158,29 @@ part(npc,"Hat",42,13,11,3.4,.38,3.4,"F39A14")
 part(npc,"Crown",42,13.5,11,2.3,.8,2.3,"FFC32C")
 part(npc,"Badge",42,13.48,12.2,.56,.56,.25,"FFFCAB",false,true)
 for _,s in {-1,1} do for j=1,3 do tree(s*(72+10*j),6,8+(j%2)*9,1.6,j==2 and 2 or 1) end end
+for _,p in pens:GetChildren() do
+    local x=p.Pad.CFrame.Position.X
+    for _,side in {-1,1} do
+        local xx=x+side*9.5
+        part(p,"Trim",xx,12,50.2,10.2,.55,1.15,"FFCD4A")
+        for _,s in {-1,1} do
+            part(p,"Bolt",xx+s*4,11,49.77,.34,.34,.22,"FFE697")
+            part(p,"Cap",x+s*15,9.8,side==1 and 52 or 78,1.24,.5,1.24,"FFDD77")
+        end
+    end
+    for i=1,5 do part(p,"Path",x,6.06,39+i*2.35,6.5,.12,2,i%2==0 and "FFE2A7" or "FFCB84") end
+end
+for _,s in {-1,1} do
+    part(booth,"Lamp",-58+s*7,15.3,16,1.4,1.4,1.4,"FFFF9B",false,true)
+    part(booth,"Brace",-58+s*6,8,16.2,.8,4,.65,"D57229")
+end
+part(booth,"LensBox",-58,20.2,13,8,4.6,3,"272C52")
+part(booth,"LensTop",-58,22.9,13,3,1,2,"FFBE14")
+for i,c in {"F4F7FF","222447","19CFFF","1458AC"} do
+    local b=part(booth,"Lens",-58,20.2,14.4+i*.42,.55,5-i*.85,5-i*.85,c)
+    b.Shape=Enum.PartType.Cylinder b.CFrame*=CFrame.Angles(0,math.pi/2,0)
+end
+part(booth,"Glint",-58.45,20.6,16.5,.55,.55,.25,"FFFFFF",false,true)
+for i=1,3 do part(booth,"Doormat",-58,6.08,17+i*1.4,12,.15,1.4,i==2 and "FFF2AE" or "FF5146") end
 return world
 end

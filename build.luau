@@ -14,8 +14,10 @@ spawn.Duration=0
 spawn.CFrame=rb.CFrame.new(0,7,25)
 spawn.Parent=dm.Workspace
 local light=dm:GetService("Lighting")
-light.ClockTime=14
+light.ClockTime=13
+light.Ambient=rb.Color3.fromRGB(143,148,163)
+light.ColorShift_Top=rb.Color3.fromRGB(255,248,233)
 light.Brightness=2.4
-light.OutdoorAmbient=rb.Color3.fromRGB(170,172,195)
-fs.writeFile("SCPPhoto.rbxl",rb.serializePlace(dm))
-assert(rb.deserializePlace(fs.readFile("SCPPhoto.rbxl")).Workspace.Patrol.Pens.Pen6)
+light.OutdoorAmbient=rb.Color3.fromRGB(193,193,206)
+fs.writeFile("SCPPhoto_v2.rbxl",rb.serializePlace(dm))
+assert(rb.deserializePlace(fs.readFile("SCPPhoto_v2.rbxl")).Workspace.Patrol.Pens.Pen6)
