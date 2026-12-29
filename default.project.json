@@ -55,6 +55,9 @@
       "CaptureDice": {
         "$path": "src/CaptureDice.luau"
       },
+      "CaptureFrame": {
+        "$path": "src/CaptureFrame.luau"
+      },
       "CaptureRig": {
         "$path": "src/CaptureRig.luau"
       },

@@ -9,6 +9,7 @@ local bank={
     fold={6.9,.76,.34,"rise",1.32}, paper={7.9,.38,.38,"tap",1.13},
     spring={9,.74,.38,"tap",1.62},
     epic={10,.89,.45,"impact",1.52},
+    lock={11.1,.42,.25,"tap",1.83}, alloy={11.7,.8,.44,"impact",1.24},
     tick={8.5,.075,.135,"click",2.22},
 }
 local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_explosion_03.mp3",

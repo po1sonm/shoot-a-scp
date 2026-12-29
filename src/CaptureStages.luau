@@ -1,5 +1,6 @@
 -- A stage is evaluated in absolute exposure time. Skips go straight to the
 -- settled pose without playing the missed impacts or running delayed tweens.
+local Frame=require(script.Parent.CaptureFrame)
 local T=require(script.Parent.CaptureTiming)
 local U,H=UDim2.fromOffset,Color3.fromHex
 local pi,sin,cos=math.pi,math.sin,math.cos
@@ -7,6 +8,7 @@ local ranks={
     {"NORMAL","BDDFFF",1,0},
     {"SUPER RARE","86EF54",1.022,.18,"spring"},
     {"EPIC","C388FF",1.047,.25,"epic"},
+    {"METALLIC FRAME","9BDEFF",1.045,.91,"alloy"},
 }
 local function tile(K,parent,c)
     local p=K.new(parent,"Frame",0,0,1,1)
@@ -86,7 +88,8 @@ return function(K,back,card,clock,options,play)
     local burst=max>=2 and pop(K,back)
     local chips=max>=3 and spectrum(K,back)
     local inner=max>=3 and spokes(K,back)
-    local sounded=1
+    local metal=max>=4 and Frame(K,card)
+    local sounded,locks=1,0
     return function(t,stage,u)
         back.Visible=t>=clock.base
         stage=math.min(stage,max)
@@ -97,6 +100,7 @@ return function(K,back,card,clock,options,play)
         local since=age-peak
         local tone=H(rank[2])
         local result={size=rank[3],angle=0,x=0,y=0,depth=0,shade=0,flare=0}
+        if metal then metal(t,stage,u) end
         if stage==1 then return result end
         local time=math.max(0,since)
         local hit=math.exp(-time*8)*math.sin(36*time)*(1-T.ease(time/.48))
@@ -121,6 +125,20 @@ return function(K,back,card,clock,options,play)
             result.x=26*sin(2*pi*u)*sin(pi*u)+(options.shake and 9*hit or 0)
             result.y=-24*surge+11*settle
             sparkle=sin(pi*T.unit((u-.14)/.41))^2
+        elseif stage==4 then
+            local sweep=sin(pi*u)
+            local strike=sin(pi*T.unit((u-.72)/.28))
+            result.size+=-.109*sweep+.086*strike
+            result.angle=-7*sin(2*pi*u)*sweep+2.6*strike
+            result.depth=-.08*sweep
+            result.y=12*sweep-(options.shake and 8*hit or 0)
+            sparkle=strike^2
+            for i,stamp in ipairs({.12,.34,.56}) do
+                if age>=stamp and locks<i then
+                    locks=i
+                    if age-stamp<.09 then play("lock",.56,.86+.13*i) end
+                end
+            end
         end
         if sounded<stage and since>=0 then
             sounded=stage
@@ -134,9 +152,10 @@ return function(K,back,card,clock,options,play)
         result.ink=H(prev[2]):Lerp(tone,intro)
         result.flare=options.flash and sparkle*.18 or 0
         result.shade=stage==2 and .065*ramp or .065+.052*ramp
+        if stage>=4 then result.shade=.117+.043*ramp end
         if chips then
-            chips(t,stage<3 and 0 or stage==3 and u or 1,stage==3 and sparkle or 0)
-            inner(-t*1.7,1.21+.23*spring,stage==3 and (.17+sparkle*.15)*ramp or 0,H("72DCFF"))
+            chips(t,stage~=3 and 0 or u,stage==3 and sparkle or 0)
+            inner(-t*1.7,1.21+.23*spring,stage>=3 and (.17+sparkle*.15)*(stage==3 and ramp or 1) or 0,result.ink)
         end
         burst(stage==2 and u or 1)
         rays(t,1+.32*spring,(.14+sparkle*(options.flash and .63 or .19))*(stage==2 and ramp or 1),result.ink)
