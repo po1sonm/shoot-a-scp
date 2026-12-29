@@ -2,6 +2,18 @@ local rb=require("@lune/roblox")
 local fs=require("@lune/fs")
 local luau=require("@lune/luau")
 local dm=rb.deserializePlace(fs.readFile("base.rbxl"))
+-- The integration preview contains the exact imported, tested 16-bone prefab.
+-- Reuse it for a clean Rojo build, preserving a locally imported override if present.
+local specimens=dm.ReplicatedStorage.Specimens
+if not specimens:FindFirstChild("SCP-049") then
+    local preview=rb.deserializePlace(fs.readFile("assets/SCP-049/SCPPhoto-049-local.rbxl"))
+    local model=assert(preview.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
+    assert(model:IsA("Model") and model.PrimaryPart and model.PrimaryPart:IsA("MeshPart"))
+    local packaged=rb.serializeModel({model})
+    local copy=rb.deserializeModel(packaged)[1]
+    copy.Parent=specimens
+    assert(rb.serializeModel({copy})==packaged)
+end
 local env={Instance=rb.Instance,Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum}
 local world=luau.load(fs.readFile("src/World.luau"),{environment=env,injectGlobals=true})()(dm.Workspace,require("./src/Catalog"))
 assert(#world.Pens:GetChildren()==6)

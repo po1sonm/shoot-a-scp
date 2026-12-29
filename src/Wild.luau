@@ -26,6 +26,16 @@ return function(K,C,profile)
             end
         end
     end
+    -- The model and its bones/attributes need not replicate in the same frame.
+    local function tryWildWalk(m,d,now)
+        if d.walk or not m:GetAttribute("Walk049") or (d.walkRetry and now<d.walkRetry) then return end
+        d.walkRetry=now+.25
+        local start,duration,side=m:GetAttribute("Start"),m:GetAttribute("Duration"),m:GetAttribute("Side")
+        if type(start)~="number" or type(duration)~="number" or duration<=0 or (side~=1 and side~=-1) then return end
+        local sample=bindWalk(m)
+        if not sample then return end
+        d.walk=sample d.start=start d.duration=duration d.side=side
+    end
     local function add(m)
         if not m.PrimaryPart or models[m] then return end
         local depth=m:GetAttribute("Depth")
@@ -38,12 +48,7 @@ return function(K,C,profile)
         tag.MaxDistance=106 tag.Parent=m.PrimaryPart
         tag.Enabled=not dark
         local d={label=tag,depth=depth}
-        if m:GetAttribute("Walk049") then
-            d.walk=bindWalk(m)
-            d.start=m:GetAttribute("Start")
-            d.duration=m:GetAttribute("Duration")
-            d.side=m:GetAttribute("Side")
-        end
+        tryWildWalk(m,d,os.clock())
         models[m]=d
         for j,txt in {C.showWildRarity and C.rarity[tone][1] or "???","$???/s"} do
             local l=K.label(tag,0,(j-1)*21,148,22,txt,j==1 and 17 or 15,C.rarity[tone][2])
@@ -210,10 +215,14 @@ return function(K,C,profile)
         wander()
         local p=profile()
         if p and (C.zone(p)>1)~=open then gate(not open) end
+        local now=os.clock()
         for _,m in targets:GetChildren() do
             if not models[m] then add(m) end
             local d=models[m]
-            if d and d.blur and m.PrimaryPart then d.blur.Position=m.PrimaryPart.Position end
+            if d and m.PrimaryPart then
+                tryWildWalk(m,d,now)
+                if d.blur then d.blur.Position=m.PrimaryPart.Position end
+            end
         end
     end)
 end

@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==21,tostring(scripts))
+assert(scripts==22,tostring(scripts))
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
@@ -84,3 +84,63 @@ assert(plate.owner.Text=="Other owner" and plate.amount.Text=="+$99/с" and play
 assert(src:find("updateOwnerTag(owners[pen.Name],pl.DisplayName,C.income(p))",1,true),"real garden path must update plate")
 assert(src:find("updateOwnerTag(owners[pen.Name],nil,nil)",1,true),"player leaving must clear plate")
 print("PASS: owner plate uses the existing anchor, two scaled rows and live name/income; pulse only on income change; empty/next owner reset.")
+
+
+-- Stage1 must contain the supplied preview's exact rig, not the procedural fallback.
+local model=assert(dm.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
+local preview=rb.deserializePlace(fs.readFile("assets/SCP-049/SCPPhoto-049-local.rbxl"))
+local reference=assert(preview.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
+assert(rb.serializeModel({model})==rb.serializeModel({reference}),"prefab differs from teammate's preview")
+assert(model:IsA("Model") and model.PrimaryPart.Name=="Core" and model.PrimaryPart:IsA("MeshPart"))
+assert(model.PrimaryPart.MeshId==reference.PrimaryPart.MeshId and model.PrimaryPart.TextureID==reference.PrimaryPart.TextureID)
+assert(model.PrimaryPart.Anchored and not model.PrimaryPart.CanCollide and not model.PrimaryPart.CanQuery and not model.PrimaryPart.CanTouch)
+local boneCount=0
+for _,v in model:GetDescendants() do if v:IsA("Bone") then boneCount+=1 end end
+assert(boneCount==16)
+assert(C.species[6].key=="SCP-049" and C.species[6].zone==1 and C.species[6].rarity==3 and C.species[6].rate==14)
+local A=compiler.load(fs.readFile("src/Models.luau"),{environment={
+    game=dm,require=function(m) assert(m==dm.ReplicatedStorage.Catalog) return C end,Instance=rb.Instance,
+    Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum},injectGlobals=true})()
+local creature=A.creature(6,1)
+assert(creature.Name=="SCP-049" and creature.PrimaryPart:IsA("MeshPart") and #creature:GetDescendants()==17,"catalog must use the actual prefab")
+-- Test the delivered distance-driven sample with the actual prefab. Lune has no
+-- Model:GetScale implementation; proxy the known initial scale only.
+for _,v in creature:GetDescendants() do
+    if v:IsA("Bone") then v.Transform=rb.CFrame.identity end
+end
+local bind=compiler.load(fs.readFile("src/Walk049.luau"),{environment={CFrame=rb.CFrame},injectGlobals=true})()
+local proxy={
+    FindFirstChild=function(_,name,recursive) return creature:FindFirstChild(name,recursive) end,
+    GetScale=function() return 1 end
+}
+local sample,step,speed,offset,turnFeet=bind(proxy)
+assert(sample and turnFeet and step==1.2 and speed==1.5 and offset==.1)
+local shin=assert(creature:FindFirstChild("Shin.L",true))
+sample(0) local pose0=shin.Transform
+sample(.5) assert(shin.Transform~=pose0,"walk has no motion")
+sample(2.4) assert(shin.Transform==pose0,"one distance cycle must loop")
+local thigh=assert(creature:FindFirstChild("Thigh.L",true))
+sample(.2) local straight=thigh.Transform
+turnFeet(.2,.3,math.pi/2,1)
+assert(thigh.Transform~=straight,"turn pose must move the leg")
+-- Verify actual Wild retry logic with staged replication of attributes and bones.
+local wild=fs.readFile("src/Wild.luau")
+local w1=assert(wild:find("local function tryWildWalk",1,true))
+local w2=assert(wild:find("local function add(m)",w1,true))
+local calls=0 local ready=false
+local stub=function() end
+local retry=compiler.load(wild:sub(w1,w2-1).."\nreturn tryWildWalk",{environment={bindWalk=function() calls+=1 return if ready then stub else nil end},injectGlobals=true})()
+local attrs={Walk049=true}
+local fake={GetAttribute=function(_,key) return attrs[key] end}
+local d={}
+retry(fake,d,0)
+assert(not d.walk and calls==0)
+attrs.Start=10 attrs.Duration=12 attrs.Side=-1
+retry(fake,d,.1) assert(calls==0,"must throttle retry")
+retry(fake,d,.26) assert(calls==1 and not d.walk,"missing bones must not bind")
+ready=true
+retry(fake,d,.4) assert(calls==1 and not d.walk)
+retry(fake,d,.52) assert(calls==2 and d.walk==stub and d.start==10 and d.duration==12 and d.side==-1,"late bones must now bind")
+retry(fake,d,1) assert(calls==2,"bound walk must not rebind")
+assert(wild:find("tryWildWalk(m,d,now)",1,true),"runtime retries wild rig binding")
+print("PASS: exact SCP-049 prefab (16 bones), catalog override, distance cycle and turn sampler, late replication retry; teammate's integration preserved.")
