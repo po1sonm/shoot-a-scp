@@ -80,10 +80,10 @@ for _,s in {-1,1} do
     end
 end
 part(map,"Launch",0,6.9,3,96,2,6,"FFA923",true)
-part(map,"Strip",0,7.96,6,96,.24,.7,"FFF8AE",false,true)
+part(map,"Strip",0,7.96,6,96,.16,.34,"FFF8AE",false,true)
 part(map,"PhotoRail",0,12,0,96,28,.4,"FFFFFF",true).Transparency=1
 for step=1,4 do part(map,"Step",0,6.05+step*.19,10.5-step,96,step*.38,1,step%2==0 and "FFC52D" or "FF9216",true) end
-for x=-36,36,12 do for _,s in {-1,1} do
+for x=-42,42,12 do for _,s in {-1,1} do
     part(map,"Arrow",x+s*.87,7.96,3,.72,.1,2.8,"FFFFFF",false,true).CFrame*=CFrame.Angles(0,s*.75,0)
 end end
 for _,side in {-1,1} do

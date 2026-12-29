@@ -85,6 +85,38 @@ local function garden(pl,p)
         tag(m.PrimaryPart,"+"..C.money(v.rate).."/с")
     end
 end
+local function lift(char,on)
+    local camera=char:FindFirstChild("Camera")
+    local chest=char:FindFirstChild("UpperTorso")
+    local hand=char:FindFirstChild("RightHand")
+    if not camera or not chest or not hand then return end
+    local mount=camera:FindFirstChild("Mount")
+    if not mount then return end
+    local target=if on then chest else hand
+    local goal=if on then CFrame.new(0,.65,-1.34) else CFrame.new(0,-.35,-.34)
+    local cf=target.CFrame:ToObjectSpace(camera.PrimaryPart.CFrame)
+    mount.Part0=target
+    mount.C0=cf
+    local t=TweenInfo.new(.28,Enum.EasingStyle.Quad)
+    game:GetService("TweenService"):Create(mount,t,{C0=goal}):Play()
+    for _,side in {"Left","Right"} do
+        local hum=char:FindFirstChildOfClass("Humanoid")
+        local ik=hum:FindFirstChild("Photo"..side)
+        if not ik then
+            local aim=Instance.new("Attachment")
+            aim.Name="Grip"..side
+            aim.Position=Vector3.new((side=="Right" and .72 or -.72),.57,-1.32)
+            aim.Parent=chest
+            ik=Instance.new("IKControl")
+            ik.Name="Photo"..side
+            ik.Type=Enum.IKControlType.Position
+            ik.ChainRoot=char[side.."UpperArm"]
+            ik.EndEffector=char[side.."Hand"]
+            ik.Target=aim ik.SmoothTime=.045 ik.Weight=0 ik.Parent=hum
+        end
+        game:GetService("TweenService"):Create(ik,t,{Weight=on and 1 or 0}):Play()
+    end
+end
 local function equip(char,p)
     local hand=char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
     if not hand then return end
@@ -95,10 +127,16 @@ local function equip(char,p)
     for _,part in m:GetChildren() do
         part.Massless=true
         part.Anchored=false
-        local w=Instance.new("WeldConstraint")
-        w.Part0=hand w.Part1=part w.Parent=part
+        if part~=m.PrimaryPart then
+            local w=Instance.new("WeldConstraint")
+            w.Part0=m.PrimaryPart w.Part1=part w.Parent=part
+        end
     end
+    local mount=Instance.new("Weld")
+    mount.Name="Mount" mount.C0=CFrame.new(0,-.45,-.45)
+    mount.Part0=hand mount.Part1=m.PrimaryPart mount.Parent=m
     m.Parent=char
+    lift(char,false)
 end
 local last,busy,saving={},{},{}
 local function join(pl)
@@ -119,7 +157,7 @@ local function join(pl)
         if not char:IsDescendantOf(workspace) then char.AncestryChanged:Wait() end
         task.wait(.15)
         if char~=pl.Character then return end
-        char:PivotTo(CFrame.new((p.seat-3.5)*34,10,32))
+        char:PivotTo(CFrame.lookAt(Vector3.new((p.seat-3.5)*34,10,32),Vector3.new(0,10,4)))
         char:WaitForChild("Humanoid",5)
         equip(char,p)
     end
@@ -191,7 +229,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
     if op=="quest" and (root.Position-world.Scout.Stand.Position).Magnitude>16 then state(pl,"Подойди к следопыту") return end
     if op=="back" or op=="home" or op=="launch" or op=="scout" then
         local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) elseif op=="home" then Vector3.new((p.seat-3.5)*34,10,34) elseif op=="scout" then Vector3.new(42,10,18) else Vector3.new((p.seat-3.5)*6,11,4)
-        pl.Character:PivotTo(CFrame.new(pos))
+        pl.Character:PivotTo(if op=="home" then CFrame.lookAt(pos,pos+Vector3.zAxis) else CFrame.new(pos))
         return
     end
     local target=type(id)=="number" and G.live[id]
@@ -218,12 +256,13 @@ local poses={}
 local function pose(pl)
     local char=pl.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+    if not root or not char:FindFirstChild("Camera") then return end
     local v=root.Position
     local on=v.Z>0 and v.Z<=6.35 and math.abs(v.X)<=48 and math.abs(v.Y-11)<5
     if poses[char]==on then return end
     poses[char]=on
     if on then root.CFrame=CFrame.new(v) end
+    if char:FindFirstChild("UpperTorso") then lift(char,on) return end
     for _,joint in char:GetDescendants() do
         if not joint:IsA("Motor6D") then continue end
         local name=joint.Name:gsub(" ","")

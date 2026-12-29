@@ -12,6 +12,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local exit=anchor(1,0)
     local aim=K.new(gui,"Frame",0,0,0,0)
     local distance,axis,side,blend,retreat=0,0,0,0,false
+    local init=true
     local old,oldFov,limit,beam,wall,locked,previous
     local function visible(v)
         for _,b in {root,top,exit,aim} do b.Visible=v end
@@ -59,7 +60,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local function boundary()
         limit=C.range(profile())
         if wall then wall:Destroy() beam:Destroy() end
-        wall=plane(19,38,.84) beam=plane(.4,.7,.1)
+        wall=plane(19,38,.9) beam=plane(.4,.7,.1)
         local bb=Instance.new("BillboardGui")
         bb.Size=UDim2.fromOffset(420,36) bb.StudsOffsetWorldSpace=Vector3.new(0,-11,0)
         bb.AlwaysOnTop=false bb.Parent=wall
@@ -107,11 +108,16 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     input.TouchTap:Connect(function(pts,used) if not used then fire(pts[1]) end end)
     local function held(k) return input:IsKeyDown(Enum.KeyCode[k]) and 1 or 0 end
     run.RenderStepped:Connect(function(dt)
+        if not gui.Enabled then return end
         local char=pl.Character
         local body=char and char:FindFirstChild("HumanoidRootPart")
         local hum=char and char:FindFirstChildOfClass("Humanoid")
         if not body or not hum or hum.Health<=0 or not profile() then leave(false) return end
         local pos=body.Position
+        if init and pos.Z>24 and pos.Z<40 and math.abs(pos.X)>10 then
+            init=false
+            cam.CFrame=CFrame.lookAt(pos+(pos-Vector3.new(0,pos.Y,4)).Unit*13+Vector3.new(0,5,0),pos+Vector3.new(0,1,0))
+        end
         local inside=pos.Z>0 and pos.Z<=6.35 and math.abs(pos.X)<=48 and math.abs(pos.Y-11)<5
         if not inside then leave(false) retreat=false return end
         if not S.active and not retreat and not menu() then enter(hum) end
@@ -121,12 +127,13 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         side=math.clamp(side+(held("D")-held("A"))*dt*24,-26,26)
         blend=math.min(1,blend+dt*2.45)
         local ease=1-(1-blend)^3
-        local eye=Vector3.new(side,14,7-distance)
-        cam.CFrame=old:Lerp(CFrame.lookAt(eye,eye+Vector3.new(0,-.19,-1)),ease)
+        local eye=Vector3.new(side,14,6-distance)
+        cam.CFrame=old:Lerp(CFrame.lookAt(eye,eye+Vector3.new(0,-.155,-1)),ease)
         cam.FieldOfView=oldFov+(68-oldFov)*ease
         dot.Position=UDim2.fromOffset(-13,264-264*distance/math.max(1,limit-27))
         count.Text=math.floor(distance).." / "..limit.." м"
         local xy=if input.MouseEnabled then input:GetMouseLocation() else cam.ViewportSize/2
+        if blend<1 or xy.X<=1 or xy.Y<=1 or xy.X>=cam.ViewportSize.X-1 or xy.Y>=cam.ViewportSize.Y-1 then xy=cam.ViewportSize/2 end
         local rel=xy-game:GetService("GuiService"):GetGuiInset()
         aim.Position=UDim2.fromOffset(rel.X,rel.Y)
     end)

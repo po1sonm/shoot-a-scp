@@ -50,12 +50,18 @@ function K.icon(p,name,x,y,d)
 end
 function K.label(p,x,y,w,h,txt,size,c,left)
     local b=K.new(p,"TextLabel",x,y,w,h)
-    b.Font=Enum.Font.FredokaOne
+    b.Font=Enum.Font.GothamBlack
     b.TextColor3=H(c or "FFFFFF") b.Text=tostring(txt)
     b.TextScaled=true
-    Instance.new("UITextSizeConstraint",b).MaxTextSize=size
+    local constraint=Instance.new("UITextSizeConstraint",b)
+    local function scale()
+        local v=workspace.CurrentCamera.ViewportSize
+        constraint.MaxTextSize=math.round(size*math.clamp(math.min(v.X/1270,v.Y/780),.55,1.85)*1.13)
+    end
+    scale()
+    b:GetPropertyChangedSignal("AbsoluteSize"):Connect(scale)
     if left then b.TextXAlignment=Enum.TextXAlignment.Left end
-    K.line(b,math.clamp(size*.084,1.45,4))
+    K.line(b,math.clamp(size*.115,1.7,5.5))
     return b
 end
 function K.panel(p,x,y,w,h,c,c2,r,edge,plain)
@@ -69,7 +75,7 @@ function K.panel(p,x,y,w,h,c,c2,r,edge,plain)
         local pat=K.icon(b,"Stud",0,0,w)
         pat.Size=UDim2.fromScale(1,1)
         pat.ScaleType=Enum.ScaleType.Tile pat.TileSize=UDim2.fromOffset(23,23)
-        pat.ImageTransparency=.42 K.round(pat,r or 14)
+        pat.ImageTransparency=.56 K.round(pat,r or 14)
     end
     return b
 end
@@ -101,8 +107,8 @@ function K.preview(p,model,x,y,w,h,hidden)
     v.LightDirection=Vector3.new(-.45,-.8,.65)
     model.Parent=v
     local cf,sz=model:GetBoundingBox()
-    local d=math.max(sz.Y*1.14,(sz.X+.45*sz.Z)*h/w)*2.45
-    cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(.51,.32,-1).Unit*d,cf.Position)
+    local d=math.max(sz.Y*1.14,(sz.X+.45*sz.Z)*h/w)*2.63
+    cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(.57,.34,-1).Unit*d,cf.Position)
     if hidden then v.ImageColor3=Color3.new(0,0,0) end
     return v
 end

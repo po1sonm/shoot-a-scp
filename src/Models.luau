@@ -84,4 +84,14 @@ function A.dummy(t)
     end
     return m
 end
+function A.biome(z)
+    local m,b=make("Zone")
+    m.PrimaryPart=b("Earth",0,0,0,5,1.65,5,"905134")
+    b("Grass",0,1,0,5.15,.62,5.15,z==1 and "65E612" or "FFAC17").TopSurface=Enum.SurfaceType.Studs
+    b("Trunk",0,2,0,.67,2,.7,"85462A")
+    b("Crown",0,3.4,0,3.6,1.3,3,z==1 and "4DC11D" or "FF503E")
+    b("Tip",0,4.3,0,2.1,.77,2.1,z==1 and "A5FB29" or "FFBE34")
+    b("Rock",1.5,1.6,-1.2,1.1,.8,1,"B9D3F5")
+    return m
+end
 return A
