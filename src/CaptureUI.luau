@@ -9,10 +9,10 @@ local function pulse(t)
     return 1+.14*math.cos(d*24)*math.exp(-d*12)
 end
 local function title(K,p,y,width,height,text,top,bottom,size)
-    local pin=K.new(p,"Frame",0,y,0,0)
+    local pin=K.new(p,"Frame",0,y+height/2,0,0)
     local scale=Instance.new("UIScale",pin)
-    local shadow=K.label(pin,-width/2,5,width,height,text,size,"19152D")
-    local label=K.label(pin,-width/2,0,width,height,text,size)
+    local shadow=K.label(pin,-width/2,5-height/2,width,height,text,size,"19152D")
+    local label=K.label(pin,-width/2,-height/2,width,height,text,size)
     for _,l in ipairs({shadow,label}) do
         l.Font=Enum.Font.FredokaOne
         l.UIStroke.Thickness=math.clamp(size*.079,2,6)
@@ -44,14 +44,24 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     local spin=Dice(diceLayer,item,clock,play,C)
     local luck=title(K,diceLayer,-238,630,86,"Luck","E4FFA6","65D442",68)
     local values=K.label(diceLayer,-396,163,792,38,"d1000   "..table.concat(item.dice,"   ·   "),23,"D6F6FF")
+    local backdrop=K.new(pin,"Frame",0,0,0,0)
     local card=K.new(pin,"Frame",-176,-218,352,424)
     local growth=Instance.new("UIScale",card)
     card.AnchorPoint=Vector2.new(.5,.5)
     card.Position=U(0,-6)
-    local shadow=K.panel(card,0,7,352,424,"878697","686A82",10,"1C1732",true)
-    local paper=K.panel(card,0,0,352,424,"FFFFFF","F3F0E7",10,"252135",true)
+    local shadows={}
+    for i=1,5 do
+        shadows[i]=K.panel(card,-i*3,11-i,352+i*6,424+4*i,"100C22","09061C",10+i*3,false,true)
+    end
+    local shadow=K.panel(card,0,8,352,424,"D3D7E2","817D94",11,"141128",true)
+    shadow.UIStroke.Thickness=4
+    local paper=K.panel(card,0,0,352,424,"FFFFFF","FFFDF6",11,"252135",true)
     local plate=K.panel(paper,15,15,322,307,"2A2E41","191B35",5,"4C4964",true)
     local wash=plate.UIGradient
+    local floor=K.new(plate,"Frame",0,222,322,85)
+    floor.BackgroundColor3=H("789EBE")
+    K.round(floor,5)
+    local contact=K.panel(plate,70,245,182,12,"29365B","48658F",6,false,true)
     local preview=K.new(plate,"ViewportFrame",0,0,322,307)
     preview.Ambient=H("CED2EC")
     preview.LightColor=H("FFF3DD")
@@ -59,15 +69,39 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     local eye=Instance.new("Camera",preview)
     eye.FieldOfView=29
     preview.CurrentCamera=eye
-    local printName=K.label(paper,9,324,334,54,"",38,"FFFFFF")
-    local base=K.label(paper,10,376,332,37,"",24)
-    local rollClass=K.label(pin,-255,275,510,24,"Ступень броска  "..item.tier.." / "..#C.frames,16,"FFF6CC")
     local info=C.species[item.kind]
+    local trim=K.new(plate,"Frame",0,0,322,307)
+    for _,x in ipairs({15,307}) do
+        for _,y in ipairs({15,292}) do
+            for _,r in ipairs({{x==15 and x or x-18,y,22,4},{x,y==15 and y or y-18,4,22}}) do
+                local line=K.new(trim,"Frame",table.unpack(r))
+                line.BackgroundColor3=H("FFFFFF")
+                line.BackgroundTransparency=.11
+                K.round(line,2)
+            end
+        end
+    end
+    local sheen=K.new(plate,"Frame",0,0,322,307)
+    sheen.BackgroundColor3=H("FFFFFF")
+    local sweep=Instance.new("UIGradient",sheen)
+    sweep.Rotation=24
+    sweep.Transparency=NumberSequence.new({
+        NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.36,1),
+        NumberSequenceKeypoint.new(.49,.65),NumberSequenceKeypoint.new(.52,.9),
+        NumberSequenceKeypoint.new(.59,1),NumberSequenceKeypoint.new(1,1)})
+    local identity=K.new(paper,"Frame",0,0,352,424)
+    local stamp=K.panel(identity,31,273,121,26,"353554","24213C",6,false,true)
+    K.label(stamp,4,1,113,24,info.key,15).UIStroke.Thickness=1
+    local printName=K.label(identity,10,326,332,51,info.name,36,"25223F")
+    printName.UIStroke.Enabled=false
+    local ribbon=K.panel(identity,80,380,192,31,"363653","201D36",12,false,true)
+    local base=K.label(ribbon,7,0,178,31,"",20)
+    base.UIStroke.Thickness=1.7
     local rarity=C.rarity[info.rarity]
-    local counter=title(K,pin,-337,700,80,"","FFFFFF","9FE7FF",64)
-    local caption=K.label(pin,-315,-252,630,30,"Шанс этой ступени или выше",18,"E6F3FF")
-    local badge=title(K,pin,211,650,60,"NORMAL","FFFFFF","CDEAFF",59)
-    local stats=K.panel(pin,-254,301,508,58,"302A4D","18162F",20,"110D21",true)
+    local counter=title(K,pin,-376,778,82,"","FFFFFF","9FE7FF",64)
+    local caption=K.label(pin,-372,-295,744,30,"Шанс этой ступени или выше",18,"E6F3FF")
+    local badge=title(K,pin,244,760,62,"NORMAL","FFFFFF","CDEAFF",59)
+    local stats=K.panel(pin,-254,322,508,58,"302A4D","18162F",20,"110D21",true)
     K.label(stats,10,4,245,50,"Luck ×"..item.mult,32,"FFE872")
     K.label(stats,245,4,248,50,"$"..item.rate.."/с",33,"89FF72")
     local white=K.new(root,"Frame",0,0,0,0)
@@ -101,18 +135,25 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         card.Visible=fold>0
         badge(nil,pulse(show))
         stats.Visible=show>=0
-        rollClass.Visible=show>=0
+        identity.Visible=show>=0
         caption.Visible=show>=0
         counter(nil,0)
         if fold<=0 then return end
 
         -- Keep the optical centre over the world model during the hand-off.
         local develop=T.ease((t-clock.transfer)/T.develop)
-        local size=.53+.47*develop
-        if show>=0 then size=1+.06*math.sin(show*21)*math.exp(-show*7) end
+        local w=T.unit((t-clock.printAt)/T.wobble)
+        local kick=math.sin(math.pi*w)*math.exp(-2*w)
+        local size=.53+.47*develop+.17*kick
         growth.Scale=size
-        card.Position=U(0,43.5*.53*(1-develop)-6*develop)
-        card.Rotation=-12*(1-fold)-6*math.sin(develop*math.pi)+math.sin(math.max(0,show)*2)*1.15
+        card.Position=U(0,43.5*.53*(1-develop)-6*develop-16*kick)
+        card.Rotation=-12*(1-fold)-6*math.sin(develop*math.pi)+11*math.sin(2*math.pi*w)*(1-w)^2
+        for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
+        floor.BackgroundTransparency=1-.39*develop
+        contact.BackgroundTransparency=1-.28*develop
+        trim.Visible=develop>.62
+        sheen.BackgroundTransparency=options.flash and .12 or .81
+        sweep.Offset=Vector2.new(-1.3+2.6*develop,0)
         local density=T.ease((t-clock.transfer)/.21)
         paper.BackgroundTransparency=1-density
         shadow.BackgroundTransparency=1-density
@@ -137,15 +178,13 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local normal=initial:Lerp(portrait,develop).Unit
         eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop),center)
         preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop)
-        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("D3EBF3"),develop),H("191B35"):Lerp(H("849BB6"),develop))
+        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
         if not developed and show>=0 then
             developed=true
-            printName.Text=info.name
             base.Text=rarity[1]
             base.TextColor3=H(rarity[2])
             if info.rarity==7 then base.UIStroke.Color=H("E0BFFF") end
             exit.TextLabel.Text="Дальше"
-            play("paper")
         end
         local u=T.unit((t-clock.transfer)/T.develop)
         local n=clock.odds

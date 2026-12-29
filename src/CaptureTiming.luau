@@ -2,7 +2,7 @@
 local T = {
     release = .54, catch = 1.30, shutter = 1.50, roll = 1.64,
     firstStop = 2.70, stagger = .04, orbit = .84, flight = 1.16,
-    hold = 1, collapse = .67, develop = .53, readout = 1.32,
+    hold = 1, collapse = .67, develop = .53, wobble = .34, readout = 1.32,
     -- time, local XYZ, unwrapped pitch/yaw/roll in degrees
     poses = {
         {0,     0,    0,    0,    0,   0,   0},
@@ -56,13 +56,14 @@ function T.timeline(item,C)
     local hit=beam+T.flight
     local film=hit+T.hold
     local transfer=film+T.collapse
-    local reveal=transfer+T.develop
+    local printAt=transfer+T.develop
+    local reveal=printAt+T.wobble
     -- P(best >= tier floor) for n independent uniform d1000 rolls.
     -- The display rounds DOWN to hundredths. No species odds are included.
     local floor=C.frames[item.tier][1]
     local chance=1-((floor-1)/1000)^n
     local odds=math.min(1000000,math.floor(100/chance+1e-8)/100)
-    return {last=last,beam=beam,hit=hit,film=film,transfer=transfer,reveal=reveal,
+    return {last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,reveal=reveal,
         finish=reveal+T.readout,odds=odds}
 end
 return T

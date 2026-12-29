@@ -89,7 +89,8 @@ return function(gui,K,C)
             end)
             local paint=UI(screen,K,C,item,clock,subject,options,play,skip)
             local cues={{T.release-.09,"turn"},{T.catch,"catch"},{T.shutter,"shutter"},
-                {T.roll,"spin"},{clock.beam-.51,"charge"},{clock.beam,"beam"},{clock.hit,"hit"},{clock.film,"fold"}}
+                {T.roll,"spin"},{clock.beam-.51,"charge"},{clock.beam,"beam"},{clock.hit,"hit"},{clock.film,"fold"},
+                {clock.printAt,"paper"}}
             local nextCue=1
             local function frame(dt)
                 if active~=session then return end
