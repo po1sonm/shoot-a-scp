@@ -1,3 +1,13 @@
 # SCP Photo
 
-Roblox Studio prototype. Development branch — `scp-photo-prototype`.
+Откройте SCPPhoto.rbxl в Roblox Studio и нажмите Play. В исходниках для пересборки нужны Rojo и Lune.
+
+```powershell
+rojo build -o base.rbxl
+lune run build
+lune run tests/cycle
+```
+
+Нажмите «Снимать», затем щёлкните по движущейся цели на выбранной дистанции. После выхода зайдите в «Альбом» и отправьте снимок в загон. Манекен в меню «Загон» даёт XP. На 60 XP поговорите со следопытом и выберите «Дальше» до 243 м.
+
+Откройте папку Obsidian как хранилище и начните с [карты проекта](Obsidian/Start.md). Макет для импорта в Figma лежит в design/SCPPhoto.svg. Для повторной генерации SVG выполните `node design/export.cjs`. Прототип рассчитан на шесть мест. В Studio прогресс живёт в памяти тестового сервера.
