@@ -179,7 +179,8 @@ local function garden(pl,p)
         if factor<1 then m:ScaleTo(m:GetScale()*factor) end
         local cf,size=m:GetBoundingBox()
         local foot=m:GetPivot().Y-cf.Y+size.Y/2
-        local home=pen.Pad.CFrame*CFrame.new(x,foot+.08,z)
+        local lift=if m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
+        local home=pen.Pad.CFrame*CFrame.new(x,foot+lift,z)
         m:PivotTo(home)
         m:SetAttribute("Home",home)
         m:SetAttribute("Roam",math.min(2.4,spacing*.14))

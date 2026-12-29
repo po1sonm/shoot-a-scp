@@ -82,12 +82,74 @@ return function(K,C,profile)
     -- Separate padded home cells keep even the largest neighbours apart.
     local pets={}
     local pens=workspace.Patrol.Pens
+    -- Each rig supplies its own distance sampler and its double-support spacing.
+    local function penWalker(m,rng,home,radius)
+        local factory=m:FindFirstChild("PenWalk")
+        local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
+        if not bind then return end
+        local sample,step,speed,offset,turnFeet=bind(m)
+        if not sample then return end
+        if 2*radius<step then return function() end end
+        local pos=if radius<step then Vector3.new(0,0,step*.5) else Vector3.zero
+        m:PivotTo(home*CFrame.new(pos))
+        local yaw,phase=0,offset
+        local waitTime=rng:NextNumber(.1,1.3)
+        local leg
+        sample(phase)
+        return function(dt)
+            if waitTime>0 then waitTime-=dt return end
+            if not leg then
+                local angle=rng:NextNumber(-math.pi,math.pi)
+                if pos.Magnitude>.01 then
+                    angle=math.atan2(pos.X,pos.Z)+rng:NextNumber(-.75,.75)
+                end
+                local dir=CFrame.Angles(0,angle,0).LookVector
+                local dot=pos:Dot(dir)
+                local room=math.sqrt(math.max(0,radius^2-pos:Dot(pos)+dot^2))-dot
+                local steps=math.floor((room+.00001)/step)
+                if steps<1 then
+                    dir=-pos.Unit
+                    angle=math.atan2(-dir.X,-dir.Z)
+                    steps=1
+                end
+                local delta=math.atan2(math.sin(angle-yaw),math.cos(angle-yaw))
+                local length=rng:NextInteger(1,steps)*step
+                local pairs=math.ceil(math.abs(delta)/math.rad(30))
+                leg={dir=dir,delta=delta,pairs=pairs,turn=pairs*.28,
+                    length=length,time=length/speed+.18,elapsed=0}
+            end
+            leg.elapsed+=math.min(dt,.1)
+            if leg.elapsed<leg.turn then
+                local u=leg.elapsed/leg.turn
+                local facing=yaw+leg.delta*u
+                if turnFeet then turnFeet(phase,u,leg.delta,leg.pairs) end
+                m:PivotTo(home*CFrame.new(pos)*CFrame.Angles(0,facing,0))
+                return
+            end
+            local t=math.min(leg.time,leg.elapsed-leg.turn)
+            local ramp=.18
+            local dist=if t<ramp then t*t/(2*ramp)*speed
+                elseif t>leg.time-ramp then leg.length-(leg.time-t)^2/(2*ramp)*speed
+                else (t-ramp*.5)*speed
+            local at=pos+leg.dir*dist
+            m:PivotTo(home*CFrame.new(at)*CFrame.Angles(0,yaw+leg.delta,0))
+            sample(phase+dist)
+            if t>=leg.time then
+                pos,yaw,phase=at,yaw+leg.delta,phase+leg.length
+                leg=nil
+                waitTime=rng:NextNumber(.6,2.1)
+            end
+        end
+    end
     local function watch(m)
         if not m:IsA("Model") then return end
         if not m:GetAttribute("Home") then return end
         local rng=Random.new(m:GetAttribute("Seed"))
         pets[m]={home=m:GetAttribute("Home"),span=m:GetAttribute("Roam"),rng=rng,
             start=0,delay=rng:NextNumber(.1,2),dest=CFrame.identity}
+        local d=pets[m]
+        d.advance=penWalker(m,rng,d.home,d.span)
     end
     pens.DescendantAdded:Connect(watch)
     pens.DescendantRemoving:Connect(function(m) pets[m]=nil end)
@@ -96,7 +158,7 @@ return function(K,C,profile)
         local now=os.clock()
         local viewer=workspace.CurrentCamera.CFrame.Position
         for m,d in pets do
-            if (d.home.Position-viewer).Magnitude>120 then continue end
+            if d.advance or (d.home.Position-viewer).Magnitude>120 then continue end
             if now>=d.start+d.delay then
                 local r=d.rng
                 d.from=d.dest
@@ -115,7 +177,13 @@ return function(K,C,profile)
             end
         end
     end
-    run.PreRender:Connect(function()
+    run.PreRender:Connect(function(dt)
+        local viewer=workspace.CurrentCamera.CFrame.Position
+        for m,d in pets do
+            if d.advance and m.PrimaryPart and (d.home.Position-viewer).Magnitude<=120 then
+                d.advance(dt)
+            end
+        end
         local now=workspace:GetServerTimeNow()
         for m,d in models do
             if d.walk and m.PrimaryPart then

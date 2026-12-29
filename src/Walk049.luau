@@ -68,7 +68,7 @@ return function(model)
         bones[name]=bone
     end
     local scale=model:GetScale()
-    return function(distance)
+    local function sample(distance)
         local phase=distance*20/scale%48
         local i=math.floor(phase)+1
         local j=i%48+1
@@ -82,4 +82,25 @@ return function(model)
             bone.Transform=transform
         end
     end
+    -- Turn around the cell centre. One leg stays fixed in world space while
+    -- its partner advances to the next heading, then they exchange roles.
+    local function turnFeet(phase,u,angle,pairs)
+        sample(phase)
+        local part=u*pairs
+        local fraction=part%1
+        local increment=angle/pairs
+        local pelvis=bones.Pelvis
+        local root=pelvis.Parent
+        local hip=root.CFrame*root.Transform*pelvis.CFrame*pelvis.Transform
+        for i,name in {"Thigh.L","Thigh.R"} do
+            local t=math.clamp(2*fraction-(i-1),0,1)
+            local correction=increment*(t*t*(3-2*t)-fraction)
+            local lift=.085*scale*math.sin(math.pi*t)^2
+            local joint=bones[name]
+            local base=hip*joint.CFrame
+            local shift=CFrame.new(0,lift,0)*CFrame.Angles(0,correction,0)
+            joint.Transform=base:Inverse()*shift*base*joint.Transform
+        end
+    end
+    return sample,1.2*scale,1.5*scale,.1*scale,turnFeet
 end
