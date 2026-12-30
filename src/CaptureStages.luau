@@ -127,7 +127,7 @@ return function(K,back,card,clock,options,play)
         if metal then metal(t,stage,u) end
         if stage==1 then return result end
         local time=math.max(0,since)
-        local hit=math.exp(-time*8)*math.sin(36*time)*(1-T.ease(time/.48))
+        local hit=math.exp(-time*8)*math.sin(36*time)*(1-T.ease(time/.48))*(1-T.ease((u-.92)/.08))
         local spring=sin(pi*T.unit((u-.04)/.48))
         local ramp=T.ease(u/.32)
         result.size=prev[3]+(rank[3]-prev[3])*ramp
@@ -210,6 +210,7 @@ return function(K,back,card,clock,options,play)
         result.titleScale=since<-.085 and 1 or (since<0 and T.ease(-since/.085)
             or T.ease(since/.105)+.25*sin(pi*T.unit(since/.23))-.06*sin(pi*T.unit((since-.23)/.17)))
         if stage==2 and since<0 then result.titleScale=0 end
+        if u>=1 then result.titleScale=1 end
         result.ink=H(prev[2]):Lerp(tone,intro)
         result.flare=options.flash and sparkle*.18 or 0
         result.shade=stage==2 and .065*ramp or .065+.052*ramp

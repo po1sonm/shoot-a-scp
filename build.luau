@@ -31,5 +31,5 @@ light.Ambient=rb.Color3.fromRGB(143,148,163)
 light.ColorShift_Top=rb.Color3.fromRGB(255,248,233)
 light.Brightness=1.85
 light.OutdoorAmbient=rb.Color3.fromRGB(168,176,193)
-fs.writeFile("SCPPhoto_Stage1.rbxl",rb.serializePlace(dm))
-assert(rb.deserializePlace(fs.readFile("SCPPhoto_Stage1.rbxl")).Workspace.Patrol.Pens.Pen6)
+fs.writeFile("SCPPhoto_Cinematic.rbxl",rb.serializePlace(dm))
+assert(rb.deserializePlace(fs.readFile("SCPPhoto_Cinematic.rbxl")).Workspace.Patrol.Pens.Pen6)

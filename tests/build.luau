@@ -1,6 +1,6 @@
 local rb=require("@lune/roblox")
 local fs=require("@lune/fs")
-local place=require("@lune/process").args[1] or "SCPPhoto_Stage1.rbxl"
+local place=require("@lune/process").args[1] or "SCPPhoto_Cinematic.rbxl"
 local dm=rb.deserializePlace(fs.readFile(place))
 local function normalize(s)
     return (s:gsub("^\239\187\191",""):gsub("\r",""):gsub("%s+$",""))

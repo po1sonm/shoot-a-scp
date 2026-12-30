@@ -26,7 +26,8 @@ local function title(K,p,y,width,height,text,top,bottom,size)
         ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.42,H(top)),
         ColorSequenceKeypoint.new(.46,H(bottom)),ColorSequenceKeypoint.new(1,H(top))})
     local tint
-    return function(value,s,color)
+    return function(value,s,color,shift)
+        if shift then pin.Position=U(0,y+height/2+shift) end
         if color and color~=tint then
             tint=color
             g.Color=ColorSequence.new({
@@ -49,8 +50,8 @@ local function display(n,rolling)
 end
 local function description(e,i)
     local tickets=e.weight.."/"..e.total
-    if i==1 then return "Вид в зоне   ·   "..tickets end
-    return "Вид и кадр от этой ступени   ·   "..tickets.." × (1 − ("..
+    if i==1 then return "Базовый шанс вида в зоне   ·   "..tickets end
+    return "Базовый спаун × кадр этой ступени или выше   ·   "..tickets.." × (1 − ("..
         e.steps[i].below.."/1000)^"..e.count..")"
 end
 
@@ -141,7 +142,8 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     local zoom,startZoom,initial,center
     return function(t)
         local bounds=root.AbsoluteSize
-        scale.Scale=math.clamp(math.min(bounds.Y/805,bounds.X/984),.2,2.3)
+        local margin=T.ease((t-clock.transfer)/T.develop)
+        scale.Scale=math.clamp(math.min(bounds.Y/(805+92*margin),bounds.X/984),.2,2.3)
         local diceFade=T.ease((t-T.roll+.09)/.22)*(1-T.ease((t-clock.last-.42)/.26))
         local fold=T.ease((t-clock.film)/T.collapse)
         local show=t-clock.reveal
@@ -160,7 +162,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         values.UIStroke.Transparency=1-diceFade
         luck(result and "Luck ×"..item.mult or "Luck",diceFade*(result and pulse(t-clock.last) or 1))
         card.Visible=fold>0
-        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink)
+        if fold<=0 then badge(nil,0) end
         stats.Visible=show>=0
         identity.Visible=show>=0
         caption.Visible=t>=clock.transfer and exposure~=nil
@@ -175,6 +177,19 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         growth.Scale=size*fx.size
         card.Position=U(fx.x,43.5*.53*(1-develop)-6*develop-16*kick+fx.y)
         card.Rotation=fx.angle-12*(1-fold)-6*math.sin(develop*math.pi)+11*math.sin(2*math.pi*w)*(1-w)^2
+        if show>=0 then
+            card.Position=U(0,-6)
+            card.Rotation=0
+        end
+        -- Leave room above and below even during a fast oblique corner sweep.
+        local angle=math.rad(card.Rotation)
+        local trimWidth=stage>=4 and 17 or 0
+        local half=growth.Scale*((212+trimWidth)*math.abs(math.cos(angle))+
+            (176+trimWidth)*math.abs(math.sin(angle)))
+        local y=card.Position.Y.Offset
+        local above=math.max(0,half-y-268)
+        local below=math.max(0,half+y-228)
+        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below)
         for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
         floor.BackgroundTransparency=1-.39*develop
         contact.BackgroundTransparency=1-.28*develop
@@ -226,7 +241,8 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             end
         end
         caption.Text=rolling and "Проявление" or description(exposure,stage)
+        caption.Visible=above<5
         local sizePulse=.06*math.exp(-23*(t-lastTick))+.045*sprint
-        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse),H(inks[stage]))
+        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse),H(inks[stage]),-math.min(57,math.max(0,above-12)))
     end
 end

@@ -19,7 +19,8 @@ local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_e
     click="volume_slider.ogg",tap="action_jump_land.mp3",roll="action_footsteps_plastic.mp3"}
 local imported=Audio.assetId>0
 local templates={}
-for key,file in pairs(imported and {bank=""} or files) do
+if imported then files.bank="" end
+for key,file in pairs(files) do
     local template=Instance.new("Sound")
     template.SoundId=imported and ("rbxassetid://"..Audio.assetId) or "rbxasset://sounds/"..file
     templates[key]=template
@@ -32,13 +33,15 @@ end)
 function Audio.play(parent,name,gain,pitch)
     local cue=bank[name]
     local key=cue[4]
-    local sound=templates[imported and "bank" or key]:Clone()
+    -- On an unavailable or unapproved bank use a resident sound immediately.
+    local loaded=imported and templates.bank.IsLoaded
+    local sound=templates[loaded and "bank" or key]:Clone()
     sound.Name=name
-    sound.PlaybackSpeed=(pitch or 1)*(imported and 1 or cue[5])
-    sound.Volume=cue[3]*(gain or 1)*(imported and 1 or .59)
+    sound.PlaybackSpeed=(pitch or 1)*(loaded and 1 or cue[5])
+    sound.Volume=cue[3]*(gain or 1)*(loaded and 1 or .59)
     local duration=cue[2]/(pitch or 1)
     sound.Parent=parent
-    if imported then
+    if loaded then
         sound.PlaybackRegionsEnabled=true
         sound.PlaybackRegion=NumberRange.new(cue[1],cue[1]+cue[2])
         sound.TimePosition=cue[1]
