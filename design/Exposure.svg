@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="850" viewBox="0 0 1040 850">
+<rect width="1040" height="850" fill="#171A34"/><g transform="translate(344 207)">
+<rect y="9" width="352" height="424" rx="11" fill="#817D94" stroke="#0E0A20" stroke-width="4"/><rect width="352" height="424" rx="11" fill="#FFFDF6"/>
+<rect x="15" y="15" width="322" height="307" rx="5" fill="#B7DEF5"/>
+<rect x="15" y="237" width="322" height="85" rx="5" fill="#9ABBD7"/>
+<rect x="87" y="257" width="178" height="11" rx="5" fill="#789EBE"/>
+<rect x="114" y="222" width="39" height="39" rx="2" fill="#27243D"/>
+<rect x="198" y="222" width="39" height="39" rx="2" fill="#27243D"/>
+<rect x="101" y="101" width="161" height="139" rx="3" fill="#3171CF"/>
+<rect x="101" y="101" width="143" height="130" rx="3" fill="#60A9FB"/>
+<rect x="101" y="95" width="161" height="12" rx="2" fill="#94D5FF"/>
+<rect x="121" y="147" width="51" height="46" rx="3" fill="#201B34"/>
+<rect x="137" y="156" width="15" height="25" rx="2" fill="#E6FFFF"/>
+<rect x="173" y="147" width="51" height="46" rx="3" fill="#201B34"/>
+<rect x="189" y="156" width="15" height="25" rx="2" fill="#E6FFFF"/>
+<rect x="30" y="30" width="22" height="4" rx="2" fill="#FFFFFF"/>
+<rect x="30" y="30" width="4" height="22" rx="2" fill="#FFFFFF"/>
+<rect x="30" y="307" width="22" height="4" rx="2" fill="#FFFFFF"/>
+<rect x="30" y="289" width="4" height="22" rx="2" fill="#FFFFFF"/>
+<rect x="304" y="30" width="22" height="4" rx="2" fill="#FFFFFF"/>
+<rect x="322" y="30" width="4" height="22" rx="2" fill="#FFFFFF"/>
+<rect x="304" y="307" width="22" height="4" rx="2" fill="#FFFFFF"/>
+<rect x="322" y="289" width="4" height="22" rx="2" fill="#FFFFFF"/>
+<rect x="31" y="273" width="121" height="26" rx="6" fill="#282845"/>
+<text x="91.5" y="291.1" font-family="Inter, sans-serif" font-size="15" font-weight="900" fill="#FFFFFF" stroke="#0E0A20" stroke-width="0" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">SCP-P001</text>
+<text x="176" y="363.74" font-family="Inter, sans-serif" font-size="36" font-weight="900" fill="#25223F" stroke="#0E0A20" stroke-width="0" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">Пиксель</text>
+<rect x="80" y="380" width="192" height="31" rx="12" fill="#26233D"/>
+<text x="176" y="402.3" font-family="Inter, sans-serif" font-size="20" font-weight="900" fill="#E4E9F4" stroke="#0E0A20" stroke-width="0" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">Обычный</text>
+</g>
+<text x="520" y="107.08" font-family="Fredoka One, Arial Rounded MT Bold, sans-serif" font-size="62" font-weight="900" fill="#A8EFFF" stroke="#0E0A20" stroke-width="10" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">[1 in ≈3.33]</text>
+<text x="520" y="145.46" font-family="Inter, sans-serif" font-size="19" font-weight="900" fill="#D0E2FF" stroke="#0E0A20" stroke-width="0" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">Вид в зоне</text>
+<text x="520" y="716.2" font-family="Fredoka One, Arial Rounded MT Bold, sans-serif" font-size="55" font-weight="900" fill="#FFFFFF" stroke="#0E0A20" stroke-width="10" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">NORMAL</text>
+<rect x="279" y="750" width="482" height="62" rx="20" fill="#292846"/>
+<text x="399.5" y="791.88" font-family="Inter, sans-serif" font-size="32" font-weight="900" fill="#FFE872" stroke="#0E0A20" stroke-width="0" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">Luck ×1</text>
+<text x="640.5" y="791.88" font-family="Inter, sans-serif" font-size="32" font-weight="900" fill="#89FF72" stroke="#0E0A20" stroke-width="0" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">$4/с</text>
+</svg>

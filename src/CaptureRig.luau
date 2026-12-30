@@ -1,0 +1,339 @@
+-- Temporary, client-only camera choreography. Never move the live server target.
+local R=game:GetService("ReplicatedStorage")
+local Models=require(R.Models)
+local T=require(R.CaptureTiming)
+local V,CF,H=Vector3.new,CFrame.new,Color3.fromHex
+local function strip(parent,color)
+    local p=Instance.new("Part")
+    p.Anchored=true
+    p.CanQuery=false
+    p.CanTouch=false
+    p.CanCollide=false
+    p.CastShadow=false
+    p.Material=Enum.Material.Neon
+    p.Color=H(color)
+    p.Transparency=1
+    p.Parent=parent
+    return p
+end
+
+-- A connected column of light, owned entirely by the viewer's session.
+local function optics(rig,subject,center,span,clock,options)
+    local rays={}
+    for i,layer in ipairs({
+        {"86EAFF",1.52,.94},{"49DFFF",1.12,.87},{"54EDFF",.78,.70},
+        {"91FCFF",.54,.41},{"FFFFFF",.31,.015},
+    }) do
+        local p=strip(rig,layer[1])
+        p.Shape=Enum.PartType.Cylinder
+        rays[i]={p,layer[2],layer[3]}
+    end
+    local nose=strip(rig,"FFFFFF")
+    local glow=Instance.new("PointLight",nose)
+    glow.Color=H("A9F8FF")
+    glow.Brightness=0
+    glow.Range=math.clamp(span*2,7,18)
+    local halo=Instance.new("Highlight")
+    halo.Adornee=subject
+    halo.FillColor=H("EDFFFF")
+    halo.OutlineColor=H("98FFFF")
+    halo.FillTransparency=1
+    halo.OutlineTransparency=1
+    halo.DepthMode=Enum.HighlightDepthMode.Occluded
+    halo.Parent=rig
+    local rim,ring,streaks={},{},{}
+    for i=1,14 do rim[i]=strip(rig,"D4FFFF") end
+    for i=1,24 do ring[i]=strip(rig,i%3==0 and "FFF2B2" or "86FFFF") end
+    local iris,wake={},{}
+    for i=1,12 do
+        iris[i]=strip(rig,i%2==0 and "FFEEAD" or "D9FFFF")
+        wake[i]=strip(rig,"81ECFF")
+    end
+    for i=1,18 do streaks[i]=strip(rig,i%2==0 and "FFFFFF" or "88F3FF") end
+    local function circle(parts,plane,radius,width,rotation,opacity)
+        for j,b in ipairs(parts) do
+            if opacity>.001 then
+                b.Size=V(radius*5.95/#parts,width,width)
+                b.CFrame=plane*CFrame.Angles(0,0,math.pi*2*j/#parts+rotation)*CF(0,radius,0)
+            end
+            b.Transparency=1-T.unit(opacity)
+        end
+    end
+    local shock,seal,dust={},{},{}
+    for i=1,20 do
+        shock[i]=strip(rig,"FFFFFF")
+        seal[i]=strip(rig,i%4==0 and "FFF1A3" or "55DBFF")
+        dust[i]=strip(rig,i%3==0 and "FFF4AC" or "BAFAFF")
+    end
+    local scan=strip(rig,"CBFFFF")
+    local retired=false
+    local function extinguish()
+        for _,layer in ipairs(rays) do layer[1].Transparency=1 end
+        for _,group in ipairs({rim,streaks,iris,wake}) do
+            for _,part in ipairs(group) do part.Transparency=1 end
+        end
+    end
+    return function(t,origin,tip,flight,fold,view,lift)
+        if retired then return end
+        if t>=clock.transfer then
+            retired=true
+            extinguish()
+            halo:Destroy()
+            glow:Destroy()
+            scan.Transparency=1
+            for _,list in ipairs({ring,shock,seal,dust}) do
+                for _,b in ipairs(list) do b.Transparency=1 end
+            end
+            return
+        end
+        local axis=CFrame.lookAt(origin,center)
+        local length=(tip-origin).Magnitude
+        local arrival=t-clock.hit
+        local power=T.ease((t-clock.beam)/.085)*(1-T.ease(arrival/.32))
+        local dist=(view.Position-tip).Magnitude
+        local width=math.clamp(.94+dist*.012,1,1.65)*(.8+.2*power)
+        local charge=T.ease((t-clock.beam+.51)/.51)
+        local aperture=charge*(1-T.ease(arrival/.12))
+        circle(iris,axis*CF(0,0,-.045),.28+.46*(1-charge)+.14*power,.042,
+            charge*2.7+flight*3,aperture*.9)
+        if power>0 then
+            width*=1+.044*math.sin(21*t)
+            -- A second expanding wave travels inside the illuminated column.
+            local sweep=(flight*2.3)%1
+            circle(wake,axis*CF(0,0,-length*(.45+.53*sweep)),width*(.32+.42*sweep),
+                width*.053,-flight*4,power*math.sin(math.pi*sweep)*.83)
+            for _,layer in ipairs(rays) do
+                local p,w=layer[1],layer[2]*width
+                p.Size=V(math.max(.01,length),w,w)
+                p.CFrame=axis*CF(0,0,-length*.5)*CFrame.Angles(0,math.pi/2,0)
+                p.Transparency=1-(1-layer[3])*power
+            end
+            -- All glints trail the front rim, attached to the illuminated line.
+            circle(rim,axis*CF(0,0,-length),width*(.54+.18*flight),.067*width,
+                flight*2.8,power*(1-T.ease(arrival/.14)))
+            for j,b in ipairs(streaks) do
+                local u=(j*.38197+flight*(1.55+j%4*.29))%1
+                local tail=math.min(length,19)*(1-u)
+                local h=math.min(.07+math.min(.63,tail)*(.35+.46*u),2*tail)
+                b.Size=V(.057,.057,math.max(.01,h*1.32))
+                b.CFrame=axis*CFrame.Angles(0,0,j*2.4+flight*(j%2==0 and 4 or -4))*CF(0,width*(.43+.52*u),-length+tail)
+                b.Transparency=1-.85*math.sin(math.pi*u)*power
+            end
+        elseif rays[5][1].Transparency<1 then
+            extinguish()
+        end
+        local pulse=arrival>=0 and (1-T.unit(arrival/.46))^2 or 0
+        local wave=T.unit(arrival/.74)
+        local buildup=T.ease(arrival/T.hold)
+        local aura=buildup*(1-fold)*.74+math.sin(fold*math.pi)*.56
+        nose.CFrame=CF(tip+lift)
+        glow.Brightness=options.flash and (aperture*.9+power*1.25+4*pulse+aura) or 0
+        halo.OutlineTransparency=1-(.65+.34*buildup)*T.ease((t-clock.last)/.72)*(1-fold)
+        halo.FillTransparency=1-(options.flash and .74*pulse or 0)-.46*aura
+        local plane=CFrame.lookAt(center+lift,view.Position)
+        if arrival>=0 then
+            local radius=span*(.12+1.02*(1-(1-wave)^3))
+            circle(ring,plane*CFrame.Angles(.48,0,.17),radius,span*(.014+.023*(1-wave)),
+                wave*.64,.94*(1-wave*wave))
+            local echo=T.unit((arrival-.085)/.53)
+            circle(shock,plane*CFrame.Angles(-.65,.39,-.21),span*(.17+.77*math.sqrt(echo)),
+                span*.025,-echo*1.6,math.sin(math.pi*echo^.54))
+            local aperture=span*(.7-.16*buildup)*(1-.81*fold)
+            circle(seal,plane*CFrame.Angles(.22+.39*fold,.17,0),aperture,span*.014,
+                -arrival*1.6-fold*2.7,.84*aura)
+            -- A radial shock throws motes out. Gravity first bends, then collects them.
+            for j,b in ipairs(dust) do
+                local burst=T.unit(arrival/(.23+.039*(j%5)))
+                local curl=T.ease((arrival-.16-(j%4)*.04)/(T.hold-.28))
+                local a=j*2.39996+curl*(1.34+.20*(j%7))+fold*3.1
+                local r=span*(.14+(1-(1-burst)^3)*(.5+.063*(j%6))-.26*curl)*(1-.94*fold)
+                local w=span*(.012+.006*(j%4))*(1-.65*fold)
+                b.Size=V(w,w*(1+4*(1-burst)+2*fold),w)
+                b.CFrame=plane*CFrame.Angles(0,0,a)*CF(0,r,.12*span*math.sin(3*a+j))
+                    *CFrame.Angles(0,0,-curl*.84)
+                b.Transparency=1-T.unit(burst*6)*(1-fold^3)*(.68+.3*math.sin(j+t*8))
+            end
+        end
+        if fold>0 then
+            local scale=span*(1-.80*fold)
+            scan.Size=V(scale*1.12,.026+span*.012,.045)
+            scan.CFrame=plane*CF(0,(.5-fold)*scale,scale*.56)
+            scan.Transparency=1-.78*aura
+        end
+    end
+end
+
+return function(session,character,cam,item,impact,index,clock,options,entry)
+    local torso=character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+    local rig=Instance.new("Folder")
+    rig.Name="LocalExposure"
+    rig.Parent=workspace
+    session:add(function() rig:Destroy() end)
+    local source=character:FindFirstChild("Camera")
+    local skin={}
+    local grips={}
+    local shoulders={}
+    local oldType,oldCF,oldFov=cam.CameraType,cam.CFrame,cam.FieldOfView
+    session:add(function()
+        for part,value in pairs(skin) do
+            if part.Parent then part.LocalTransparencyModifier=value end
+        end
+        for grip,value in pairs(grips) do if grip.Parent and not character:FindFirstChild("HeldSCP") then grip.Position=value end end
+        for joint,data in pairs(shoulders) do if joint.Parent then joint.C0=data[1] end end
+        if cam.Parent then
+            cam.CFrame=oldCF
+            cam.FieldOfView=oldFov
+            cam.CameraType=oldType
+        end
+    end)
+    cam.CameraType=Enum.CameraType.Scriptable
+    if source then
+        for _,part in ipairs(source:GetDescendants()) do
+            if part:IsA("BasePart") then
+                skin[part]=part.LocalTransparencyModifier
+                part.LocalTransparencyModifier=1
+            end
+        end
+    end
+    for _,side in ipairs({"Left","Right"}) do
+        local g=torso:FindFirstChild("Grip"..side)
+        if g then grips[g]=g.Position end
+        local joint=torso:FindFirstChild(side.." Shoulder")
+        if joint then shoulders[joint]={joint.C0,side=="Left" and -1 or 1} end
+    end
+    local prop=Models.camera(index)
+    prop:ScaleTo(.65)
+    prop.Parent=rig
+    local front=0
+    local lens
+    for _,b in ipairs(prop:GetChildren()) do
+        if b.Name=="Lens" and b.Position.Z<front then
+            front=b.Position.Z
+            lens=b
+        end
+    end
+    local flash=Instance.new("PointLight",prop.Flash)
+    flash.Color=H("EDFAFF")
+    flash.Range=9
+    flash.Brightness=0
+    local subject=Models.creature(item.kind,1)
+    -- Match the existing wild spawn scale, including the imported rig.
+    local doctor=(item.kind==6 or item.kind==13) and subject.PrimaryPart:IsA("MeshPart") and subject:FindFirstChild("Pelvis",true)
+    local subjectScale=item.size*(doctor and 1 or 1.5)
+    subject:ScaleTo(subjectScale)
+    -- Reuse the distance sampler on our clone only. Recover its phase from the
+    -- recorded lane transform, then stop sampling when the exposure hits.
+    local walk=doctor and require(if item.kind==13 then R.Walk096 else R.Walk049)(subject)
+    local step=math.sign(impact.LookVector.X)
+    local contactDistance=math.clamp(46+step*impact.Position.X,0,92)
+    for _,b in ipairs(subject:GetDescendants()) do
+        if b:IsA("BasePart") then
+            b.Anchored=true
+            b.CanCollide=false
+            b.CanTouch=false
+            b.CanQuery=false
+        end
+    end
+    subject:PivotTo(impact)
+    subject.Parent=rig
+    local cf,extent=subject:GetBoundingBox()
+    local center=cf.Position
+    local offset=subject:GetPivot():ToObjectSpace(cf)
+    local span=math.max(extent.X,extent.Y,extent.Z)
+    local from=torso.Position+V(0,.62,0)
+    local direction=(center-from).Unit
+    local right=direction:Cross(Vector3.yAxis).Unit
+    local up=right:Cross(direction)
+    local side=right*(from.X>0 and -1 or 1)
+    local endSide=right*(center.X>0 and -1 or 1)
+    local expose=optics(rig,subject,center,span,clock,options)
+    local function draw(t)
+        local strike=T.unit((t-T.shutter)/.18)
+        local beat=math.max(0,t-clock.hit)
+        local recoil=math.sin(beat*21)*math.exp(-beat*8)*(1-T.ease(beat/.45))
+        local bump=options.shake and math.sin(beat*61)*math.exp(-beat*11)*.034 or 0
+        local shake=options.shake and math.sin(strike*math.pi*3)*(1-strike)*.036+bump or 0
+        local anchor=torso.Position+V(0,.58,0)+direction*1.35
+        local mount=CFrame.lookAt(anchor,center)
+        local frame=mount*T.pose(t)
+        prop:PivotTo(frame)
+        -- Let go during the flip. Only the prop rotates through a full turn.
+        local free=T.ease((t-T.release)/.115)*(1-T.ease((t-T.catch+.115)/.115))
+        local reach=math.sin(math.pi*T.unit((t-T.release)/(T.catch-T.release)))
+        local loose=mount*CF(.09*reach,.37-.31*reach,-.04+.09*reach)*CFrame.Angles(-.18*reach,0,.07*reach)
+        local cradle=frame:Lerp(loose,free)
+        local function hand(s)
+            return torso.CFrame:PointToObjectSpace(cradle:PointToWorldSpace(V(s*(.70+.18*free),-.09,.03)))
+        end
+        for grip in pairs(grips) do
+            grip.Position=hand(grip.Name=="GripLeft" and -1 or 1)
+        end
+        for joint,data in pairs(shoulders) do
+            local at=data[1].Position
+            joint.C0=CFrame.lookAt(at,hand(data[2]))*CFrame.Angles(math.pi/2,0,0)*data[1].Rotation
+        end
+        flash.Brightness=options.flash and 6*(1-strike)*(t>=T.shutter and 1 or 0) or 0
+        -- Roblox cylinders run along local X. Each camera has its own barrel length.
+        local origin=lens.Position+lens.CFrame.RightVector*lens.Size.X*.5
+        local u=T.unit((t-clock.beam)/T.flight)
+        local distance=(center-origin).Magnitude
+        local flight=T.ease(u)^(.90+.38*T.unit((distance-40)/150))
+        local tip=origin:Lerp(center,flight)
+        local fold=T.ease((t-clock.film)/T.collapse)
+
+        -- Close low three-quarter view, then an arc around the hands after the roll.
+        local aspect=cam.ViewportSize.X/math.max(1,cam.ViewportSize.Y)
+        local orbit=T.ease((t-clock.last)/T.orbit)
+        local narrow=math.max(1,.89/math.max(.32,aspect))
+        local angle=math.min(1.04,1.45*math.atan(aspect*math.tan(math.rad(27.5))))
+        local peak=math.sin(math.pi*T.ease((t-.43)/1.02))
+        local closeAngle=2.08-.29*T.ease((t-.40)/1.08)
+        local a=closeAngle+(angle-closeAngle)*orbit
+        local radius=(4.52+.38*peak+.84*orbit-.50*math.sin(orbit*math.pi))*narrow
+        local eye=anchor+(side*math.sin(a)-direction*math.cos(a))*radius
+            +up*(.56-.72*peak+.70*orbit)+direction*orbit*.68
+        local closeAim=anchor+direction*.15+up*(.17+.96*peak)
+        -- Bisect the two sight lines. Keep both ends in frame for the launch,
+        -- then ease into a tracking shot behind the front of the beam.
+        local push=flight*T.ease((u-.23)/.72)
+        local settle=T.ease((t-clock.hit)/T.hold)
+        local stop=center-direction*span*(2.09-.16*settle)*narrow
+            +up*(span*.21)+endSide*(span*(.49-.20*settle))
+        local lift=up*(span*(.37*fold+.041*math.sin(math.pi*fold)))
+        local travel=eye:Lerp(stop,push)+up*(math.sin(push*math.pi)*.74)+lift
+        local lead=origin:Lerp(tip,T.ease((u-.21)/.26))
+        local aim=(lead+lift-travel).Unit:Lerp((center+lift-travel).Unit,.50+.50*push).Unit
+        local look=(closeAim-eye).Unit:Lerp(aim,orbit).Unit
+        local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi))
+        local fov=47+1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
+        if options.shake then fov-=2.2*recoil end
+        local intro=T.ease(t/.39)
+        if entry and intro<1 then
+            view=entry.cf:Lerp(view,intro)
+            fov=entry.fov+(fov-entry.fov)*intro
+        end
+        -- Return under the developed print before handing control back to Custom.
+        local home=T.ease((t-clock.finish+.48)/.45)
+        cam.CFrame=view:Lerp(oldCF,home)
+        cam.FieldOfView=fov+(oldFov-fov)*home
+        expose(t,origin,tip,flight,fold,view,lift)
+        if subject.Parent~=rig then return end
+        if t<clock.hit then
+            local remaining=math.min(contactDistance,.85)*(1-T.ease(u))
+            subject:PivotTo(impact-V(step*remaining,0,0))
+            if walk then walk(contactDistance-remaining) end
+        elseif t<clock.film then
+            local kick=CF(center+direction*span*.19*recoil+up*span*.058*math.abs(recoil))
+                *CFrame.fromAxisAngle(right,-.36*recoil)*CFrame.fromAxisAngle(direction,.16*recoil)
+            subject:PivotTo(kick*impact.Rotation*CF(-offset.Position))
+            if walk then walk(contactDistance) walk=nil end
+        else
+            local size=1-.80*fold+.046*math.sin(2*math.pi*fold)
+            subject:ScaleTo(subjectScale*size)
+            local portrait=CFrame.lookAt(center+lift,view.Position).Rotation*CFrame.Angles(0,.39,0)
+            local pivot=impact.Rotation:Lerp(portrait,fold)*CFrame.Angles(.16*math.sin(math.pi*fold),0,-.29*math.sin(math.pi*fold))
+            subject:PivotTo(CF(center+lift)*pivot*CF(-offset.Position*size))
+        end
+    end
+    return draw,subject
+end

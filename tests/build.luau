@@ -1,0 +1,207 @@
+local rb=require("@lune/roblox")
+local fs=require("@lune/fs")
+local place=require("@lune/process").args[1] or "SCPPhoto_Cinematic.rbxl"
+local dm=rb.deserializePlace(fs.readFile(place))
+local function normalize(s)
+    return (s:gsub("^\239\187\191",""):gsub("\r",""):gsub("%s+$",""))
+end
+local scripts=0
+for _,v in dm:GetDescendants() do
+    if v:IsA("LuaSourceContainer") then
+        local suffix=if v:IsA("LocalScript") then ".client" elseif v:IsA("Script") then ".server" else ""
+        local path="src/"..v.Name..suffix..".luau"
+        assert(normalize(v.Source)==normalize(fs.readFile(path)),path)
+        assert(not v.Source:find("RaceProbe") and not v.Source:find("QA%-144"))
+        scripts+=1
+    end
+end
+local world=dm.Workspace.Patrol
+assert(scripts==32 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
+assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
+assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
+assert(not dm:FindFirstChild("AnomalyFX",true),"experimental location VFX must stay on the separate branch")
+assert(dm.ReplicatedStorage.Walk096 and dm.ReplicatedStorage.Specimens["SCP-096"].PrimaryPart)
+assert(#world.Pens:GetChildren()==6)
+assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
+assert(world.Landscape.Launch.CFrame.Position.Y>7)
+assert(dm.ServerScriptService.Lease and dm.ReplicatedStorage.Staff)
+for _,k in {world.Market,world.Kiosk} do
+    local roofs=0
+    for _,v in k:GetChildren() do
+        if v.Name=="Awning" then roofs+=1 assert(v.CanCollide) end
+        if v.Name=="BackWall" or v.Name=="SideWall" then assert(v.CanCollide) end
+    end
+    assert(roofs==9)
+end
+print("Verified",scripts,"embedded sources, six pens, two zones, no QA probes")
+
+
+-- Exercise the exact server owner-plate factory/update code using Lune Roblox instances.
+-- Does not simulate Studio rendering: tween requests are recorded.
+local C=require("../src/Catalog")
+local compiler=require("@lune/luau")
+local src=fs.readFile("src/Server.server.luau")
+local first=assert(src:find("-- Pen owner plates use",1,true))
+local last=assert(src:find("-- End pen owner plates.",first,true))
+local tweens={}; local plays,cancels=0,0
+local tweenService={}
+function tweenService:Create(instance,info,goal)
+    local t={instance=instance,info=info,goal=goal}
+    function t:Play() plays+=1 end
+    function t:Cancel() cancels+=1 end
+    table.insert(tweens,t)
+    return t
+end
+local f=compiler.load(src:sub(first,last-1).."\nreturn {make=ownerTag,update=updateOwnerTag}",{environment={
+    C=C,Instance={new=function(class,parent) local v=rb.Instance.new(class) if parent then v.Parent=parent end return v end},UDim2=rb.UDim2,UDim=rb.UDim,Vector3=rb.Vector3,
+    Color3=rb.Color3,ColorSequence=rb.ColorSequence,Enum=rb.Enum,
+    TweenInfo={new=function(seconds,style,direction) return {seconds=seconds,style=style,direction=direction} end},
+    game={GetService=function(_,service) assert(service=="TweenService") return tweenService end}
+},injectGlobals=true})()
+local marker=rb.Instance.new("Part")
+marker.Name="Owner"
+local plate=f.make(marker)
+assert(plate.board.Parent==marker and plate.board.Name=="PenOwnerPlate")
+assert(plate.board.Size==rb.UDim2.fromOffset(228,86) and plate.board.StudsOffset==rb.Vector3.new(0,2,0))
+assert(plate.board.MaxDistance==90 and plate.board.LightInfluence==0)
+assert(plate.owner.Name=="OwnerName" and plate.amount.Name=="IncomeAmount" and plate.caption.Name=="IncomeCaption")
+assert(plate.owner.TextScaled and plate.amount.TextScaled)
+assert(plate.owner:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize==23)
+assert(plate.amount:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize==24)
+f.update(plate,nil,nil)
+assert(plate.owner.Text=="Свободно" and plate.amount.Text=="Доступен" and plate.caption.Text=="СТАТУС" and plays==0)
+local name="Example_Name_1234567"
+f.update(plate,name,0)
+assert(plate.owner.Text==name and plate.amount.Text=="+$0/с" and plate.caption.Text=="ДОХОД" and plays==0)
+f.update(plate,name,30)
+assert(plate.amount.Text=="+$30/с" and plays==2 and #tweens==2)
+assert(tweens[1].goal.TextColor3==rb.Color3.fromHex("B8FF65") and tweens[2].goal.Color==rb.Color3.fromHex("68D9F5"))
+assert(tweens[1].info.seconds==.48 and tweens[2].info.seconds==.48)
+f.update(plate,name,30)
+assert(plays==2 and cancels==0,"unchanged income must not animate")
+f.update(plate,name,1234567)
+assert(plate.amount.Text=="+"..C.money(1234567).."/с" and plays==4 and cancels==2)
+f.update(plate,nil,nil)
+assert(plate.owner.Text=="Свободно" and plate.amount.Text=="Доступен" and plays==4 and cancels==4)
+f.update(plate,"Other owner",99)
+assert(plate.owner.Text=="Other owner" and plate.amount.Text=="+$99/с" and plays==4)
+assert(src:find("updateOwnerTag(owners[pen.Name],pl.DisplayName,C.income(p))",1,true),"real garden path must update plate")
+assert(src:find("updateOwnerTag(owners[pen.Name],nil,nil)",1,true),"player leaving must clear plate")
+print("PASS: owner plate uses the existing anchor, two scaled rows and live name/income; pulse only on income change; empty/next owner reset.")
+
+
+-- Stage1 must contain the supplied preview's exact rig, not the procedural fallback.
+local model=assert(dm.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
+local preview=rb.deserializePlace(fs.readFile(require("@lune/process").args[2] or "assets/SCP-049/SCPPhoto-049-local.rbxl"))
+local reference=assert(preview.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
+assert(rb.serializeModel({model})==rb.serializeModel({reference}),"prefab differs from teammate's preview")
+assert(model:IsA("Model") and model.PrimaryPart.Name=="Core" and model.PrimaryPart:IsA("MeshPart"))
+assert(model.PrimaryPart.MeshId==reference.PrimaryPart.MeshId and model.PrimaryPart.TextureID==reference.PrimaryPart.TextureID)
+assert(model.PrimaryPart.Anchored and not model.PrimaryPart.CanCollide and not model.PrimaryPart.CanQuery and not model.PrimaryPart.CanTouch)
+local boneCount=0
+for _,v in model:GetDescendants() do if v:IsA("Bone") then boneCount+=1 end end
+assert(boneCount==16)
+assert(C.species[6].key=="SCP-049" and C.species[6].zone==1 and C.species[6].rarity==3 and C.species[6].rate==7)
+local A=compiler.load(fs.readFile("src/Models.luau"),{environment={
+    game=dm,require=function(m) assert(m==dm.ReplicatedStorage.Catalog) return C end,Instance=rb.Instance,
+    Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum},injectGlobals=true})()
+local creature=A.creature(6,1)
+assert(creature.Name=="SCP-049" and creature.PrimaryPart:IsA("MeshPart") and #creature:GetDescendants()==17,"catalog must use the actual prefab")
+-- Test the delivered distance-driven sample with the actual prefab. Lune has no
+-- Model:GetScale implementation; proxy the known initial scale only.
+for _,v in creature:GetDescendants() do
+    if v:IsA("Bone") then v.Transform=rb.CFrame.identity end
+end
+local bind=compiler.load(fs.readFile("src/Walk049.luau"),{environment={CFrame=rb.CFrame},injectGlobals=true})()
+local proxy={
+    FindFirstChild=function(_,name,recursive) return creature:FindFirstChild(name,recursive) end,
+    GetScale=function() return 1 end
+}
+local sample,step,speed,offset,turnFeet=bind(proxy)
+assert(sample and turnFeet and step==1.2 and speed==1.5 and offset==.1)
+local shin=assert(creature:FindFirstChild("Shin.L",true))
+sample(0) local pose0=shin.Transform
+sample(.5) assert(shin.Transform~=pose0,"walk has no motion")
+sample(2.4) assert(shin.Transform==pose0,"one distance cycle must loop")
+local thigh=assert(creature:FindFirstChild("Thigh.L",true))
+sample(.2) local straight=thigh.Transform
+turnFeet(.2,.3,math.pi/2,1)
+assert(thigh.Transform~=straight,"turn pose must move the leg")
+-- Verify actual Wild retry logic with staged replication of attributes and bones.
+local wild=fs.readFile("src/Wild.luau")
+local w1=assert(wild:find("local function tryWildWalk",1,true))
+local w2=assert(wild:find("local function add(m)",w1,true))
+local calls=0 local ready=false
+local stub=function() end
+local retry=compiler.load(wild:sub(w1,w2-1).."\nreturn tryWildWalk",{environment={bindWalk=function() calls+=1 return if ready then stub else nil end},injectGlobals=true})()
+local attrs={Walk049=true,WalkRig="SCP-049"}
+local fake={GetAttribute=function(_,key) return attrs[key] end}
+local d={}
+retry(fake,d,0)
+assert(not d.walk and calls==0)
+attrs.Start=10 attrs.Duration=12 attrs.Side=-1
+retry(fake,d,.1) assert(calls==0,"must throttle retry")
+retry(fake,d,.26) assert(calls==1 and not d.walk,"missing bones must not bind")
+ready=true
+retry(fake,d,.4) assert(calls==1 and not d.walk)
+retry(fake,d,.52) assert(calls==2 and d.walk==stub and d.start==10 and d.duration==12 and d.side==-1,"late bones must now bind")
+retry(fake,d,1) assert(calls==2,"bound walk must not rebind")
+assert(wild:find("tryWildWalk(m,d,now)",1,true),"runtime retries wild rig binding")
+-- Do not accidentally bind the doctor's sampler when SCP-096 arrives before WalkRig.
+local doctorCalls,shyCalls=0,0
+local chooseRig=compiler.load(wild:sub(w1,w2-1).."\nreturn tryWildWalk",{environment={
+    bindWalk=function() doctorCalls+=1 return stub end,
+    bindShy=function() shyCalls+=1 return stub end,
+},injectGlobals=true})()
+local late={Start=10,Duration=12,Side=1,Walk049=true}
+local lateModel={GetAttribute=function(_,key) return late[key] end}
+local lateData={}
+chooseRig(lateModel,lateData,0)
+assert(not lateData.walk and doctorCalls==0 and shyCalls==0)
+late.WalkRig="SCP-096"
+chooseRig(lateModel,lateData,.26)
+assert(lateData.walk==stub and doctorCalls==0 and shyCalls==1,"must select correct late-replicated rig")
+
+print("PASS: exact SCP-049 prefab (16 bones), catalog override, distance cycle and turn sampler, late replication retry; teammate's integration preserved.")
+
+-- Training effects remain local/cosmetic and use the existing server-verified progress.
+local trainerFX=fs.readFile("src/TrainingFX.luau")
+assert(compiler.compile(trainerFX))
+for i,skill in C.skill do assert(C.effect({xp=skill[1],dummy=1})==1+math.floor(i/2)) end
+for i,expected in {1,2,3,3,4,5,5,6} do assert(C.effect({xp=0,dummy=i})==expected) end
+local sight=fs.readFile("src/Sight.luau")
+assert(sight:find("pulse(m,C.effect(profile()))",1,true))
+assert(src:find('dummy:SetAttribute("EffectStage",C.effect(p))',1,true) and src:find('trainer:SetAttribute("EffectStage",C.effect(p))',1,true))
+print("PASS: mannequin VFX stage unlocks and runtime hooks")
+
+-- Slot 13 retains its economy; the custom rig must step and plant on turns.
+do
+    local entry=C.species[13]
+    assert(entry.key=="SCP-096" and entry.zone==2 and entry.rarity==5 and entry.rate==30)
+    local shy=dm.ReplicatedStorage.Specimens["SCP-096"]
+    assert(shy:GetAttribute("WalkRig")==entry.key and shy.PrimaryPart:IsA("MeshPart"))
+    local packaged=rb.deserializeModel(fs.readFile("assets/SCP-096/Specimen.rbxm"))[1]
+    packaged:SetAttribute("WalkRig","SCP-096")
+    assert(rb.serializeModel({shy})==rb.serializeModel({packaged}),"SCP-096 prefab differs from teammate asset")
+    local n=0
+    for _,v in shy:GetDescendants() do
+        if v:IsA("Bone") then v.Transform=rb.CFrame.identity n+=1 end
+    end
+    assert(n==16)
+    local factory=compiler.load(fs.readFile("src/Walk096.luau"),{environment={CFrame=rb.CFrame},injectGlobals=true})()
+    local walk,stride,pace,start,turn=factory({
+        PrimaryPart=shy.PrimaryPart,
+        FindFirstChild=function(_,key) return shy:FindFirstChild(key,true) end,
+        GetScale=function() return 1 end,
+    })
+    local leg=shy:FindFirstChild("Thigh.L",true)
+    assert(stride==1.6 and pace==1.6)
+    walk(0) local first=leg.Transform
+    walk(.7) assert(leg.Transform~=first)
+    walk(3.2) assert(leg.Transform==first)
+    walk(start) local planted=leg.Transform
+    turn(start,.27,math.pi,6)
+    assert(leg.Transform~=planted)
+    print("PASS: SCP-096 slot, bones, stride, loop and turn")
+end

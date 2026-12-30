@@ -1,0 +1,108 @@
+{
+  "name": "SCPPhoto",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace"
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Specimens": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
+      },
+      "Evasion": { "$path": "src/Evasion.luau" },
+      "Walk096": { "$path": "src/Walk096.luau" },
+      "Walk049": { "$path": "src/Walk049.luau" },
+      "Action": {
+        "$className": "RemoteEvent"
+      },
+      "Catalog": {
+        "$path": "src/Catalog.luau"
+      },
+      "CameraStrip": {
+        "$path": "src/CameraStrip.luau"
+      },
+      "Models": {
+        "$path": "src/Models.luau"
+      },
+      "Atlas": {
+        "$path": "src/Atlas.luau"
+      },
+      "Kit": {
+        "$path": "src/Kit.luau"
+      },
+      "TrainingFX": { "$path": "src/TrainingFX.luau" },
+      "AnomalyFeed": { "$path": "src/AnomalyFeed.luau" },
+      "AnomalyHUD": { "$path": "src/AnomalyHUD.luau" },
+      "Sight": {
+        "$path": "src/Sight.luau"
+      },
+      "Develop": {
+        "$path": "src/Develop.luau"
+      },
+      "Wild": {
+        "$path": "src/Wild.luau"
+      },
+      "Carry": {
+        "$path": "src/Carry.luau"
+      },
+      "Pets": {
+        "$path": "src/Pets.luau"
+      },
+      "Staff": {
+        "$path": "src/Staff.luau"
+      },
+      "CaptureAnomaly": {
+        "$path": "src/CaptureAnomaly.luau"
+      },
+      "CaptureAudio": {
+        "$path": "src/CaptureAudio.luau"
+      },
+      "CaptureDice": {
+        "$path": "src/CaptureDice.luau"
+      },
+      "CaptureFrame": {
+        "$path": "src/CaptureFrame.luau"
+      },
+      "CaptureRig": {
+        "$path": "src/CaptureRig.luau"
+      },
+      "CaptureStages": {
+        "$path": "src/CaptureStages.luau"
+      },
+      "CaptureTiming": {
+        "$path": "src/CaptureTiming.luau"
+      },
+      "CaptureUI": {
+        "$path": "src/CaptureUI.luau"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "AnomalyConfig": { "$path": "src/AnomalyConfig.luau" },
+      "AnomalyService": { "$path": "src/AnomalyService.luau" },
+      "Game": {
+        "$path": "src/Game.luau"
+      },
+      "Lease": {
+        "$path": "src/Lease.luau"
+      },
+      "Profiles": {
+        "$path": "src/Profiles.luau"
+      },
+      "Server": {
+        "$path": "src/Server.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Photo": {
+          "$path": "src/Photo.client.luau"
+        }
+      }
+    }
+  }
+}

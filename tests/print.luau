@@ -1,0 +1,89 @@
+-- Data-only geometry test for the production card. No screenshot or Roblox session.
+local fs=require("@lune/fs")
+local rb=require("@lune/roblox")
+local luau=require("@lune/luau")
+local C=require("../src/Catalog")
+local T=require("../src/CaptureTiming")
+local U,V=rb.UDim2,rb.Vector3
+local modules={CaptureTiming=T}
+local seen,root,card,counter,badge,info,caption,stats
+local cam={CFrame=rb.CFrame.new(0,0,7),FieldOfView=40}
+local function node(kind,parent)
+    local n={Name=kind,ClassName=kind,Parent=parent,Visible=true,Rotation=0,
+        Size=U.fromOffset(0,0),Position=U.fromOffset(0,0),AbsoluteSize=cam.ViewportSize}
+    if kind=="UIScale" then parent.scale=n end
+    if kind=="Model" then function n:PivotTo(cf) self.cf=cf end end
+    return n
+end
+local K={round=function()end}
+function K.new(parent,kind,x,y,w,h)
+    local n=node(kind,parent)
+    n.Position=U.fromOffset(x,y)
+    n.Size=U.fromOffset(w,h)
+    if w==352 and h==424 then
+        if x==-176 then card=n elseif y==0 then info=n end
+    end
+    return n
+end
+function K.label(p,x,y,w,h,value)
+    local n=K.new(p,"TextLabel",x,y,w,h)
+    n.UIStroke={}
+    n.Text=value
+    if w==778 then counter=n end
+    if w==760 then badge=n end
+    if w==744 then caption=n end
+    if w==248 then stats=n end
+    return n
+end
+function K.panel(parent,x,y,w,h)
+    local n=node("Frame",parent)
+    n.UIStroke={} n.UIGradient={}
+    return n
+end
+function K.button()return {TextLabel={}} end
+for _,key in {"CaptureAnomaly","CaptureFrame","CaptureStages","CaptureDice","CaptureUI"} do
+    local env={workspace={CurrentCamera=cam},require=function(x)return x end,
+        script={Parent=modules},Instance={new=node}}
+    for _,k in {"Color3","CFrame","Vector2","Vector3","UDim2","ColorSequence","ColorSequenceKeypoint",
+        "Enum","NumberSequence","NumberSequenceKeypoint"} do env[k]=rb[k] end
+    modules[key]=luau.load(fs.readFile("src/"..key..".luau"),{environment=env,injectGlobals=true})()
+end
+local pet={GetPivot=function()return rb.CFrame.identity end,PivotTo=function()end,
+    GetBoundingBox=function()return rb.CFrame.identity,V.new(3,4,3) end}
+for _,height in {1080,1440} do
+    cam.ViewportSize=rb.Vector2.new(height*16/9,height)
+    for tier=1,6 do
+        local dice=table.create(height==1080 and 1 or 8,C.frames[tier][1])
+        local item={kind=1,dice=dice,tier=tier,mult=C.frames[tier][2],rate=4*C.frames[tier][2]}
+        item.exposure=C.exposure(item)
+        local clock=T.timeline(item)
+        local function setup()
+            return modules.CaptureUI({},K,C,item,clock,pet,{flash=false,shake=true},function()end,function()end)
+        end
+        local draw=setup()
+        local function test(t)
+            draw(t)
+            if t<clock.transfer then return end
+            assert(info.Visible==(t>=clock.reveal))
+            local scale=card.Parent.scale.Scale
+            for _,label in {counter,badge} do
+                local p=label.Parent
+                local edge=math.abs(p.Position.Y.Offset)+label.Size.Y.Offset*p.scale.Scale/2
+                if p.Visible then assert(edge*scale<height/2,"title offscreen at "..t) end
+            end
+            if t>=clock.reveal then
+                assert(caption.Visible and stats.Text=="$"..item.rate.."/с")
+                assert(counter.Text:find("1 in") and #badge.Text>0)
+                assert(card.Position.X.Offset==0 and math.abs(card.Position.Y.Offset+6)<.002,tostring(card.Position).." tier "..tier.." at "..t)
+            end
+        end
+        test(0) test(T.roll+.5) test(clock.last) test(clock.film+.1)
+        for i=0,48 do test(clock.transfer+(clock.reveal-clock.transfer)*i/48) end
+        test(clock.reveal+.18)
+        local expected=counter.Text..badge.Text
+        draw=setup()
+        test(clock.reveal+.16)
+        assert(counter.Text..badge.Text==expected)
+    end
+end
+print("PASS: layout bounds, stats gating and skip equivalence at 1080p/1440p for 1/8 dice and all tiers")
