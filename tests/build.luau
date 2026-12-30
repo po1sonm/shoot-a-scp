@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==30 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==31 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -92,7 +92,7 @@ print("PASS: owner plate uses the existing anchor, two scaled rows and live name
 
 -- Stage1 must contain the supplied preview's exact rig, not the procedural fallback.
 local model=assert(dm.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
-local preview=rb.deserializePlace(fs.readFile("assets/SCP-049/SCPPhoto-049-local.rbxl"))
+local preview=rb.deserializePlace(fs.readFile(require("@lune/process").args[2] or "assets/SCP-049/SCPPhoto-049-local.rbxl"))
 local reference=assert(preview.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
 assert(rb.serializeModel({model})==rb.serializeModel({reference}),"prefab differs from teammate's preview")
 assert(model:IsA("Model") and model.PrimaryPart.Name=="Core" and model.PrimaryPart:IsA("MeshPart"))
@@ -101,7 +101,7 @@ assert(model.PrimaryPart.Anchored and not model.PrimaryPart.CanCollide and not m
 local boneCount=0
 for _,v in model:GetDescendants() do if v:IsA("Bone") then boneCount+=1 end end
 assert(boneCount==16)
-assert(C.species[6].key=="SCP-049" and C.species[6].zone==1 and C.species[6].rarity==3 and C.species[6].rate==14)
+assert(C.species[6].key=="SCP-049" and C.species[6].zone==1 and C.species[6].rarity==3 and C.species[6].rate==7)
 local A=compiler.load(fs.readFile("src/Models.luau"),{environment={
     game=dm,require=function(m) assert(m==dm.ReplicatedStorage.Catalog) return C end,Instance=rb.Instance,
     Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum},injectGlobals=true})()

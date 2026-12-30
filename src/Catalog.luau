@@ -1,7 +1,7 @@
 -- Plain data shared by the build, game and deterministic tests.
 local C = {
     seats=6, length=216, half=48, speed=58,
-    capture={gap=.28,sample=.065,grace=.025,cooldown=.45,limit=80,sale=6,initial=100},
+    capture={gap=.28,sample=.065,grace=.025,cooldown=.45,limit=80,sale=6,initial=30},
     zones={{"Лаймовый луг",0,"73E623",haze=.12},{"Янтарный каньон",243,"FFC63A",haze=.33}},
     showWildRarity=true, radius=.048, drillRadius=.092,
     -- Required practice XP and longitudinal range, independent of equipment.
@@ -14,19 +14,19 @@ local C = {
     -- Name, price, luck dice, body finish, rarity. The shared radius is a fraction of viewport height.
     cameras={
         {"Искра",0,1,"FFBB20",1,focus=1.15,assist=0},
-        {"Полярис",160,2,"16E7AB",2,focus=.96,assist=0},
-        {"Комета",800,2,"309AFF",3,focus=.81,assist=0},
-        {"Квазар",3600,3,"E055FF",4,focus=.67,assist=0},
-        {"Солярис",15000,4,"FF5732",4,focus=.56,assist=0},
-        {"Сириус",57000,4,"54D4F0",5,focus=.46,assist=0},
+        {"Полярис",1200,2,"16E7AB",2,focus=.96,assist=0,catches=4},
+        {"Комета",4000,2,"309AFF",3,focus=.81,assist=0},
+        {"Квазар",10500,3,"E055FF",4,focus=.67,assist=0},
+        {"Солярис",24000,4,"FF5732",4,focus=.56,assist=0},
+        {"Сириус",65000,4,"54D4F0",5,focus=.46,assist=0},
         {"Аврора",200000,5,"FF72B7",5,focus=.36,assist=.25},
         {"Зенит",680000,6,"A277FF",6,focus=.27,assist=.35},
         {"Затмение",2000000,7,"53567D",7,focus=.19,assist=.48},
         {"Горизонт",5200000,8,"8DFFDF",8,focus=.12,assist=.6},
     },
-    dummy={{10,60,"B46C38"},{16,480,"B8DBFF"},{24,3200,"FFD33C"},{35,18500,"B948FE"},
+    dummy={{10,60,"B46C38"},{16,650,"B8DBFF"},{24,3800,"FFD33C"},{35,18500,"B948FE"},
         {48,91000,"74E7E7"},{68,405000,"FF6980"},{92,1590000,"5983FF"},{130,0,"FFFFFF"}},
-    pens={{2,110},{4,650},{6,2900},{8,12000},{10,46000},{12,160000},{15,530000},{18,1650000},{21,4300000},{24,0}},
+    pens={{2,110},{4,900},{6,4200},{8,12000},{10,46000},{12,160000},{15,530000},{18,1650000},{21,4300000},{24,0}},
     -- Each d1000 upgrades the best roll so far. Thresholds are inclusive.
     frames={{1,1,"Бумага","FFFCF2","CFD6DE"},{641,2,"Дерево","FFCB77","854123"},
         {866,3,"Серебро","FFFFFF","799ACB"},{961,4,"Золото","FFF691","EA8618"},
@@ -42,7 +42,7 @@ for i,name in ipairs(C.names) do
     local zone=math.ceil(i/8)
     C.species[i]={key=if i==6 then "SCP-049" else string.format("SCP-P%03d",i),name=name,zone=zone,
         rarity=if zone==1 then ({1,1,1,2,2,3,3,4})[k] else ({2,2,3,4,5,6,7,8})[k],
-        rate=if zone==1 then ({4,5,6,8,10,14,17,22})[k] else ({11,13,17,23,30,39,50,64})[k],
+        rate=if zone==1 then ({1,2,2,3,4,7,9,13})[k] else ({11,13,17,23,30,39,50,64})[k],
         color=C.colors[i],shape=k}
 end
 -- One integer draw per lane, independent of camera luck. Rows follow catalog order.
@@ -51,6 +51,11 @@ C.spawnWeights={
     {4700,2900,1450,560,235,100,40,15},
 }
 local pools={}
+local function addWeight(pool,id,weight)
+    assert(weight>0 and weight%1==0)
+    pool.total+=weight
+    table.insert(pool,{limit=pool.total,id=id,weight=weight})
+end
 for id,s in ipairs(C.species) do
     local zone=s.zone
     local pool=pools[zone] or {total=0}
@@ -58,9 +63,15 @@ for id,s in ipairs(C.species) do
     local row=C.spawnWeights[zone]
     -- New locations without a curated row start from a flatter rarity curve.
     local weight=if row then assert(row[#pool+1]) else math.max(1,math.round(10000*math.exp(-s.rarity*2.7/zone)))
-    assert(weight>0 and weight%1==0)
-    pool.total+=weight
-    table.insert(pool,{limit=pool.total,id=id})
+    addWeight(pool,id,weight)
+end
+-- Derived once per event. The integer total normalizes the entire distribution.
+function C.eventPool(zone,percent)
+    local pool={total=0}
+    for _,entry in ipairs(pools[zone]) do
+        addWeight(pool,entry.id,entry.weight*(percent[C.species[entry.id].rarity] or 100))
+    end
+    return pool
 end
 -- Sample space: one spawn in the species' zone, then the best of n d1000.
 -- Presentation metadata only. Never used to draw or credit an item.
@@ -83,8 +94,8 @@ function C.exposure(item)
     end
     error("Unknown specimen")
 end
-function C.spawnKind(zone,randomInteger)
-    local pool=assert(pools[zone])
+function C.spawnKind(zone,randomInteger,override)
+    local pool=override or assert(pools[zone])
     local ticket=randomInteger(1,pool.total)
     for _,entry in ipairs(pool) do
         if ticket<=entry.limit then return entry.id end

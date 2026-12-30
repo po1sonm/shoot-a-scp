@@ -5,6 +5,7 @@ return function(K,C,profile,aiming)
     local zone=C.zones[2]
     local H=Color3.fromHex
     local models={}
+    local Evasion=require(game:GetService("ReplicatedStorage"):WaitForChild("Evasion"))
     local bindWalk=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk049"))
     local curtains={}
     local function mist(y,z,size)
@@ -47,7 +48,7 @@ return function(K,C,profile,aiming)
         tag.StudsOffsetWorldSpace=Vector3.new(0,4.3,0)
         tag.MaxDistance=106 tag.Parent=m.PrimaryPart
         tag.Enabled=not dark
-        local d={label=tag,depth=depth}
+        local d={label=tag,depth=depth,tone=tone,start=m:GetAttribute("Start"),duration=m:GetAttribute("Duration"),side=m:GetAttribute("Side")}
         tryWildWalk(m,d,os.clock())
         models[m]=d
         for j,txt in {C.showWildRarity and C.rarity[tone][1] or "???","$???/s"} do
@@ -201,10 +202,21 @@ return function(K,C,profile,aiming)
         end
         local now=workspace:GetServerTimeNow()
         for m,d in models do
-            if d.walk and m.PrimaryPart then
-                local distance=92*math.clamp((now-d.start)/d.duration,0,1)
-                m:PivotTo(CFrame.new(d.side*(46-distance),m.PrimaryPart.Size.Y/2,-d.depth)*CFrame.Angles(0,d.side*math.pi/2,0))
-                d.walk(distance)
+            if not m.PrimaryPart then continue end
+            local move=m:GetAttribute("Dodge")
+            if (d.walk or move) and d.start and d.duration and d.side then
+                local x,z,turn=Evasion.sample(now-d.start,d.duration,d.side,d.depth,d.tone,move)
+                if d.walk then
+                    local pos=Vector3.new(x,m.PrimaryPart.Size.Y/2,z)
+                    m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,d.side*math.pi/2+turn,0))
+                    -- Drive the original Walk049 bones by actual ground travel.
+                    d.stride=if d.prev then d.stride+(pos-d.prev).Magnitude else 46-d.side*x
+                    d.prev=pos
+                    d.walk(d.stride)
+                elseif not m:GetAttribute("Walk049") then
+                    local y=3+math.abs(math.sin(now*5+tonumber(m.Name)))*.7
+                    m:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,math.pi-d.side*.65+turn,0))
+                end
             end
         end
     end)

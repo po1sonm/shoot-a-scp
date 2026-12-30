@@ -50,24 +50,30 @@ for i,expected in {1,2,3,3,4,5,5,6} do
 end
 local G=new(C,math.random)
 local p=G.join(1)
-p.skillCurve=nil p.xp=220
+p.serial=4 p.skillCurve=nil p.xp=220
 p.cash="999999999999999999999999"
 p.pen={{id=1,rate=1,slot=1}}
 G.tick(p)
 assert(p.cash=="1000000000000000000000000")
-assert(G.act(1,"camera",2,0) and p.cash=="999999999999999999999840")
+assert(G.act(1,"camera",2,0) and p.cash=="999999999999999999998800")
 local raw=serde.encode("json",G.leave(1))
 local rec=lease.acquire(raw,"server",0)
 local saved=lease.commit(rec,"server",1,raw,true)
 local restored=G.join(1,serde.decode("json",saved))
 assert(restored.cash==p.cash and C.range(restored)==257)
 assert(not G.act(1,"camera",4,1) and restored.cash==p.cash)
-assert(G.act(1,"dummy",1,2) and restored.cash=="999999999999999999999780")
+assert(G.act(1,"dummy",1,2) and restored.cash=="999999999999999999998740")
 assert(C.adjust("9007199254740993",1)=="9007199254740994")
 local fresh=G.join(2)
-fresh.cash=159
-assert(not G.act(2,"camera",2,3) and fresh.cash==159 and not fresh.owned["2"])
-fresh.cash=160
+fresh.cash=1200
+for serial=0,3 do
+    fresh.serial=serial
+    assert(not G.act(2,"camera",2,3) and fresh.cash==1200 and not fresh.owned["2"])
+end
+fresh.serial=4
+fresh.cash=1199
+assert(not G.act(2,"camera",2,3) and fresh.cash==1199 and not fresh.owned["2"])
+fresh.cash=1200
 assert(G.act(2,"camera",2,4) and fresh.cash==0)
 assert(G.act(2,"camera",2,5) and fresh.cash==0)
 for i,xp in {0,40,90,150,220,330,470,660,900,1250} do
@@ -80,7 +86,7 @@ end
 -- Model active play: one timed outing per interval; every third outing
 -- trains for up to 10 seconds. Keep the highest earning pets, sell spares.
 -- No free items, quest bonuses, offline money or balance injection.
-local function session(interval,seed)
+local function session(interval,seed,onlyFirst)
     math.randomseed(seed)
     local g=new(C,math.random)
     local user=g.join(1)
@@ -129,24 +135,35 @@ local function session(interval,seed)
         local function offer(key,n,price)
             if price and price>0 and price<cost then cost,op,id=price,key,n end
         end
-        offer("capacity",1,C.pens[user.capacity][2])
-        offer("dummy",1,C.dummy[user.dummy][2])
+        if not onlyFirst then offer("capacity",1,C.pens[user.capacity][2]) end
+        if not onlyFirst then offer("dummy",1,C.dummy[user.dummy][2]) end
         local nextCam=C.cameras[user.cam+1]
-        if nextCam then offer("camera",user.cam+1,nextCam[2]) end
+        if nextCam and user.serial>=(nextCam.catches or 0) then offer("camera",user.cam+1,nextCam[2]) end
         if cost<=user.cash then
             local before=user.cash
             assert(g.act(1,op,id,sec))
             assert(user.cash==before-cost)
             if op=="camera" then
                 table.insert(milestones,("%d:%ds @$%d/s"):format(id,sec,C.income(user)))
+                if onlyFirst then
+                    assert(user.serial>=4 and id==2)
+                    return sec
+                end
                 if id==2 then first=sec elseif id==6 then mid=sec elseif id==10 then late=sec end
             end
         end
         if not op and C.level(user)==#C.skill then break end
     end
     assert(first and mid and late and user.capacity==#C.pens and user.dummy==#C.dummy and C.level(user)==#C.skill)
-    assert(first<=120 and first<mid and mid<late and sec>=2*3600 and sec<=6*3600,"pace outside active-play target")
+    assert(first>=90 and first<=420 and first<mid and mid<late and sec>=2*3600 and sec<=6*3600,"pace outside active-play target")
     print(interval,seed,table.concat(milestones," "),("total %.2fh"):format(sec/3600))
     return sec
 end
-for i,interval in {14,24,36} do session(interval,4900+i) end
+for i,interval in {14,24,36} do
+    session(interval,4900+i)
+    local times={}
+    for seed=1,300 do times[seed]=session(interval,seed,true) end
+    table.sort(times)
+    print("Saving for Polaris, interval / P10 / median / P90 (s)",interval,times[30],times[150],times[270])
+    assert(times[150]>=120 and times[150]<=300)
+end

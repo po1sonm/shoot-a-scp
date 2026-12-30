@@ -372,6 +372,9 @@ local targets=Instance.new("Folder")
 targets.Name="Targets"
 targets.Parent=world
 local serial=0
+local Evasion=require(R.Evasion)
+local dodgeRng=Random.new()
+local function dodgeRoll() return dodgeRng:NextNumber() end
 local spawnRng=Random.new()
 local scheduleRng=Random.new()
 local anomalies=require(script.Parent.AnomalyService)(C,require(script.Parent.AnomalyConfig),
@@ -400,14 +403,13 @@ local function spawnTarget(lane)
     model:SetAttribute("Start",start)
     model:SetAttribute("Duration",duration)
     model:SetAttribute("Side",side)
-    if doctor then
-        local u=(workspace:GetServerTimeNow()-start)/duration
-        model:PivotTo(CFrame.new(side*(46-92*u),model.PrimaryPart.Size.Y/2,-depth)*CFrame.Angles(0,side*math.pi/2,0))
-    else
-        model:PivotTo(CFrame.new(46*side,3,-depth))
-    end
+    local rarity=C.species[kind].rarity
+    local x=Evasion.sample(workspace:GetServerTimeNow()-start,duration,side,depth,rarity)
+    local y=if doctor then model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(workspace:GetServerTimeNow()*5+serial))*.7
+    model:PivotTo(CFrame.new(x,y,-depth)*CFrame.Angles(0,if doctor then side*math.pi/2 else math.pi-side*.65,0))
     model.Parent=targets
-    G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model}
+    G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model,
+        start=start,duration=duration,side=side,rarity=rarity,doctor=doctor}
 end
 for i=1,16 do spawnTarget(i) end
 local function atDeck(pos)
@@ -471,6 +473,13 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         local t=G.live[id]
         local valid=if G.training[uid] then drillSample(p,aim,root) else checkSample(p,t,aim,root)
         local ok,msg,item,drilled=G.track(uid,op,id,now,aim.token,valid)
+        if ok and op=="hold" and t then
+            local at,dx,dz=Evasion.plan(t,t.rarity,now,now-G.focus[uid].start,dodgeRoll)
+            if at then
+                t.move=Vector3.new(at,dx,dz)
+                t.model:SetAttribute("Dodge",t.move)
+            end
+        end
         if item then
             local impact=t.model:GetPivot()
             local bonus=anomalies:reward(p,item,G.pending[uid],aim.origin.Z,now)
@@ -586,13 +595,10 @@ while task.wait(.05) do
             m:Destroy()
             task.defer(spawnTarget,t.lane)
         else
-            local u=(now-m:GetAttribute("Start"))/m:GetAttribute("Duration")
-            local side=m:GetAttribute("Side")
-            if m:GetAttribute("Walk049") then
-                m:PivotTo(CFrame.new(side*(46-92*u),m.PrimaryPart.Size.Y/2,-t.depth)*CFrame.Angles(0,side*math.pi/2,0))
-            else
-                m:PivotTo(CFrame.new(side*(46-92*u),3+math.abs(math.sin(now*5+id))*.7,-t.depth)*CFrame.Angles(0,math.pi-side*.65,0))
-            end
+            local x,z,turn=Evasion.sample(now-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
+            local y=if t.doctor then m.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(now*5+id))*.7
+            local yaw=if t.doctor then t.side*math.pi/2 else math.pi-t.side*.65
+            m:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,yaw+turn,0))
         end
     end
 end

@@ -20,7 +20,9 @@ local F=feed()
 check(F.zoneAt(0,C.length)==1 and F.zoneAt(-215.99,C.length)==1 and F.zoneAt(-216,C.length)==2,"zone border")
 check(Config.interval[1]==480 and Config.interval[2]==900 and Config.warning==8 and Config.ending==5,"production schedule")
 local function new(kind,location,chance)
-    local def={type=kind,weight=1,rewardSeconds=if kind=="fog" then 2 elseif kind=="magnetic_storm" then 3 else 0,draws=if kind=="scp_surge" then 2 else 1}
+    local def
+    for _,v in Config.events do if v.type==kind then def=v end end
+    assert(def)
     local config={interval={10,10},duration={20,20},warning=3,ending=2,cooldown=5,chance=chance or 1,events={def}}
     return New(C,config,0,function(lo,hi) return if lo==1 and hi==2 then location else hi end,F.zoneAt)
 end
@@ -31,14 +33,17 @@ check(not s:advance(10,{}) and s.nextAt==15 and not s.state,"no active profiles"
 check(s:advance(15,{low,high}) and s.state.location==2 and s.state.phase=="warning" and s.state.endsAt==18,"warning")
 check(not s:active(2,17.99) and not s:advance(17.99,{low,high}),"warning not active")
 check(s:advance(18,{low,high}) and s:active(2,18) and not s:active(1,18) and s.state.endsAt==38,"active zone")
-local function draw(when,loc,expectedCalls,expected)
+local function draw(when,loc,expectedTotal,expected)
     local calls=0
-    local kind=s:spawnKind(loc,function(lo,hi) calls+=1 return if calls==1 then lo else hi end,when)
-    check(calls==expectedCalls and kind==expected,"spawn draws/selected rarity")
+    local kind=s:spawnKind(loc,function(lo,hi)
+        check(lo==1 and hi==expectedTotal,"normalized total")
+        calls+=1
+        return lo
+    end,when)
+    check(calls==1 and kind==expected,"single draw")
 end
-draw(18,2,2,16) draw(18,1,1,1) draw(38,2,1,9)
-local calls=0
-check(s:spawnKind(2,function(lo,hi) calls+=1 return if calls==1 then hi else lo end,18)==16 and calls==2,"first rare preserved")
+draw(18,2,s.pool.total,9) draw(18,1,10000,1) draw(38,2,10000,9)
+check(s:spawnKind(2,function(_,hi) return hi end,18)==16,"rarest remains reachable")
 raw=serde.encode("json",s.state)
 local a=F.current(20)
 check(a and a.phase=="active" and a.location==2 and a.eventId==1 and a.activeEndsAt==38 and a.rewardSeconds==0,"replicated state")
@@ -52,7 +57,7 @@ check(F.current(39).phase=="ending","end snapshot")
 check(s:advance(40,{high}) and not s.state and s.nextAt==45,"clear and cooldown")
 raw=nil
 check(not F.current(40),"clear snapshot")
-draw(40,2,1,9)
+draw(40,2,10000,9)
 check(s:advance(45,{low}) and s.state.eventId==2 and s.state.location==1,"next event respects unlocked zones")
 check(s:advance(100,{low}) and not s.state and not s:active(1,100),"late server tick cannot extend event")
 local skip=new("fog",1,0)

@@ -32,7 +32,7 @@ local function complete(id)
     test(not G.track(1,"finish",id,time,token,true),"one shot")
     return photo
 end
-test(C.zone(p)==1 and p.cash==100 and C.range(p)==92,"initial")
+test(C.zone(p)==1 and p.cash==30 and C.range(p)==92,"initial")
 spawn(1) spawn(2,243,9) spawn(3,135)
 act("photo",1,0,false)
 test(not G.track(1,"begin",2,0,1,true),"yellow")
@@ -49,7 +49,7 @@ focus(1)
 test(not G.track(1,"hold",3,time+.1,token,true),"switch")
 focus(1)
 local one=complete(1)
-test(one.tier==1 and one.rate==4,"base")
+test(one.tier==1 and one.rate==1,"base")
 act("sell",0/0,time,false)
 act("train",1,time,false)
 act("train",2,time+1,false)
@@ -61,7 +61,7 @@ test(not G.returnPet(1,2) and G.returnPet(1,1) and not G.returnPet(1,1),"deliver
 act("sell",1,time,false)
 test(not G.place(1,2,1,1,true) and not G.place(1,1,1,1,false),"ownership and distance")
 test(not G.place(1,1,1,3,true) and G.place(1,1,1,1,true),"slots")
-test(not G.place(1,1,1,2,true) and C.income(p)==4,"income once")
+test(not G.place(1,1,1,2,true) and C.income(p)==1,"income once")
 act("sell",1,time,false)
 act("batch",{1},time,false)
 act("capacity",2,time,false)
@@ -93,6 +93,7 @@ for _,v in p.bag do if v.id==3 or v.id==4 then value+=v.price end end
 act("batch",{3,4},time,true)
 act("batch",{3,4},time,false)
 test(p.cash==before+value and #p.bag==3,"exact bulk")
+for _=1,110 do G.tick(p) end
 act("take",1,time,true)
 act("sell",1,time,true)
 act("sell",1,time,false)
@@ -114,7 +115,7 @@ local ticks,photos,training=0,0,0
 for cam=2,5 do
     local spec=C.cameras[cam]
     while p.cash<spec[2] do
-        test(ticks<900,"excessive grind")
+        test(ticks<4800,"excessive grind")
         local i=photos+1
         spawn(i,27,1+photos%8)
         focus(i)
@@ -167,6 +168,6 @@ for i=2,#C.pens do act("capacity",1,time,true) end
 for i=2,#C.dummy do act("dummy",1,time,true) end
 act("capacity",1,time,false) act("dummy",1,time,false)
 test(C.pens[p.capacity][1]==24,"max")
-spawn(500,405,16) focus(500) local last=complete(500)
+spawn(5000,405,16) focus(5000) local last=complete(5000)
 test(#last.dice==8 and last.rate==last.base*last.mult,"final camera")
 print(checks,"checks passed")

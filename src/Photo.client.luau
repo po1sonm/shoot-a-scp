@@ -161,7 +161,11 @@ local function shop()
         label(a,62,209,64,40,"×"..c[3],26,nil,true)
         label(a,110,209,115,40,"Удача",19)
         label(a,0,250,235,35,string.format("Фокус  %.2f с",c.focus),20)
-        label(a,2,286,231,31,c.assist>0 and ("Помощь  "..math.round(c.assist*100).."%") or "Ручное наведение",17,"FFEF86")
+        local detail=c.assist>0 and ("Помощь  "..math.round(c.assist*100).."%") or "Ручное наведение"
+        if not owned and c.catches and p.serial<c.catches then
+            detail=("Сними SCP • %d / %d"):format(p.serial,c.catches)
+        end
+        label(a,2,286,231,31,detail,17,"FFEF86")
         button(a,11,328,213,58,p.cam==i and "gray" or owned and "blue" or "lime",
             p.cam==i and "В руках" or owned and "Взять" or C.money(c[2]),function(activation) activate(i,activation) end,26)
     end

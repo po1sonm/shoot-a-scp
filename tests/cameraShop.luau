@@ -89,7 +89,7 @@ local function button(parent,x,y,w,h,style,title,fn)
     return o
 end
 local sent={}
-local stage={owned={},cash=100,cam=1}
+local stage={owned={},serial=0,cash=C.capture.initial,cam=1}
 for i=1,6 do stage.owned[tostring(i)]=true end
 local env={
     K=K,Strip=Strip,C=C,A={camera=function(i) return i end},p=stage,gui={Parent=playerGui},

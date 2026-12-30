@@ -32,7 +32,9 @@ for i=1,6 do
     check(G.place(i,i,1,1,true))
     check(G.act(i,"batch",{2,3,4},201))
     check(not G.act(i,"batch",{2,3,4},202))
-    check(G.act(i,"camera",2,203))
+    local ticks=math.ceil((C.cameras[2][2]-p.cash)/C.income(p))
+    for _=1,ticks do G.tick(p) end
+    check(G.act(i,"camera",2,203+ticks))
     local before=p.cash
     G.tick(p)
     check(p.cash==before+p.pen[1].rate)
@@ -40,6 +42,6 @@ end
 for i=1,6 do
     local seat=G.leave(i).seat
     local p=G.join(i+20)
-    check(p.seat==seat and #p.bag==0 and p.cash==100)
+    check(p.seat==seat and #p.bag==0 and p.cash==30)
 end
 print(n,"checks passed, six simulated players and sixty contested subjects")

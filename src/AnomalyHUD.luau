@@ -5,8 +5,8 @@ local light=game:GetService("Lighting")
 local pl=game:GetService("Players").LocalPlayer
 local H=Color3.fromHex
 local definitions={
-    fog={"Аномальный туман","85E9FF","Видимость ниже"},
-    magnetic_storm={"Магнитная буря","C59AFF","Помехи"},
+    fog={"Аномальный туман","85E9FF","Дымка · редкие чаще"},
+    magnetic_storm={"Магнитная буря","C59AFF","Помехи · редкие чаще"},
     scp_surge={"Всплеск SCP","FFB663","Редкие SCP встречаются чаще"},
 }
 return function(gui,K,C,sight,profile,menu,notice)
@@ -117,7 +117,7 @@ return function(gui,K,C,sight,profile,menu,notice)
             sector.Text="ФОНД SCP  /  "..C.zones[e.location][1]
             title.Text=(if e.phase=="warning" then "Скоро · " else "")..def[1]
             desc.Text=if ending then "Завершено · режим штатный" else def[3]..
-                (if e.rewardSeconds>0 then "  •  снимок +"..e.rewardSeconds.." с дохода" else "")
+                (if e.rewardSeconds>0 then " · кадр +"..e.rewardSeconds.." с дохода" else "")
             gui:SetAttribute("AnomalySound",sight.option("sound"))
             gui:SetAttribute("AnomalyFlash",sight.option("flash"))
             last=e

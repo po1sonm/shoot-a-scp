@@ -162,6 +162,10 @@ return function(C,roll)
             if p.hand then return false,"Сначала убери SCP в альбом" end
             if not p.owned[tostring(id)] then
                 if not p.owned[tostring(id-1)] then return false,"Нужна предыдущая камера" end
+                local catches=C.cameras[id].catches
+                if catches and p.serial<catches then
+                    return false,("Сними SCP • %d / %d"):format(p.serial,catches)
+                end
                 if not spend(p,C.cameras[id][2]) then return false,"Мало денег" end
                 p.owned[tostring(id)]=true
             end
