@@ -286,7 +286,7 @@ for f in range(1,s.frame_end+1):
     depth=2*math.tan(fov*.5)
     key(camera.data,f,lens=36*.5625/depth)
     key(camera,f,location=cam,rotation_euler=view.to_euler('XYZ',camera.rotation_euler))
-    key(overlay,f,scale=size(depth*.95/805))
+    key(overlay,f,scale=size(depth*.95/(805+92*smooth((t-c["transfer"])/c["develop"]))))
     rolltime=unit((t-c['roll'])/(c['last']-c['roll']))
     dt=t-c['last']
     fade=smooth((t-c['roll'])/.16)*(1-smooth((dt-.42)/.26))

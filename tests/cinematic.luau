@@ -34,7 +34,7 @@ read("CaptureStages")
 local text=fs.readFile("src/CaptureUI.luau")
 local display=compiler.load(text:sub(text:find("local function display",1,true),
     text:find("local function description",1,true)-1).."\nreturn display")()
-local function make(tier)
+local function make(tier,reduced)
     props,tiles,events={},{},{}
     local item={tier=tier,dice={C.frames[tier][1]},kind=1}
     local clock=T.timeline(item)
@@ -42,7 +42,7 @@ local function make(tier)
     local function play(name,gain,pitch)
         table.insert(events,{now,name,gain or 1,pitch or 1})
     end
-    local stage=modules.CaptureStages(K,{},{},clock,{flash=true,shake=true},play)
+    local stage=modules.CaptureStages(K,{},{},clock,{flash=not reduced,shake=not reduced},play)
     local function pose(t)
         now=t
         local rank,phase=T.phase(clock,t)
@@ -72,6 +72,26 @@ for tier=1,6 do
     assert(table.concat(names," ")==expected,table.concat(names," "))
     print(tier,clock.finish,expected)
 end
+-- Observe the actual emitted scene at fracture, impact and rest.
+for tier=2,6 do
+    local draw,c=make(tier,true)
+    local peak=c.start[tier]+T.beats[tier]
+    local before=draw(peak-.011)
+    local after=draw(peak+.027)
+    assert(before.title~=after.title and after.titleScale>0,"tier cue")
+    for j=0,32 do
+        local pose=draw(peak+(c.reveal-peak)*j/32)
+        assert(pose.flare==0,"flash opt-out")
+        assert(pose.titleScale>=0 and pose.titleScale<1.6)
+        for _,p in ipairs(props) do
+            if p.Transparency and p.Transparency<1 then
+                assert(p.Transparency>=0 and p.Size.X>0 and p.Size.Y>0 and p.Size.Z>0)
+            end
+        end
+    end
+    local rest=draw(c.reveal+.2)
+    assert(math.abs(rest.depth)<.00001 and math.abs((rest.angle+180)%360-180)<.001,tostring(tier).." did not settle")
+end
 if not args[1] then return end
 local pose,clock,odds,play=make(6)
 local frames={}
@@ -82,7 +102,7 @@ for f=math.floor(clock.transfer*24),math.ceil(clock.finish*24)-1 do
     local t=f/24
     local result=pose(t)
     local data={frame=f+1,size=result.size,x=result.x,y=result.y,angle=result.angle,
-        depth=result.depth,parallax=result.parallax,titleAngle=result.titleAngle,shade=result.shade,flare=result.flare,caption=result.title,
+        depth=result.depth,parallax=result.parallax,titleAngle=result.titleAngle,titleDrop=result.titleDrop,eclipse=result.eclipse,shade=result.shade,flare=result.flare,caption=result.title,
         pop=result.titleScale,ink=result.ink and rgb(result.ink),tiles={},rails={}}
     local rank,u=T.phase(clock,t)
     local rolling=rank>1 and t<clock.reveal

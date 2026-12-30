@@ -34,6 +34,10 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    void={{"air",1.65,.84,.32,.61,.26,5,-5,-11}},
+    gravity={{"air",1.69,.42,1.54,.75,.64,4,0,-8},{"roll",1.58,.40,1.93,.23,.06,0,-3,-9}},
+    eclipse={{"tap",.40,.53,.30,.67,.02,5,-2,-7},{"air",1.98,1.54,.32,.80,.02,3,-4,-1},
+        {"click",.65,1.54,.44,.28,.05,-2,0,-3}},
     forge={{"roll",.71,.56,1.88,.27,.12,0,-6,1},{"air",.82,.81,2.1,.45,.43,-6,2,-3}},
     crown={{"tap",.31,.71,.44,.69,.03,4,0,-2},{"air",.86,1.6,.68,.43,.01,-5,2,-1},
         {"click",.28,1.86,1.18,.43,.09,-6,3,-2}},

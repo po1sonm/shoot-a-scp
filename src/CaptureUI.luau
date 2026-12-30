@@ -214,7 +214,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             (176+trimWidth)*math.abs(math.sin(angle)))
         local y=card.Position.Y.Offset
         local above=math.max(0,half-y-268)
-        local below=math.max(0,half+y-228)
+        local below=math.min(108,math.max(0,half+y-228))
         badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below+(fx.titleDrop or 0),fx.titleAngle)
         for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
         floor.BackgroundTransparency=1-.39*develop
@@ -254,8 +254,13 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         end
         local normal=initial:Lerp(portrait,develop).Unit
         eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop)*(1-fx.depth),center)
-        preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop)
-        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"):Lerp(H("BFB5FF"),epic),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
+        local gravity=fx.eclipse or 0
+        preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop):Lerp(H("9082C7"),gravity)
+        preview.Ambient=H("CED2EC"):Lerp(H("9DA7F9"),gravity)
+        if stage==6 then
+            preview.LightDirection=Vector3.new(.45+gravity*math.sin(phase*14),-.74,.5)
+        end
+        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"):Lerp(H("BFB5FF"),epic):Lerp(H("8471ED"),gravity),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
         if not developed and show>=0 then
             developed=true
             base.Text=rarity[1]

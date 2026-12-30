@@ -78,10 +78,11 @@ return function(K,card,max)
             local coat=stage==5 and T.ease((u-order)/(i%2==0 and .34 or .25)) or stage>5 and 1 or 0
             local melt=T.ease((coat-.82)/.18)
             local heat=math.max(0,sin(pi*coat))
-            local void=stage==6 and T.ease((u-.26-.037*i)/.29) or 0
+            local void=stage==6 and T.ease((u-.23-.039*i)/.283) or 0
+            local impact=stage==6 and sin(pi*T.unit((u-.70)/.18))^2 or 0
             local function color(j)
                 local alloy=H(steel[j]):Lerp(H(gold[j]),melt):Lerp(H("FFF9CB"),.17*heat)
-                return alloy:Lerp(H(cosmic[j]),void)
+                return alloy:Lerp(H(cosmic[j]),void):Lerp(H(j%2==0 and "FF80F8" or "ADFFFF"),impact*.64)
             end
             for j,b in ipairs(profile) do
                 -- Splice a real gold extrusion into each profile, rather than fading
@@ -102,7 +103,7 @@ return function(K,card,max)
             end
             local lock=T.ease(1+dt/.118)
             local endPoint=origin*F(r.length,0,9)
-            local stamp=22+6*sin(pi*lock)+3*seat+6*melt-3*void
+            local stamp=22+6*sin(pi*lock)+3*seat+6*melt-3*void+impact*4
             local clamp=T.ease((dt+.04)/.113)
             local cap=endPoint*F(-25-23*(1-clamp),0,1.3)
             shape(r.slide,cap,32,14,4,color(1),lock)
@@ -119,9 +120,9 @@ return function(K,card,max)
                 shape(r.burnish,edge,5+29*heat,20,1.3,H("FFF4A2"),heat^.5)
                 for j,fin in ipairs(r.fins) do
                     local open=T.ease((melt-j*.061)/.775)
-                    local span=(48-9*j)*open*(1-.35*void)
+                    local span=(48-9*j)*open*(1-.35*void+.22*impact)
                     local hinge=endPoint*F(-12-span*.5,5+j*3,1)
-                        *CFrame.Angles(0,0,(.59-j*.07+void*.55)*open)
+                        *CFrame.Angles(0,0,(.59-j*.07+void*(.55+.103*sin(t*3+i+j)))*open)
                     shape(fin,hinge,span,6-j*.72,5,color(j+2),open)
                 end
             end

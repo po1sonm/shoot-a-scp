@@ -332,16 +332,18 @@ return function(K,back,card,clock,options,play)
             local pull=T.ease(u/.68)
             local snap=T.ease((u-.71)/.13)
             local tension=pull*(1-snap)
-            local spin=T.ease(T.unit((u-.29)/.462)^2.1)
+            local spin=T.ease(T.unit((u-.238)/.508)^2.48)
             local finish=sin(pi*T.unit((u-.748)/.252))
             local kick=sin(pi*T.unit((u-.71)/.194))
-            result.size+=-.53*tension+.13*kick-.03*finish
-            result.angle=360*spin-22*tension+6*finish
-            result.x=39*sin(pi*2*u)*tension+(options.shake and 14*hit or 0)
+            result.size+=-.593*tension+.179*kick-.048*finish
+            result.angle=360*spin-26*tension+8*finish
+            result.x=49*sin(pi*2*u)*tension+(options.shake and 14*hit or 0)
             result.y=67*tension-17*kick+(options.shake and 8*hit or 0)
-            result.depth=-.36*tension+.084*kick
+            result.depth=-.37*tension+.085*kick
+            result.parallax=.40*tension*sin(2*pi*spin)-.12*kick
+            result.eclipse=tension
             sparkle=sin(pi*T.unit((u-.705)/.143))^2
-            sky(t,u,sparkle,options.flash)
+            sky(t,u,sparkle,options.flash,result)
         end
         if sounded<stage and since>=0 then
             sounded=stage
@@ -355,6 +357,12 @@ return function(K,back,card,clock,options,play)
             result.titleScale=since<0 and 0 or T.ease(since/.086)
                 +.31*sin(pi*T.unit(since/.19))-.082*sin(pi*T.unit((since-.19)/.17))
             result.titleAngle=-8*math.exp(-10*time)*cos(21*time)*(1-u)
+        end
+        if stage==6 and since>=0 then
+            local rising=T.ease(since/.128)
+            result.titleScale=rising+.14*sin(pi*T.unit(since/.257))-.052*sin(pi*T.unit((since-.257)/.208))
+            result.titleDrop=-27*(1-rising)+6*sin(pi*T.unit(since/.285))
+            result.ink=H("CEF8FF"):Lerp(tone,T.ease(time/.49))
         end
         if stage==5 and since>=0 then
             result.titleDrop=19*(1-T.ease(time/.138))-7*sin(pi*T.unit(time/.241))
@@ -381,11 +389,12 @@ return function(K,back,card,clock,options,play)
         if chips then
             arcs(stage==3 and u or 0,stage==3 and sparkle or 0)
             chips(t,stage~=3 and 0 or u,stage==3 and sparkle or 0)
-            inner(-t*1.7,1.21+.23*spring,stage>=3 and (.17+sparkle*.15)*(stage==3 and ramp or 1) or 0,result.ink)
+            local occlusion=1-.92*(result.eclipse or 0)
+            inner(-t*1.7,1.21+.23*spring,stage>=3 and (.17+sparkle*.15)*(stage==3 and ramp or 1)*occlusion or 0,result.ink)
         end
         corners(stage==2 and age or 1)
         burst(stage==2 and u or 1)
-        rays(t,1+.32*spring,(.14+sparkle*(options.flash and .63 or .19))*(stage==2 and ramp or 1),result.ink)
+        rays(t,1+.32*spring,(.14+sparkle*(options.flash and .63 or .19))*(stage==2 and ramp or 1)*(1-.96*(result.eclipse or 0)),result.ink)
         return result
     end
 end

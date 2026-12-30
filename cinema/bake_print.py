@@ -70,7 +70,7 @@ def bake(g):
         grow=(.53+.47*dev+.19*kick)*data['size']
         angle=-radians(data['angle']-6*sin(pi*dev)+11*sin(2*pi*w)*(1-w)**2)
         dx,dy=data['x'],-(43.5*.53*(1-dev)-6*dev-16*kick+data['y'])
-        vp=36*.5625/camera.data.lens/805
+        vp=36*.5625/camera.data.lens/(805+92*dev)
         verts,polys,colors=[],[],[]
         def rect(x,y,width,height,a,col,alpha,dist,local=False):
             if alpha<.015 or width<=.01 or height<=.01:return
@@ -88,20 +88,25 @@ def bake(g):
             colors.extend([(*[(int(col[j:j+2],16)/255)**2.2 for j in (0,2,4)],alpha)]*4)
         for i,x,y,width,height,rot,alpha,col in data['tiles']:
             if width>200 and height<57:alpha*=.57
-            rect(x,-y,width,height,-radians(rot),col,alpha,1.255-i*.00018)
+            rect(x,-y,width,height,-radians(rot),col,alpha,1.255-i*.000106)
         density=smooth((t-c['transfer'])/.21)
         rect(0,-12,377,449,0,'09061C',.46*density,1.186,True)
         for i,x,y,z,width,height,thick,rot,alpha,col in data['rails']:
             rect(x,y,width,height,radians(rot),col,alpha,1.167-z*.00068-i*.00004,True)
         rect(0,-6,354,427,0,'817D94',density,1.15,True)
         rect(0,0,352,424,0,'FFFDF6',density,1.147,True)
-        rect(0,43.5,322,307,0,'B7DEF5',density,1.144,True)
+        rect(0,43.5,322,307,0,'918CCD' if data.get('eclipse',0)>.4 else 'B7DEF5',density,1.144,True)
         rect(0,-67.5,322,85,0,'9ABBD7',density,1.142,True)
         rect(0,-50,182,12,0,'789EBE',density,1.140,True)
         for xx in (-1,1):
             for yy in (-1,1):
                 rect(137*xx,43+138*yy,22,4,0,'FFFFFF',dev,1.136,True)
                 rect(146*xx,43+129*yy,4,22,0,'FFFFFF',dev,1.135,True)
+        if dev>.82:
+            for n in range(7):
+                rect(-155+8*n,-194,5,3,0,'989AB4',.8,1.138,True)
+            for n,color in enumerate(('53BBD7','7198F5','E47D9E','F3B83B')):
+                rect(118+11*n,-194,8,3,0,color,.91,1.138,True)
         if t>=c['reveal']:
             rect(0,-183,192,31,0,'26233D',1,1.134,True)
             rect(-84,-76,117,30,0,'26233D',1,1.133,True)
@@ -125,10 +130,10 @@ def bake(g):
         key(pet,f,location=camera.matrix_world@V((px*d*vp,py*d*vp,-d)),
             rotation_euler=direction.to_euler(),scale=size((38+18*dev)*grow*d*vp/(1-data['depth'])))
         key(info,f,scale=size(1 if t>=c['reveal'] else 0))
-        key(tabs,f,location=(0,328,0),scale=size(smooth((t-c['transfer'])/.16)))
+        key(tabs,f,location=(0,335+min(57,max(0,extent+dy-280)),0),scale=size(smooth((t-c['transfer'])/.16)))
         # Allow corners to clear the title on oblique poses, as in CaptureUI.
         extent=grow*((212+17)*abs(cos(angle))+(176+17)*abs(sin(angle)))
-        key(badge,f,location=(0,-272-max(0,extent-dy-228),0),scale=size(data.get('pop',0)),
+        key(badge,f,location=(0,-272-min(108,max(0,extent-dy-228))-data.get("titleDrop",0),0),scale=size(data.get('pop',0)),
             rotation_euler=(0,0,-radians(data.get('titleAngle',0))))
         val=data['counter']
         if lastCounter!=val:
