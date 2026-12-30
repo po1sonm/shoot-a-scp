@@ -416,6 +416,12 @@ local function checkSample(p,t,sample,root)
     if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
         and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
     local delta=t.model.PrimaryPart.Position-o
+    if t.kind==13 then
+        local up=Vector3.yAxis
+        local normal=up-d*d.Y
+        local h=t.model.PrimaryPart.Size.Y*.46
+        delta+=up*math.clamp(-delta:Dot(normal)/math.max(normal:Dot(normal),.001),-h,h)
+    end
     local along=delta:Dot(d)
     local r=math.min(11,along*C.radius*1.35)
     return along>0 and (delta-d*along).Magnitude<=r+1.7

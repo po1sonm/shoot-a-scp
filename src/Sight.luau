@@ -202,11 +202,22 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         consumed=false
         if training then limit=C.range(profile()) root.Visible=false else boundary() end
     end
+    local function aimPoint(m,xy)
+        local p=m.PrimaryPart
+        if m:GetAttribute("WalkRig")~="SCP-096" then return cam:WorldToViewportPoint(p.Position) end
+        local offset=Vector3.new(0,p.Size.Y*.46,0)
+        local a=cam:WorldToViewportPoint(p.Position-offset)
+        local b=cam:WorldToViewportPoint(p.Position+offset)
+        local axis=V(b.X-a.X,b.Y-a.Y)
+        local t=math.clamp((xy-V(a.X,a.Y)):Dot(axis)/math.max(axis:Dot(axis),.001),0,1)
+        local q=a:Lerp(b,t)
+        return q,q.Z>0 and q.X>=0 and q.X<=cam.ViewportSize.X and q.Y>=0 and q.Y<=cam.ViewportSize.Y
+    end
     local function nearest(xy,r,trainer)
         local best,score=nil,math.huge
         for _,m in (if training then {trainer} else workspace.Patrol.Targets:GetChildren()) do
             if not m.PrimaryPart or (not training and (m:GetAttribute("Depth") or math.huge)>limit) then continue end
-            local point,on=cam:WorldToViewportPoint(m.PrimaryPart.Position)
+            local point,on=aimPoint(m,xy)
             local err=(V(point.X,point.Y)-xy).Magnitude
             if on and err<=math.min(r,cam.ViewportSize.Y*7/math.max(point.Z,1)) and err<score then best=m score=err end
         end
@@ -225,7 +236,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         end
         local m=lockedTarget or nearest(xy,radius,trainer)
         if m then
-            local pt,on=cam:WorldToViewportPoint(m.PrimaryPart.Position)
+            local pt,on=aimPoint(m,xy)
             local projected=V(pt.X,pt.Y)
             if pressed then xy=xy:Lerp(projected,spec.assist) end
             if not on or (projected-xy).Magnitude>math.min(radius,cam.ViewportSize.Y*7/math.max(pt.Z,1)) then
