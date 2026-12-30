@@ -67,7 +67,7 @@ def bake(g):
         dev=smooth((t-c['transfer'])/c['develop'])
         w=unit((t-c['printAt'])/c['wobble'])
         kick=sin(pi*w)*exp(-2*w)
-        grow=(.53+.47*dev+.17*kick)*data['size']
+        grow=(.53+.47*dev+.19*kick)*data['size']
         angle=-radians(data['angle']-6*sin(pi*dev)+11*sin(2*pi*w)*(1-w)**2)
         dx,dy=data['x'],-(43.5*.53*(1-dev)-6*dev-16*kick+data['y'])
         vp=36*.5625/camera.data.lens/805
@@ -121,12 +121,15 @@ def bake(g):
         px,py=dx-43.5*grow*sin(angle),dy+43.5*grow*cos(angle)
         d=1.033
         look=camera.matrix_world.to_3x3()
-        direction=look@rz(angle)@rx(-pi/2+.24)@rz(-.46)
+        direction=look@rz(angle)@rx(-pi/2+.24)@rz(-.46-data.get("parallax",0))
         key(pet,f,location=camera.matrix_world@V((px*d*vp,py*d*vp,-d)),
             rotation_euler=direction.to_euler(),scale=size((38+18*dev)*grow*d*vp/(1-data['depth'])))
         key(info,f,scale=size(1 if t>=c['reveal'] else 0))
         key(tabs,f,location=(0,328,0),scale=size(smooth((t-c['transfer'])/.16)))
-        key(badge,f,location=(0,-270,0),scale=size(data.get('pop',0)))
+        # Allow corners to clear the title on oblique poses, as in CaptureUI.
+        extent=grow*((212+17)*abs(cos(angle))+(176+17)*abs(sin(angle)))
+        key(badge,f,location=(0,-272-max(0,extent-dy-228),0),scale=size(data.get('pop',0)),
+            rotation_euler=(0,0,-radians(data.get('titleAngle',0))))
         val=data['counter']
         if lastCounter!=val:
             if lastCounter:

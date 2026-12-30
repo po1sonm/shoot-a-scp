@@ -82,7 +82,7 @@ for f=math.floor(clock.transfer*24),math.ceil(clock.finish*24)-1 do
     local t=f/24
     local result=pose(t)
     local data={frame=f+1,size=result.size,x=result.x,y=result.y,angle=result.angle,
-        depth=result.depth,shade=result.shade,flare=result.flare,caption=result.title,
+        depth=result.depth,parallax=result.parallax,titleAngle=result.titleAngle,shade=result.shade,flare=result.flare,caption=result.title,
         pop=result.titleScale,ink=result.ink and rgb(result.ink),tiles={},rails={}}
     local rank,u=T.phase(clock,t)
     local rolling=rank>1 and t<clock.reveal

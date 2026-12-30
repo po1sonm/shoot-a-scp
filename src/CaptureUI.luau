@@ -242,11 +242,15 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             center=cf.Position
             zoom=math.max(sz.Y,sz.X+.36*sz.Z,sz.Z)*2.64
         end
-        local portrait=Vector3.new(.47,.27,-1).Unit
+        local parallax=fx.parallax or 0
+        local portrait=Vector3.new(.47+parallax,.27-.34*parallax,-1).Unit
+        preview.LightDirection=Vector3.new(.4+parallax*1.6,-.8,.62)
+        local epic=stage==3 and math.sin(math.pi*phase)^2 or 0
+        preview.LightColor=H("FFF3DD"):Lerp(H("DCA5FF"),epic*.72)
         local normal=initial:Lerp(portrait,develop).Unit
         eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop)*(1-fx.depth),center)
         preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop)
-        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
+        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"):Lerp(H("BFB5FF"),epic),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
         if not developed and show>=0 then
             developed=true
             base.Text=rarity[1]

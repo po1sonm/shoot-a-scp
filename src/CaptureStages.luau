@@ -117,6 +117,50 @@ local function spectrum(K,parent)
         end
     end
 end
+-- Split light into two opposing spectral trails. Perspective is applied to
+-- their endpoints before measuring the streak, so the far half foreshortens.
+local function prism(K,parent)
+    local tails={}
+    for lane=1,2 do
+        local strip={}
+        for i=1,17 do
+            local p=tile(K,parent,"FFFFFF")
+            p.BackgroundColor3=Color3.fromHSV((.42+lane*.18+i*.033)%1,.64,1)
+            strip[i]=p
+        end
+        for i=18,20 do strip[i]=tile(K,parent,i==20 and "FFFFFF" or "A2F6FF") end
+        tails[lane]=strip
+    end
+    return function(u,light)
+        local rise=T.ease(u/.27)
+        local drift=T.ease((u-.17)/.73)
+        local fade=rise*(1-T.ease((u-.64)/.36))
+        for lane,strip in ipairs(tails) do
+            local sign=lane==1 and -1 or 1
+            local function project(j)
+                local a=1.5+drift*5.2-j*(.052+.047*rise)
+                local d=1/(1-.36*sin(a))
+                local r=rise*(241+67*light+23*drift)
+                local x=sign*r*cos(a)*d
+                local y=sign*r*sin(a)*.58*d-.46*x
+                return x,y,d
+            end
+            local x,y=project(0)
+            for i=1,17 do
+                local nx,ny,z=project(i)
+                local dx,dy=nx-x,ny-y
+                local f=1-i/18
+                place(strip[i],(x+nx)/2,(y+ny)/2,math.sqrt(dx*dx+dy*dy)+.7,
+                    2+z*f*12,math.deg(math.atan2(dy,dx)),f*fade*.91)
+                x,y=nx,ny
+            end
+            local a,b,z=project(0)
+            for j=0,2 do
+                place(strip[18+j],a,b,(j==2 and 12 or 54)*z,7*z,45+j*90+u*240,fade)
+            end
+        end
+    end
+end
 local function goldFountain(K,parent)
     local shards={}
     for i=1,28 do
@@ -141,6 +185,7 @@ return function(K,back,card,clock,options,play)
     local rays=max>=2 and spokes(K,back)
     local corners=max>=2 and brackets(K,back)
     local burst=max>=2 and pop(K,back)
+    local arcs=max>=3 and prism(K,back)
     local chips=max>=3 and spectrum(K,back)
     local inner=max>=3 and spokes(K,back)
     local gold=max>=5 and goldFountain(K,back)
@@ -176,15 +221,16 @@ return function(K,back,card,clock,options,play)
             result.depth=-.065*wind+.047*launch
             sparkle=sin(pi*T.unit((age-.151)/.253))^2
         elseif stage==3 then
-            local inhale=sin(pi*T.unit(u/.245))
-            local surge=sin(pi*T.unit((u-.155)/.50))
-            local settle=sin(pi*T.unit((u-.66)/.34))
-            result.size+=-.14*inhale+.167*surge-.052*settle
-            result.angle=11*inhale-13*surge+4*settle
-            result.depth=-.19*inhale+.088*surge-.042*settle
-            result.x=26*sin(2*pi*u)*sin(pi*u)+(options.shake and 9*hit or 0)
-            result.y=-24*surge+11*settle
-            sparkle=sin(pi*T.unit((u-.14)/.41))^2
+            local inhale=T.ease(u/.165)*(1-T.ease((u-.165)/.129))
+            local surge=T.ease((u-.196)/.164)*(1-T.ease((u-.36)/.293))
+            local settle=sin(pi*T.unit((u-.557)/.443))^2
+            result.size+=-.167*inhale+.194*surge-.069*settle
+            result.angle=12*inhale-14*surge+5*settle
+            result.depth=-.22*inhale+.089*surge-.057*settle
+            result.parallax=.21*inhale-.17*surge+.071*settle
+            result.x=39*sin(2*pi*u)*sin(pi*u)+(options.shake and 8*hit or 0)
+            result.y=-22*surge+16*settle
+            sparkle=sin(pi*T.unit((u-.177)/.362))^2
         elseif stage==4 then
             local sweep=sin(pi*u)
             local strike=sin(pi*T.unit((u-.72)/.28))
@@ -250,6 +296,10 @@ return function(K,back,card,clock,options,play)
                 +.31*sin(pi*T.unit(since/.19))-.082*sin(pi*T.unit((since-.19)/.17))
             result.titleAngle=-8*math.exp(-10*time)*cos(21*time)*(1-u)
         end
+        if stage==3 and since>=0 then
+            result.titleAngle=11*math.exp(-8*time)*cos(16*time)*(1-u)
+            result.titleScale*=1+.105*sin(pi*T.unit(time/.268))
+        end
         if u>=1 then result.titleScale=1 end
         result.ink=H(prev[2]):Lerp(tone,intro)
         result.flare=options.flash and sparkle*.18 or 0
@@ -259,6 +309,7 @@ return function(K,back,card,clock,options,play)
         if stage==6 then result.shade=.223+.14*ramp-.061*T.ease((u-.76)/.24) end
         if gold then gold(t,stage==5 and u or 0,stage==5 and ramp or 0) end
         if chips then
+            arcs(stage==3 and u or 0,stage==3 and sparkle or 0)
             chips(t,stage~=3 and 0 or u,stage==3 and sparkle or 0)
             inner(-t*1.7,1.21+.23*spring,stage>=3 and (.17+sparkle*.15)*(stage==3 and ramp or 1) or 0,result.ink)
         end
