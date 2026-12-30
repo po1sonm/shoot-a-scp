@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==32 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==35 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -25,6 +25,7 @@ assert(dm.ReplicatedStorage.Walk096 and dm.ReplicatedStorage.Specimens["SCP-096"
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
+assert(dm.ReplicatedStorage.AdminControl:IsA("RemoteFunction") and dm.ServerScriptService.AdminCore and dm.ServerScriptService.AdminService and dm.StarterPlayer.StarterPlayerScripts.Admin)
 assert(dm.ServerScriptService.Lease and dm.ReplicatedStorage.Staff)
 for _,k in {world.Market,world.Kiosk} do
     local roofs=0
@@ -205,3 +206,4 @@ do
     assert(leg.Transform~=planted)
     print("PASS: SCP-096 slot, bones, stride, loop and turn")
 end
+

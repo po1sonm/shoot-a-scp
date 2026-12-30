@@ -383,13 +383,13 @@ local anomalies=require(script.Parent.AnomalyService)(C,require(script.Parent.An
     require(R.AnomalyFeed).zoneAt)
 local http=game:GetService("HttpService")
 local function ticket(lo,hi) return spawnRng:NextInteger(lo,hi) end
-local function spawnTarget(lane)
+local function spawnTarget(lane,forcedKind)
     serial+=1
     local k=(lane-1)%8
     local zone=math.floor((lane-1)/8)
     local depth=27+54*math.floor(k/2)+216*zone
     local side=if k%2==0 then 1 else -1
-    local kind=anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
+    local kind=forcedKind or anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
     local doctor=(kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
@@ -456,6 +456,45 @@ local function award(target)
     target.model:Destroy()
     task.delay(1,spawnTarget,target.lane)
 end
+-- Isolated admin adapter uses the existing profile, HUD and lane lifecycle.
+require(script.Parent.AdminService)(C,G,{
+    sync=function(pl,p,op)
+        if op=="xp" then
+            local pen=world.Pens["Pen"..p.seat]
+            local stock=pen and pen:FindFirstChild("Stock")
+            local trainer=stock and stock:FindFirstChild("Training")
+            if trainer then trainer:SetAttribute("EffectStage",C.effect(p)) end
+        end
+        state(pl,"Админ • данные обновлены")
+    end,
+    cancel=function(pl)
+        practice(pl,G.profiles[pl.UserId],false)
+        G.cancel(pl.UserId)
+    end,
+    home=function(pl,p)
+        practice(pl,p,false)
+        G.cancel(pl.UserId)
+        if not pl.Character then return false,"Персонаж недоступен" end
+        home(pl,p)
+        return true,"Игрок перемещён домой"
+    end,
+    spawn=function(kind)
+        local species=C.species[kind]
+        if not species then return false,"Неизвестный SCP" end
+        local id,lane,old
+        for key,t in G.live do
+            if math.floor((t.lane-1)/8)+1==species.zone and (not lane or t.lane<lane) then
+                id,lane,old=key,t.lane,t
+            end
+        end
+        if not old then return false,"Свободная зона недоступна" end
+        -- Replace exactly one existing lane. Build first, so failure preserves the old target.
+        spawnTarget(lane,kind)
+        G.live[id]=nil
+        old.model:Destroy()
+        return true,"SCP появился в зоне "..species.zone
+    end,
+})
 local limits={}
 Players.PlayerRemoving:Connect(function(pl) limits[pl]=nil end)
 event.OnServerEvent:Connect(function(pl,op,id,aim)
@@ -616,3 +655,4 @@ while task.wait(.05) do
         end
     end
 end
+
