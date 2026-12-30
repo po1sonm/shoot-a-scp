@@ -39,9 +39,9 @@ local function spokes(K,parent)
     return function(t,scale,light,tint)
         for i,p in ipairs(strips) do
             local a=i*pi/9+t*.18
-            local radius=(266+21*sin(i*7.9+t*2))*scale
+            local radius=(310+33*sin(i*7.9+t*2))*scale
             p.BackgroundColor3=i%3==0 and H("FFFFDC") or tint
-            place(p,cos(a)*radius,sin(a)*radius,(240+i%4*32)*scale,10+(i%3)*16,math.deg(a),light)
+            place(p,cos(a)*radius,sin(a)*radius,(326+i%4*43)*scale,10+(i%3)*16,math.deg(a),light)
         end
     end
 end
@@ -233,8 +233,54 @@ local function goldFountain(K,parent)
         end
     end
 end
+-- Film light on a wider canvas than the paper. These 48 elements are
+-- shared between ranks, allocated once, and never created for Normal.
+local function field(K,back)
+    local cells={}
+    for i=1,48 do cells[i]=tile(K,back,"FFFFFF") end
+    local function stroke(i,x,y,length,height,rotation,color,opacity)
+        local p=cells[i]
+        p.BackgroundColor3=type(color)=="string" and H(color) or color
+        place(p,x,y,length,height,rotation,opacity)
+    end
+    return function(stage,u,t,age,pose,flash)
+        local intensity=flash and 1 or .46
+        local dx,dy=pose.x,pose.y-6
+        if stage==2 then
+            -- Two octagonal apertures open in opposite directions and draw
+            -- faint bevels on the very edges of the screen.
+            for ring=0,1 do
+                local f=T.unit((age-.134-ring*.062)/.512)
+                local opening=1-(1-f)^3
+                local r=118+(372+ring*61)*opening
+                local opacity=sin(pi*f^.58)*intensity
+                for j=0,7 do
+                    local a=pi*(.125+j*.25)+(ring==0 and 1 or -1)*(.152+.54*opening)
+                    local x,y=r*1.46*cos(a),r*.78*sin(a)
+                    local vx,vy=-1.46*sin(a),.78*cos(a)
+                    local len=r*.82*math.sqrt(vx*vx+vy*vy)
+                    local rot=math.deg(math.atan2(vy,vx))
+                    local id=ring*16+j*2
+                    stroke(id+1,dx+x,dy+y,len,14-8*f,rot,ring==0 and "4EED90" or "FBDA56",opacity*.64)
+                    stroke(id+2,dx+x*.97,dy+y*.97,len*.76,3,rot,"E9FFBE",opacity)
+                end
+            end
+            for j=1,16 do
+                local v=T.unit((age-.152-j%4*.014)/.455)
+                local a=pi*j/8+.15-.21*v
+                local z=sin(pi*v^.68)
+                local radius=148+525*(1-(1-v)^2)
+                stroke(j+32,cos(a)*radius,sin(a)*radius,(50+j%3*41)*z,5+j%3*5,
+                    math.deg(a),j%2==0 and "FFED82" or "B3FF94",z*.78*intensity)
+            end
+        else
+            for _,p in ipairs(cells) do p.Visible=false end
+        end
+    end
+end
 return function(K,back,card,clock,options,play)
     local max=math.min(#clock.start,#ranks)
+    local wide=max>=2 and field(K,back)
     local sky=max>=6 and Anomaly(K,back,tile,place)
     local rays=max>=2 and spokes(K,back)
     local corners=max>=2 and brackets(K,back)
@@ -269,8 +315,8 @@ return function(K,back,card,clock,options,play)
             local wind=T.ease(age/.133)*(1-T.ease((age-.133)/.083))
             local launch=T.ease((age-.14)/.108)*(1-T.ease((age-.248)/.19))
             local rock=sin(pi*T.unit((age-.376)/.364))
-            result.size+=.174*launch-.132*wind-.047*rock
-            result.angle=-9*wind+10*launch-3.4*rock
+            result.size+=.206*launch-.159*wind-.047*rock
+            result.angle=-10*wind+11*launch-3.4*rock
             result.y=20*wind-34*launch+7*rock
             result.x=8*wind-7*launch+(options.shake and 6*hit or 0)
             result.depth=-.065*wind+.047*launch
@@ -379,7 +425,8 @@ return function(K,back,card,clock,options,play)
         end
         if u>=1 then result.titleScale=1 end
         result.ink=H(prev[2]):Lerp(tone,intro)
-        result.flare=options.flash and sparkle*.18 or 0
+        result.flare=options.flash and sparkle*(stage==2 and .065 or .11) or 0
+        wide(stage,u,t,age,result,options.flash)
         result.shade=stage==2 and .065*ramp or .065+.052*ramp
         if stage>=4 then result.shade=.117+.043*ramp end
         if stage>=5 then result.shade=.16+.063*ramp end

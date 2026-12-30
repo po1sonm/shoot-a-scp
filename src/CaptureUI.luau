@@ -198,6 +198,18 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         if quality then quality(show,bounds,scale.Scale) end
         local stage,phase=T.phase(clock,t)
         local fx=direct(t,stage,phase)
+        -- Reflect the first two pulses along the paper edge. Once the
+        -- metal extrusion arrives its own bevels take over.
+        if stage==2 or stage==3 then
+            local hot=T.ease(phase/.26)*(stage==3 and 1-T.ease((phase-.76)/.24) or 1)
+            paper.UIStroke.Color=H("252135"):Lerp(fx.ink,hot)
+            paper.UIStroke.Thickness=2+hot*(3+1.25*math.sin(phase*math.pi))
+            shadow.UIStroke.Color=H("141128"):Lerp(H("143930"),hot)
+        else
+            paper.UIStroke.Color=H("252135")
+            paper.UIStroke.Thickness=2
+            shadow.UIStroke.Color=H("141128")
+        end
         local home=T.ease((t-clock.finish+.54)/.34)
         dim.BackgroundTransparency=math.max(.04,1-.5*diceFade-.59*fold-.32*home-fx.shade)
         local flash=T.unit((t-T.shutter)/.18)
