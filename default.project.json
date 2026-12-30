@@ -31,6 +31,9 @@
         "$path": "src/Kit.luau"
       },
       "TrainingFX": { "$path": "src/TrainingFX.luau" },
+      "LocationArt": { "$path": "src/LocationArt.luau" },
+      "LocationClock": { "$path": "src/LocationClock.luau" },
+      "LocationAudio": { "$path": "src/LocationAudio.luau" },
       "AnomalyFeed": { "$path": "src/AnomalyFeed.luau" },
       "AnomalyHUD": { "$path": "src/AnomalyHUD.luau" },
       "Sight": {
@@ -97,6 +100,7 @@
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
+        "LocationFX": { "$path": "src/LocationFX.client.luau" },
         "Photo": {
           "$path": "src/Photo.client.luau"
         }

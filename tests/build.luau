@@ -1,6 +1,6 @@
 local rb=require("@lune/roblox")
 local fs=require("@lune/fs")
-local place=require("@lune/process").args[1] or "SCPPhoto_Stage1.rbxl"
+local place=require("@lune/process").args[1] or "SCPPhoto_EventVFX.rbxl"
 local dm=rb.deserializePlace(fs.readFile(place))
 local function normalize(s)
     return (s:gsub("^\239\187\191",""):gsub("\r",""):gsub("%s+$",""))
@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==30 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==34 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
