@@ -67,8 +67,8 @@ return function(screen,K,C,item,clock,options,play,skip)
     local rarity=C.rarity[info.rarity]
     local counter=title(K,pin,-411,778,82,"","FFFFFF","9FE7FF",64)
     local caption=K.label(pin,-405,-326,810,28,"",18,"E6F3FF")
-    local badge=title(K,pin,245,760,58,"NORMAL","FFFFFF","CDEAFF",58)
-    local stats=K.new(pin,"Frame",-390,318,780,92)
+    local badge=title(K,pin,286,760,52,"NORMAL","FFFFFF","CDEAFF",51)
+    local stats=K.new(pin,"Frame",-390,344,780,92)
     K.label(stats,0,0,780,40,info.key.."   "..info.name.."   ·   "..rarity[1],31,rarity[2])
     K.label(stats,0,43,780,47,"Luck ×"..item.mult.."     "..C.rateText(C.rate10(item)/10).."/с",36,"A4FF95")
     local quality=item.quality and require(script.Parent.QualityUI).create(root,K,item,options)
@@ -98,9 +98,8 @@ return function(screen,K,C,item,clock,options,play,skip)
             developed=true
             exit.TextLabel.Text="Дальше"
         end
-        local offset=show>=0 and 0 or 41
         badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,
-            offset+(fx.titleDrop or 0),fx.titleAngle)
+            fx.titleDrop or 0,fx.titleAngle)
         caption.Visible=t>=clock.transfer and exposure~=nil
         if not caption.Visible then counter(nil,0) return end
         local rolling=stage>1 and show<0
