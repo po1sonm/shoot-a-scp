@@ -22,7 +22,7 @@ local function strip(parent,color)
 end
 
 -- A connected column of light, owned entirely by the viewer's session.
-local function optics(rig,subject,center,span,clock,options)
+local function optics(rig,subject,center,span,clock,options,surface)
     local rays={}
     for i,layer in ipairs({
         {"86EAFF",1.52,.94},{"49DFFF",1.12,.87},{"54EDFF",.78,.70},
@@ -164,7 +164,7 @@ local function optics(rig,subject,center,span,clock,options)
             -- expanding ellipse crosses the ground underneath the frozen pose.
             local groundTime=T.unit((arrival-.07)/.83)
             local footprint=span*(.23+1.84*(1-(1-groundTime)^2))
-            local base=CF(center-V(0,span*.36,0))*CFrame.Angles(-math.pi/2,0,0)
+            local base=surface*CF(0,.018+span*.016,0)*CFrame.Angles(-math.pi/2,0,0)
             circle(ground,base,footprint,span*.031,-groundTime*.77,
                 math.sin(math.pi*groundTime^.55)*.76)
             for i,b in ipairs(shards) do
@@ -299,7 +299,6 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
     local up=right:Cross(direction)
     local side=right*(from.X>0 and -1 or 1)
     local endSide=right*(center.X>0 and -1 or 1)
-    local expose=optics(rig,subject,center,span,clock,options)
     -- Two trailing edges describe the rotation of the physical camera.
     -- Sample the actual pose curve, not a frame-rate-dependent particle trail.
     local traces={}
@@ -327,14 +326,24 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
     local floorParams=RaycastParams.new()
     floorParams.FilterType=Enum.RaycastFilterType.Include
     local map=workspace:FindFirstChild("Patrol")
-    floorParams.FilterDescendantsInstances=map and {map:FindFirstChild("Landscape") or map} or {}
+    local land=map and (map:FindFirstChild("Landscape") or map)
+    floorParams.FilterDescendantsInstances=land and {land} or {}
     local contact=workspace:Raycast(center+V(0,.25,0),V(0,-math.max(64,span*3),0),floorParams)
     local ground=contact and contact.Position or center-V(0,extent.Y*.5,0)
     local normal=contact and contact.Normal or Vector3.yAxis
+    -- Both lanes use non-queryable tiles centred on the foundation's top face.
+    -- A ray hits the foundation half a tile below the visible contact plane.
+    if land and contact and contact.Instance.Name=="Foundation" then
+        local tile=land:FindFirstChild("Tile",true)
+        if tile and tile:IsA("BasePart") and not tile.CanQuery then
+            ground+=normal*(tile.Size.Y*.5)
+        end
+    end
     local tangent=normal:Cross(-direction)
     if tangent.Magnitude<.001 then tangent=normal:Cross(Vector3.zAxis) end
     local lateral=tangent.Unit
     local base=CFrame.fromMatrix(ground,lateral,normal,lateral:Cross(normal))
+    local expose=optics(rig,subject,center,span,clock,options,base)
     local drawWorld=Frame.new(rig)
     drawWorld.base=base
     local stagePose=Stages(clock,options,play)
