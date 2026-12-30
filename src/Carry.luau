@@ -69,7 +69,7 @@ return function(gui,K,C,send,anchor,profile,sight,menu,close)
         local full=#p.pen>=cap
         put.Visible=not pending and not full and inside(p)==true
         hint.Visible=not put.Visible
-        hint.Text=if full then "Загон заполнен: "..cap.."/"..cap
+        hint.Text=if full then "Загон заполнен: "..cap.."/"..cap.."\nВ альбом → Забрать у таблички"
             elseif pending then "Размещение…" else "Войди в свой загон"
     end)
     return control

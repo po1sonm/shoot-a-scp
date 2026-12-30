@@ -57,15 +57,17 @@ for rarity=3,8 do
             local t={start=0,expires=13}
             local at,y,z=E.plan(t,rarity,6.5,function() return rnd end)
             local move={X=at,Y=y,Z=z}
-            local visible=false
-            for i=0,math.floor((lock-.03)*60) do
+            assert(lock==lens.focus and at<6.5+lock)
+            local visible,started=false,false
+            for i=0,math.ceil(E.tuning[rarity].attack*60)+4 do
                 local age=6.5+i/60
                 local x,depth=E.sample(age,13,1,81,rarity,move)
                 local baseline=E.sample(age,13,1,81,rarity)
                 local delta=math.abs(x/(6-depth)-baseline/87)/(2*math.tan(math.rad(34)))
+                if age<6.5+lock and delta>.001 then started=true end
                 if delta>.035 then visible=true end
             end
-            assert(visible,lens[1].." movement too late")
+            assert(started and visible,lens[1].." movement too late")
         end
     end
 end

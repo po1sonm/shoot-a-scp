@@ -93,6 +93,7 @@ local function session(interval,seed,onlyFirst,graded)
     local user=g.join(1)
     local token,sec,first,mid,late=0,0,nil,nil,nil
     local milestones={}
+    local canyon,drills=0,0
     local function shot(id,t)
         token+=1
         local duration=C.cameras[user.cam].focus
@@ -109,6 +110,8 @@ local function session(interval,seed,onlyFirst,graded)
             g.drill(1,true)
             for i=0,4 do shot(-1,sec+i*2) end
             g.drill(1,false)
+            drills+=5
+            if canyon==0 and C.zone(user)>1 then canyon=sec+10 end
         else
             local zone=C.zone(user)
             local kind=C.spawnKind(zone,math.random)
@@ -149,6 +152,7 @@ local function session(interval,seed,onlyFirst,graded)
             local before=user.cash
             assert(g.act(1,op,id,sec))
             assert(user.cash==before-cost)
+            if op=="dummy" then table.insert(milestones,("D%d=%ds"):format(user.dummy,sec)) end
             if op=="camera" then
                 table.insert(milestones,("%d:%ds @$%.1f/s"):format(id,sec,C.income(user)))
                 if onlyFirst then
@@ -162,7 +166,8 @@ local function session(interval,seed,onlyFirst,graded)
     end
     assert(first and mid and late and user.capacity==#C.pens and user.dummy==#C.dummy and C.level(user)==#C.skill)
     assert(first>=90 and first<=420 and first<mid and mid<late and sec>=2*3600 and sec<=6*3600,"pace outside active-play target")
-    print(interval,seed,table.concat(milestones," "),("total %.2fh"):format(sec/3600))
+    assert(canyon>0)
+    print(interval,seed,graded and "graded" or "base",table.concat(milestones," "),("canyon %ds drills %d total %.2fh"):format(canyon,drills,sec/3600))
     return sec
 end
 for i,interval in {14,24,36} do

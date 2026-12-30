@@ -165,7 +165,7 @@ local function shop()
         label(a,0,250,235,35,string.format("Фокус  %.2f с",c.focus),20)
         local detail=c.assist>0 and ("Помощь  "..math.round(c.assist*100).."%") or "Ручное наведение"
         if not owned and c.catches and p.serial<c.catches then
-            detail=("Сними SCP • %d / %d"):format(p.serial,c.catches)
+            detail=("%s · SCP %d/%d"):format(detail,p.serial,c.catches)
         end
         label(a,2,286,231,31,detail,17,"FFEF86")
         button(a,11,328,213,58,p.cam==i and "gray" or owned and "blue" or "lime",
@@ -219,9 +219,18 @@ local function shop()
     end)
     render()
     icon(window,"Coins",35,526,47)
-    label(window,94,526,220,51,C.money(p.cash),24,"87FF54",true)
-    label(window,323,519,401,65,"Колёсико • тяни влево и вправо",19)
-    label(window,731,519,254,65,"Дальность растёт\nу манекена",17,"FFD74D")
+    label(window,94,526,158,51,C.money(p.cash),24,"87FF54",true)
+    -- Leave the lower-right corner clear of F4 on narrow landscape screens.
+    local left,width=258,650
+    local from,to=C.cameras[p.cam],C.cameras[p.cam+1]
+    if to and Strip.revealed(p,p.cam+1) then
+        local price=if p.owned[tostring(p.cam+1)] then "Куплена" else C.money(to[2])
+        label(window,left,519,width,32,from[1].."  →  "..to[1].."    •    "..price,21,"FFEC86")
+        label(window,left,550,width,30,("Фокус %.2f → %.2f с  •  Кубики %d → %d  •  Помощь %d%% → %d%%"):format(
+            from.focus,to.focus,from[3],to[3],math.round(from.assist*100),math.round(to.assist*100)),18)
+    else
+        label(window,left,525,width,48,"Лучшая камера  •  Дальность растёт у манекена",20,"FFEC86")
+    end
 end
 local function index()
     win=K.window(center,1000,620,"Досье SCP",false,close)
@@ -285,33 +294,48 @@ local function training()
     label(win,300,109,245,40,"Навык "..C.level(p),27,"96EDFF")
     label(win,246,162,302,32,"Дальность  "..range,20)
     progress(win,247,205,300,36,f,points)
-    button(win,247,265,300,62,"lime","Тренировка • +"..C.dummy[p.dummy][1].." XP",function()
+    local nextSkill=C.skill[C.level(p)+1]
+    local perShot=C.dummy[p.dummy][1]
+    label(win,241,243,312,27,nextSkill and ("До повышения  "..(nextSkill[1]-p.xp).." XP") or "Максимальная дальность",17,"B8F4FF")
+    button(win,247,277,300,54,"lime","Тренировка • +"..perShot.." XP/кадр",function()
         if p.hand then notice("Убери SCP в альбом") return end
         close() send("practice",p.seat)
     end,21)
     local nextDummy=C.dummy[p.dummy+1]
-    label(win,244,339,306,39,nextDummy and "Дальше +"..nextDummy[1].." XP за кадр" or "Манекен улучшен полностью",18,"FFE678")
+    label(win,244,339,306,39,nextDummy and ("После улучшения "..nextDummy[1].." XP  (+"..(nextDummy[1]-perShot)..")") or "Манекен улучшен полностью",18,"FFE678")
     button(win,247,395,300,62,nextDummy and "gold" or "gray",nextDummy and "Улучшить "..C.money(C.dummy[p.dummy][2]) or "Максимум",function()
         if nextDummy then send("dummy",p.seat) end
     end)
 end
+local lowFirst=false
 local function garden()
     win=K.window(center,856,621,"Мой загон",false,close)
     local m=C.pens[p.capacity]
     icon(win,"Pen",19,91,55)
-    label(win,79,92,231,51,"В загоне  "..#p.pen.."/"..m[1],23)
-    label(win,310,92,252,51,"+"..C.rateText(C.income(p)).."/с",30,"98FF3F")
-    if #p.pen==m[1] then
-        label(win,544,88,292,32,#p.pen==8 and "8/8 — загон заполнен" or "Все места заняты",21,"FFD27A")
-        label(win,544,119,292,25,"Забери одного SCP в альбом",16)
+    local rows,weak,best=C.penView(p,lowFirst)
+    local full=#rows==m[1]
+    label(win,79,89,145,54,"Места "..#rows.."/"..m[1],22)
+    label(win,225,89,161,54,"+"..C.rateText(C.income(p)).."/с",24,"98FF3F")
+    button(win,391,95,148,42,"blue",lowFirst and "Доход ↑" or "Доход ↓",function()
+        lowFirst=not lowFirst open("Загон")
+    end,18)
+    if full then
+        local gain=C.improvement(best,weak)
+        label(win,544,88,296,29,gain and ("№"..weak.id.." → №"..best.id.."  "..gain) or "Загон заполнен",19,"FFD27A")
+        label(win,544,118,296,28,#p.bag>=C.capture.limit and "Сначала освободи место в альбоме" or "«Забрать» освободит место",16)
+    elseif best and not p.hand then
+        button(win,553,93,280,49,"lime","В руки  №"..best.id.."  ·  "..C.species[best.kind].name.."  "..C.rateText(C.rate10(best)/10).."/с",function()
+            send("carry",best.id)
+        end,16)
     end
     for i=1,8 do
         local x,y=17+(i-1)%4*208,154+math.floor((i-1)/4)*193
-        local v=p.pen[i]
+        local v=rows[i]
         if v then
             local b=box(win,x,y,198,181,"46405C","211C31")
             card(b,6,7,80,78,v.kind,v.mut)
-            label(b,90,10,104,43,C.species[v.kind].name,18)
+            label(b,88,4,106,22,(v.favorite and "★ " or "").."№"..v.id,15,"FFDD8B")
+            label(b,88,25,106,30,C.species[v.kind].name,17)
             label(b,90,55,104,42,C.rateText(C.rate10(v)/10).."/с",19,"8FFF56")
             QualityUI.instance(K,b,v.quality,C.bonusText(v))
             button(b,7,124,184,46,"red","Забрать",function() send("take",v.id) end,16)

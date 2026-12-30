@@ -17,9 +17,11 @@ local ray=part("Server.server","local function atDeck","local function validDril
 local Quality=require("../src/PhotoQuality")(C,require("../src/QualityConfig"))
 local tracking=part("Server.server","        for key in aim do","        if item then\n            local impact=")
 local make=luau.load([[
-return function(G,p,workspace,cam,input,clock,root)
+return function(G,p,workspace,cam,input,clock,root,latency,blocked)
     local os={clock=clock}
-    local pl={GetNetworkPing=function() return 0 end}
+    local pl={GetNetworkPing=function() return 2*latency end}
+    local occluded=blocked=="blocked"
+    local function visible() return not occluded end
     local training=false
     local uid,limit,blend=1,432,1
     local S={active=true}
@@ -32,8 +34,10 @@ return function(G,p,workspace,cam,input,clock,root)
 ]]..ray..[[
     local function send(op,id,aim)
         if op=="cancel" then result.cancelled=true G.cancel(1) return end
-        local now=clock()
+        if op=="finish" and blocked=="blockedFinish" then occluded=true end
+        local now=clock()+latency+(latency>0 and .003*math.sin(200*clock()) or 0)
 ]]..tracking..[[
+        if occluded then assert(not ok and not G.focus[1]) result.blocked=true return end
         assert(ok,msg)
         if op=="hold" then result.holds+=1 end
         if item then result.finish=now assert(item.quality and p.bestShots[tostring(item.kind)].score==item.quality.score) end
@@ -41,14 +45,15 @@ return function(G,p,workspace,cam,input,clock,root)
 ]]..sight..follow..[[
     return follow,result,checkSample
 end
-]],{environment={Quality=Quality,visible=function() return true end,C=C,Evasion=E,Vector2=rb.Vector2,Vector3=rb.Vector3,Color3=rb.Color3,
+]],{environment={Quality=Quality,C=C,Evasion=E,Vector2=rb.Vector2,Vector3=rb.Vector3,Color3=rb.Color3,
     Enum=rb.Enum,UDim2=rb.UDim2,task={delay=function() end}},injectGlobals=true})()
 local function signal()
     return {Connect=function(self,f) self.fire=f end}
 end
 local shy=rb.deserializeModel(fs.readFile("assets/SCP-096/Specimen.rbxm"))[1]
 local shySize=shy.PrimaryPart.Size
-local function trial(camId,kind,mode,bodyHeight)
+local function trial(camId,kind,mode,bodyHeight,hz,touch,latency)
+    hz=hz or 60
     local tone=C.species[kind].rarity
     local G=gameNew(C,math.random)
     local p=G.join(1)
@@ -73,12 +78,12 @@ local function trial(camId,kind,mode,bodyHeight)
     end
     local input={InputBegan=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
     local root={Position=rb.Vector3.new(0,11,4),Parent={FindFirstChild=function() return true end}}
-    local follow,result,validate=make(G,p,world,cam,input,clock,root)
-    local mouse={UserInputType=rb.Enum.UserInputType.MouseButton1}
+    local follow,result,validate=make(G,p,world,cam,input,clock,root,latency or 0,mode)
+    local mouse={UserInputType=if touch then rb.Enum.UserInputType.Touch else rb.Enum.UserInputType.MouseButton1}
     input.InputBegan.fire(mouse,false)
     local peak,stationary=0,nil
-    for frame=0,95 do
-        now=6.5+frame/60
+    for frame=0,hz*2 do
+        now=6.5+frame/hz
         local x,z=E.sample(now,13,1,m.Depth,tone,m.Dodge)
         local x0,z0=E.sample(now,13,1,m.Depth,tone)
         local y=if kind==13 then shySize.Y/2 else 3
@@ -91,34 +96,64 @@ local function trial(camId,kind,mode,bodyHeight)
         if frame==0 and kind==13 then
             local good={origin=eye,direction=cam:ViewportPointToRay(aim.X,aim.Y).Direction}
             local miss={origin=eye,direction=cam:ViewportPointToRay(aim.X+150,aim.Y).Direction}
-            assert(validate(p,t,good,root),"SCP-096 ray along body rejected")
-            assert(not validate(p,t,miss,root),"SCP-096 near miss wrongly accepted")
+            assert(validate(p,t,good,root,now,1,true),"SCP-096 ray along body rejected")
+            assert(not validate(p,t,miss,root,now,1,true),"SCP-096 near miss wrongly accepted")
+        end
+        if frame==0 and kind==1 then
+            local edge=cam.ViewportSize.Y*C.focusRadius(point.Z,false)
+            local outside={origin=eye,direction=cam:ViewportPointToRay(aim.X+edge+2,aim.Y).Direction}
+            assert(not validate(p,t,outside,root,now,1,true),"finish outside the viewfinder")
         end
         stationary=stationary or aim
         if mode=="fixed" then aim=stationary end
-        if mode=="recover" and frame>=8 and frame<12 then aim+=V(80,0) end
+        if mode=="recover" and frame/hz>=.04 and frame/hz<.15 then aim+=V(120,0) end
+        if mode=="lost" and frame/hz>=.04 then aim+=V(120,0) end
         follow(aim)
-        if frame==0 and tone>=3 then assert(m.Dodge and m.Dodge.X<6.56) end
+        if mode=="blockedFinish" and result.blocked then
+            assert(result.holds>0 and p.serial==0 and G.live[1] and not next(p.bestShots))
+            return
+        end
+        if mode=="blocked" then
+            assert(result.blocked and p.serial==0 and not m.Dodge)
+            return
+        end
+        if frame==0 and tone>=3 then assert(m.Dodge and m.Dodge.X<6.56+(latency or 0)) end
         if result.finish or result.cancelled then break end
     end
+    assert(mode~="blockedFinish","an occluded shutter was not rejected")
     input.InputEnded.fire(mouse)
     if tone<3 then assert(not m.Dodge and peak==0) end
-    if mode=="fixed" then
+    if mode=="fixed" or mode=="lost" then
         assert(result.cancelled and not result.finish and p.serial==0)
     else
         assert(result.finish and result.holds>=1 and p.serial==1 and not G.live[1])
-        if tone>=3 then assert(peak>30) end
+        if tone>=3 then
+            -- A delayed 120 ms lens can close just as the first step reaches the client.
+            if latency then assert(peak>0 and result.finish>=6.5+latency+C.cameras[camId].focus-.004)
+            else assert(peak>(C.cameras[camId].focus>=.36 and 30 or 2),tostring(peak)) end
+        end
         if mode=="recover" then assert(result.finish>=6.5+E.focus(C.cameras[camId].focus,tone,6.5)+.06) end
     end
     return math.round(peak)
 end
-for _,cam in {1,3,7,10} do
+for cam=1,10 do
     local peaks={}
     for _,kind in {1,4,6,8,13,16} do
         table.insert(peaks,trial(cam,kind,"track"))
-        if kind>=6 then trial(cam,kind,"recover") end
+        trial(cam,kind,"recover")
+        trial(cam,kind,"lost")
     end
-    trial(cam,16,"fixed")
+    trial(cam,6,"blocked")
+    trial(cam,6,"blockedFinish")
+    for _,lag in {.035,.055} do
+        trial(cam,6,"recover",0,30,false,lag)
+        trial(cam,13,"track",-.8,60,true,lag)
+    end
+    if C.cameras[cam].focus>=.36 then trial(cam,16,"fixed") end
+    for _,hz in {20,30,60,120} do
+        trial(cam,6,"recover",0,hz,true)
+        trial(cam,13,"track",.85,hz,false)
+    end
     print("Camera",cam,"peak pixels vs straight path",table.concat(peaks,","))
 end
 for _,cam in {1,10} do

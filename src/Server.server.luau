@@ -473,16 +473,32 @@ local function bodyPoint(t,delta,d)
     end
     return delta
 end
-local function checkSample(p,t,sample,root)
+-- Project onto the same plane and aperture as Sight, independent of resolution.
+local forward=Vector3.new(0,-C.optics.tilt,-1).Unit
+local aperture=2*math.tan(math.rad(C.optics.fov)*.5)
+local function inFrame(point,d,slack)
+    local depth=point:Dot(forward)
+    if depth<=0 then return false end
+    local offset=point-d*(depth/d:Dot(forward))
+    return offset.Magnitude<=depth*aperture*C.focusRadius(depth,false)+slack
+end
+local function checkSample(p,t,sample,root,stamp,id,finish)
     if not t or not atDeck(root.Position) or not root.Parent:FindFirstChild("Camera") then return false end
     local o,d=sample.origin,sample.direction
     if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
     if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
         and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
+    d=d.Unit
     local delta=bodyPoint(t,t.model.PrimaryPart.Position-o,d)
-    local along=delta:Dot(d)
-    local r=math.min(11,along*C.radius*1.35)
-    return along>0 and (delta-d*along).Magnitude<=r+1.7,delta
+    -- Bounded server rewind follows Wild. Slack absorbs movement between samples
+    -- but can never validate the shutter outside both projected frames.
+    local u,v=Evasion.sample(stamp-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
+    local y=if t.doctor then t.model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(stamp*5+id))*.7
+    local view=bodyPoint(t,Vector3.new(u,y,v)-o,d)
+    local slack=if finish then 0 else C.optics.sampleSlack
+    if not inFrame(delta,d,slack) and not inFrame(view,d,slack) then return false end
+    if not visible(o,delta) or (finish and not visible(o,view)) then return false end
+    return true,view
 end
 local function validDrill(p,root)
     local pen=world.Pens["Pen"..p.seat]
@@ -590,22 +606,23 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         if not G.training[uid] and not G.focus[uid] and type(id)=="number" and aim==nil then terminal(pl,p,op,id) end
         return
     end
-    if op=="begin" or op=="hold" or op=="finish" then
+    if op=="begin" or op=="hold" or op=="finish" or op=="lost" then
         if type(aim)~="table" or type(id)~="number" or id%1~=0 then G.cancel(uid) return end
         for key in aim do
             if key~="origin" and key~="direction" and key~="token" then G.cancel(uid) return end
         end
         local t=G.live[id]
-        local valid,delta
+        local valid,view
         local attempt=G.focus[uid]
-        if G.training[uid] then valid=drillSample(p,aim,root)
-        else valid,delta=checkSample(p,t,aim,root) end
+        if op=="lost" then
+            valid=false -- A loss can only suspend an existing lock.
+        elseif G.training[uid] then valid=drillSample(p,aim,root)
+        else
+            valid,view=checkSample(p,t,aim,root,Quality.viewTime(now,pl:GetNetworkPing()),id,op=="finish")
+        end
         local ok,msg,item,drilled=G.track(uid,op,id,now,aim.token,valid)
         if ok and t and (op=="begin" or op=="hold") and Evasion.tuning[t.rarity] then
             local at,dx,dz=Evasion.plan(t,t.rarity,now,dodgeRoll)
-            if op=="begin" then
-                G.focus[uid].required=Evasion.focus(C.cameras[p.cam].focus,t.rarity,t.expires-now,t.evadeUntil-now)
-            end
             if at then
                 t.move=Vector3.new(at,dx,dz)
                 if not t.model:GetAttribute("DodgeUntil") then t.model:SetAttribute("DodgeUntil",t.evadeUntil) end
@@ -613,18 +630,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             end
         end
         local record
-        if ok and t and delta then
+        if ok and op=="lost" then
+            local q=attempt.quality
+            if q then Quality.observe(attempt,now,q.x,q.y,0,false) end
+        elseif ok and t and view then
             local f=G.focus[uid] or attempt
-            local clear=visible(aim.origin,delta)
-            -- Score the rendered trajectory, not the last 50 ms server transform.
-            -- Hit validation, occlusion and capture above still use the authoritative target.
-            local stamp=Quality.viewTime(now,pl:GetNetworkPing())
-            local u,v=Evasion.sample(stamp-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
-            local yAt=if t.doctor then t.model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(stamp*5+id))*.7
-            local view=bodyPoint(t,Vector3.new(u,yAt,v)-aim.origin,aim.direction.Unit)
             local x,y,composition=Quality.measure(t.model.PrimaryPart,view,aim.direction.Unit,t.kind==6)
-            Quality.observe(f,now,x,y,composition,clear)
-            if item then record=Quality.finish(p,f,item,view.Magnitude,clear) end
+            Quality.observe(f,now,x,y,composition,valid)
+            if item then record=Quality.finish(p,f,item,view.Magnitude,valid) end
         end
         if item then
             local impact=t.model:GetPivot()
@@ -743,7 +756,7 @@ while task.wait(.05) do
     end
     for _,pl in Players:GetPlayers() do pose(pl) end
     for uid,f in G.focus do
-        if f.id>0 and (now-f.last>C.capture.gap or not G.live[f.id] or now>=G.live[f.id].expires) then
+        if f.id>0 and (now-f.last>C.capture.gap or (f.lost and now-f.lost>C.capture.recovery) or not G.live[f.id] or now>=G.live[f.id].expires) then
             G.cancel(uid)
         end
     end
