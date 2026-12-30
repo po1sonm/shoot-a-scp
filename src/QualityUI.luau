@@ -3,12 +3,49 @@ local UI={}
 local colors={C="C4CEDD",B="5AD4FF",A="CD9AFF",S="FFDA57"}
 local names={"Композиция","Фокус","Дистанция"}
 local fields={"composition","focus","distance"}
+local tips={"Цель ближе к центру","Плавнее веди цель","Подбери дистанцию"}
+local nextRank={C="B",B="A",A="S"}
+
+-- Only species records belong in the dossier. Never infer a grade for legacy items.
+function UI.record(p,i)
+    local key=tostring(i)
+    if p.seen[key] and p.bestShots then return p.bestShots[key] end
+end
+function UI.perfect(p,species)
+    local n=0
+    for i in ipairs(species) do
+        local q=UI.record(p,i)
+        if q and q.rank=="S" then n+=1 end
+    end
+    return n
+end
+function UI.hint(q)
+    if not q then return "Сними SCP ещё раз" end
+    if q.rank=="S" then return "Идеальный кадр" end
+    local low
+    for i,field in fields do
+        if type(q[field])~="number" then return "Улучши результат" end
+        if not low or q[field]<q[fields[low]] then low=i end
+    end
+    return "До "..nextRank[q.rank].." • "..tips[low]
+end
+function UI.badge(K,b,q)
+    local tint=q and colors[q.rank] or "CFD1E2"
+    local tag=K.panel(b,5,32,31,31,"282640","19172B",9,tint,true)
+    tag.Name="PhotoRank"
+    K.label(tag,0,0,31,31,q and q.rank or "–",23,tint)
+end
+function UI.instance(K,parent,q)
+    local text=if q then "Класс снимка: "..q.rank.." · "..q.score.."/100" else "Нет оценки"
+    K.label(parent,4,106,190,27,text,17,q and colors[q.rank] or "CFD1E2")
+end
 function UI.best(K,parent,q)
     local tint=q and colors[q.rank] or "CFD1E2"
-    local row=K.panel(parent,10,224,248,43,"282640","19172B",11,tint,true)
+    local row=K.panel(parent,10,213,248,67,"282640","19172B",11,tint,true)
     row.Name="BestShot"
-    K.label(row,5,4,91,35,"Рекорд",18,"EEEEFF")
-    K.label(row,97,4,145,35,q and (q.rank.."  "..q.score.."/100") or "Нет оценки",22,tint)
+    K.label(row,5,2,91,34,"Рекорд",18,"EEEEFF")
+    K.label(row,97,2,145,34,q and (q.rank.."  "..q.score.."/100") or "Нет оценки",22,tint)
+    K.label(row,4,36,240,26,UI.hint(q),17,q and q.rank=="S" and tint or "EEEEFF")
 end
 
 -- Keep clear of the centre frame (including metal trim), the counters and Next.
@@ -46,7 +83,7 @@ function UI.create(root,K,item,options)
         local fill=K.panel(track,0,0,244,6,tint,nil,3,false,true)
         bars[i]=fill
     end
-    local text=if item.newRecord then "НОВЫЙ РЕКОРД" elseif q.rank=="S" then "ИДЕАЛЬНЫЙ КАДР" else "ОЦЕНКА СНИМКА"
+    local text=if item.newRecord then "Новый личный рекорд!" elseif q.rank=="S" then "ИДЕАЛЬНЫЙ КАДР" else "ОЦЕНКА СНИМКА"
     K.label(panel,9,189,262,26,text,19,item.newRecord and "FFDA57" or "D7DBFF").Name="Record"
     local glints={}
     if q.rank=="S" and options.flash then

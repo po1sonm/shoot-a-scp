@@ -2,7 +2,7 @@
 local T = {
     release = .54, catch = 1.30, shutter = 1.50, roll = 1.64,
     firstStop = 2.70, stagger = .04, orbit = .84, flight = 1.16,
-    hold = 1, collapse = .67, develop = .53, wobble = .34, readout = 1.32,
+    hold = 1, collapse = .67, develop = .53, wobble = .34, readout = 2.07,
     -- time, local XYZ, unwrapped pitch/yaw/roll in degrees
     poses = {
         {0,     0,    0,    0,    0,   0,   0},

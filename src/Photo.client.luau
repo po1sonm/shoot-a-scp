@@ -3,6 +3,7 @@ local pl=game:GetService("Players").LocalPlayer
 local C=require(R:WaitForChild("Catalog"))
 local A=require(R:WaitForChild("Models"))
 local K=require(R:WaitForChild("Kit"))
+local QualityUI=require(R:WaitForChild("QualityUI"))
 local remote=R:WaitForChild("Action")
 local cam=workspace.CurrentCamera
 local gui=Instance.new("ScreenGui")
@@ -26,7 +27,7 @@ local function anchor(x,y)
     return frame
 end
 
-local left,right,cash,top,hot=anchor(0,.5),anchor(1,.5),anchor(0,1),anchor(1,0),anchor(.5,1)
+local left,cash,top,hot=anchor(0,.5),anchor(0,1),anchor(1,0),anchor(.5,1)
 local center,tip=anchor(.5,.5),anchor(.5,0)
 center.ZIndex=8 tip.ZIndex=10
 local p,win,page,sight
@@ -54,7 +55,7 @@ if game:GetService("UserInputService").TouchEnabled then
     layout()
 end
 local function hud(show)
-    for _,v in {left,right,top,hot,cash} do v.Visible=show end
+    for _,v in {left,top,hot,cash} do v.Visible=show end
 end
 local function close()
     if win then win:Destroy() end
@@ -69,7 +70,7 @@ local function progress(parent,x,y,w,h,f,txt)
 end
 local function rarity(i) return C.rarity[C.species[i].rarity] end
 local function card(parent,x,y,w,h,i,mut,hidden)
-    local col=rarity(i)[2]
+    local col=hidden and "524F63" or rarity(i)[2]
     local b=box(parent,x,y,w,h,col,Color3.fromHex(col):Lerp(Color3.fromHex("241451"),.36):ToHex(),15,"555266")
     preview(b,A.creature(i,mut or 1),0,0,w,h,hidden)
     return b
@@ -222,7 +223,7 @@ local function shop()
     label(window,731,519,254,65,"Дальность растёт\nу манекена",17,"FFD74D")
 end
 local function index()
-    win=K.window(center,1000,620,"Индекс SCP",false,close)
+    win=K.window(center,1000,620,"Досье SCP",false,close)
     label(win,16,98,694,49,C.zones[zone][1].."  •  "..C.count(p,zone).."/8",27)
     local n=C.count(p,zone)
     for z,def in C.zones do
@@ -230,88 +231,121 @@ local function index()
         preview(a,A.biome(z),6,24,134,111)
         label(a,3,4,140,32,def[1],17)
         label(a,0,118,146,35,C.count(p,z).."/8",24)
-        K.hit(a,function() zone=z selected=(z-1)*8+1 open("Индекс") end)
+        K.hit(a,function() zone=z selected=(z-1)*8+1 open("Досье SCP") end)
     end
     local j=0
     for i,s in C.species do
         local seen=p.seen[tostring(i)]
         if s.zone~=zone then continue end
         local b=card(win,177+(j%4)*133,166+math.floor(j/4)*147,122,134,i,1,not seen)
+        if seen then QualityUI.badge(K,b,QualityUI.record(p,i)) end
         if selected==i then b.UIStroke.Color=Color3.new(1,1,1) b.UIStroke.Thickness=3 end
         label(b,2,2,118,27,seen and s.name or "???",18)
         label(b,1,107,120,24,seen and rarity(i)[1] or "???",16)
-        K.hit(b,function() selected=i open("Индекс") end)
+        K.hit(b,function() selected=i open("Досье SCP") end)
         j+=1
     end
     if j==0 then label(win,182,201,510,125,"Пока нет снимков",28) end
-    progress(win,177,463,521,31,n/8,n.."/8")
-    progress(win,16,535,681,59,C.count(p)/16,"Открыто  "..C.count(p).."/16")
-    icon(win,"Index",29,525,71)
-    local detail=box(win,716,98,268,278,"383544","131019",17,"484554")
+    local total=#C.species
+    local perfect=QualityUI.perfect(p,C.species)
+    progress(win,177,462,521,38,C.count(p)/total,"Открыто видов  "..C.count(p).."/"..total)
+    local mastery=box(win,16,517,682,77,"4C3A6B","211934",16,"FFD55D")
+    icon(mastery,"Index",12,5,65)
+    label(mastery,80,5,323,66,"Класс S  •  "..perfect.."/"..total,30,"FFDA57")
+    label(mastery,405,5,266,66,perfect==total and "Коллекция собрана!" or "Сними каждый вид на S",19)
+    local detail=box(win,716,98,268,291,"383544","131019",17,"484554")
     local known=p.seen[tostring(selected)]
-    card(detail,8,8,252,144,selected,1,not known)
-    label(detail,0,152,268,40,known and C.species[selected].name or "???",30)
-    label(detail,0,191,268,28,known and (rarity(selected)[1].."  •  "..C.money(C.species[selected].rate).."/с ×1") or "???",20,known and rarity(selected)[2] or "A5A4B5")
+    card(detail,8,8,252,133,selected,1,not known)
+    label(detail,0,141,268,40,known and C.species[selected].name or "???",30)
+    label(detail,0,181,268,28,known and (rarity(selected)[1].."  •  "..C.money(C.species[selected].rate).."/с ×1") or "???",20,known and rarity(selected)[2] or "A5A4B5")
     if known then
-        require(R.QualityUI).best(K,detail,p.bestShots and p.bestShots[tostring(selected)])
+        QualityUI.best(K,detail,QualityUI.record(p,selected))
+    else
+        label(detail,8,220,252,48,"Поймай SCP, чтобы открыть",18,"CFD1E2")
     end
-    local bonus=box(win,716,389,268,205,"373641","15121B",17,"484554")
+    local bonus=box(win,716,401,268,193,"373641","15121B",17,"484554")
     icon(bonus,"Coins",12,11,82)
     label(bonus,108,11,151,37,"За зону",21)
     label(bonus,106,48,151,45,"+"..C.money(zone*C.zoneReward),31,"8EFF61")
     label(bonus,0,92,268,35,C.zones[zone][1],23)
     local claimed=p.claimed[tostring(zone)]
-    button(bonus,10,131,248,64,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
+    button(bonus,10,127,248,56,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
 end
 local petList=require(R:WaitForChild("Pets"))(K,C,card,send,notice,function(name) open(name) end)
 local penPage=1
-local function garden()
-    win=K.window(center,835,577,"Мой загон",false,close)
-    local a=box(win,16,99,280,459,"48BDFF","4634A4")
-    label(a,0,5,280,43,"Манекен  "..p.dummy,27)
-    preview(a,A.dummy(p.dummy),0,44,280,153)
+local function training()
+    win=K.window(center,566,478,"Манекен",false,close)
+    local a=box(win,16,99,212,358,"48BDFF","4634A4")
+    label(a,6,9,200,40,"Уровень "..p.dummy,26)
+    preview(a,A.dummy(p.dummy),4,56,204,240)
+    label(a,5,302,202,40,C.effects[C.effect(p)],21,"FFE678")
     local range,points,f=C.skillText(p)
-    label(a,5,193,270,34,range,22)
-    progress(a,15,230,250,36,f,points)
-    button(a,12,280,256,62,"lime","Тренировка • +"..C.dummy[p.dummy][1].." XP",function()
+    icon(win,"XP",247,106,52)
+    label(win,300,109,245,40,"Навык "..C.level(p),27,"96EDFF")
+    label(win,246,162,302,32,"Дальность  "..range,20)
+    progress(win,247,205,300,36,f,points)
+    button(win,247,265,300,62,"lime","Тренировка • +"..C.dummy[p.dummy][1].." XP",function()
         if p.hand then notice("Убери SCP в альбом") return end
         close() send("practice",p.seat)
-    end,18)
+    end,21)
     local nextDummy=C.dummy[p.dummy+1]
-    label(a,8,343,264,34,nextDummy and "Дальше +"..nextDummy[1].." XP за кадр" or "Навык на практике",17,"FFE678")
-    button(a,12,380,256,61,"gold",p.dummy==#C.dummy and "Максимум" or "Улучшить "..C.money(C.dummy[p.dummy][2]),function() send("dummy",p.seat) end)
+    label(win,244,339,306,39,nextDummy and "Дальше +"..nextDummy[1].." XP за кадр" or "Манекен улучшен полностью",18,"FFE678")
+    button(win,247,395,300,62,nextDummy and "gold" or "gray",nextDummy and "Улучшить "..C.money(C.dummy[p.dummy][2]) or "Максимум",function()
+        if nextDummy then send("dummy",p.seat) end
+    end)
+end
+local function garden()
+    win=K.window(center,856,621,"Мой загон",false,close)
     local m=C.pens[p.capacity]
-    label(win,310,97,501,48,#p.pen.." / "..m[1].."     +"..C.money(C.income(p)).."/с",32,"98FF3F")
+    icon(win,"Pen",19,91,55)
+    label(win,79,92,231,51,"Свободно "..(m[1]-#p.pen).." / "..m[1],23)
+    label(win,310,92,252,51,"+"..C.money(C.income(p)).."/с",30,"98FF3F")
     local pages=math.ceil(m[1]/8)
     penPage=math.min(penPage,pages)
     if pages>1 then
-        button(win,316,96,65,46,"blue","‹",function() penPage=(penPage-2)%pages+1 open("Загон") end)
-        button(win,742,96,65,46,"blue","›",function() penPage=penPage%pages+1 open("Загон") end)
+        button(win,601,96,60,44,"blue","‹",function() penPage=(penPage-2)%pages+1 open("Загон") end)
+        label(win,665,96,104,44,penPage.." / "..pages,22)
+        button(win,773,96,60,44,"blue","›",function() penPage=penPage%pages+1 open("Загон") end)
     end
     for j=1,8 do
         local i=j+8*(penPage-1)
-        local x,y=316+(j-1)%4*126,157+math.floor((j-1)/4)*154
+        local x,y=17+(j-1)%4*208,154+math.floor((j-1)/4)*193
         local v
         for _,pet in p.pen do if pet.slot==i then v=pet break end end
         if v then
-            local b=card(win,x,y,115,137,v.kind,v.mut)
-            label(b,0,0,115,32,C.money(v.rate).."/с",18,"8FFF56")
-            button(b,5,99,105,33,"red","Забрать",function() send("take",v.id) end,16)
+            local b=box(win,x,y,198,181,"46405C","211C31")
+            card(b,6,7,80,93,v.kind,v.mut)
+            label(b,90,10,104,43,C.species[v.kind].name,18)
+            label(b,90,55,104,42,C.money(v.rate).."/с",19,"8FFF56")
+            QualityUI.instance(K,b,v.quality)
+            button(b,7,137,184,37,"red","Забрать",function() send("take",v.id) end,18)
         else
-            local b=box(win,x,y,115,137,"524F63","262435")
-            label(b,0,0,115,137,i>m[1] and "×" or "+",50,i>m[1] and "827F98" or "ADFF61")
-            K.hit(b,function() if i>m[1] then notice("Нажми «Расширить»") elseif p.hand then close() send("home") else open("Альбом") end end)
+            local locked=i>m[1]
+            local b=box(win,x,y,198,181,"524F63","262435")
+            label(b,0,28,198,77,locked and "×" or "+",50,locked and "827F98" or "ADFF61")
+            label(b,5,108,188,42,locked and "Закрыто" or "Из альбома",20)
+            K.hit(b,function() if locked then notice("Нажми «Расширить»") else open("Альбом") end end)
         end
     end
-    button(win,316,479,256,64,"gold",p.capacity==#C.pens and "Максимум" or "Расширить "..C.money(m[2]),function() send("capacity",p.seat) end)
-    button(win,588,479,219,64,"blue","К загону",function() close() send("home") end)
+    local more=p.capacity<#C.pens
+    button(win,17,544,350,60,more and "gold" or "gray",more and "Расширить "..C.money(m[2]) or "Максимум",function()
+        if more then send("capacity",p.seat) end
+    end)
+    button(win,380,544,218,60,"blue","Питомцы",function() open("Альбом") end)
+    button(win,611,544,228,60,"blue","К загону",function() close() send("home") end)
 end
 function open(name)
     if not p or sight.active or sight.busy then return end
     if win then win:Destroy() end
     hud(false) cash.Visible=false page=name
     if name=="Камеры" then shop()
-    elseif name=="Индекс" then index()
+    elseif name=="Магазин" then
+        win=K.window(center,568,321,"Магазин — скоро",false,close)
+        icon(win,"Shop",232,98,104)
+        label(win,18,211,532,45,"Раздел в разработке",30,"FFE678")
+        label(win,18,262,532,39,"Камеры — у Миры в лавке «Камеры»",20,"B6EAFF")
+    elseif name=="Манекен" then training()
+    elseif name=="Досье SCP" then index()
     elseif name=="Альбом" then win=K.window(center,920,644,"Питомцы и продажа",true,close) petList(win,p,slot) slot=nil
     elseif name=="Загон" then garden()
     else
@@ -325,16 +359,13 @@ function open(name)
         button(win,335,342,306,65,p.quest==2 and "gray" or "lime",({"Принять","Забрать","Выполнено"})[p.quest+1],function() send("quest") end)
     end
 end
-for i,t in {{"Sell","Питомцы","Альбом"},{"Shop","Магазин","Камеры"},{"Index","Индекс","Индекс"}} do
+for i,t in {{"Sell","Питомцы","Альбом"},{"Shop","Магазин","Магазин"},{"Index","Досье SCP","Досье SCP"}} do
     local a=box(left,13,(i-2)*77-30,68,68,"524B64","1D1824",13)
     a.Name=t[1] a.BackgroundTransparency=.24
     icon(a,t[1],3,-5,62)
-    label(a,-4,46,76,25,t[2],16)
+    label(a,-8,46,90,25,t[2],16)
     K.hit(a,function() open(t[3]) end)
 end
-local pen=button(right,-74,-32,60,60,"gold","",function() open("Загон") end)
-icon(pen,"Pen",4,4,52)
-pen.Name="Garden"
 local quest=button(top,-198,15,175,48,"purple","     Задание",function() open("Задание") end,21)
 quest.Name="Quest"
 icon(quest,"Quest",-18,-7,59)
@@ -354,7 +385,7 @@ local function bar()
     end
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
-require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,open)
+require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
 for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"sound","Звук"}}) do
     local key=setting[1]
     local function title(change)

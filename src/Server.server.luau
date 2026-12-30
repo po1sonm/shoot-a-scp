@@ -109,7 +109,7 @@ end
 local function prompt(part,text,fn)
     local q=Instance.new("ProximityPrompt")
     q.ActionText=text
-    q.MaxActivationDistance=if part.Name=="Torso" then 9 else 7
+    q.MaxActivationDistance=if part.Name=="Torso" then 5 else 7
     q:SetAttribute("Station",true)
     q.RequiresLineOfSight=false
     q.Parent=part
@@ -126,14 +126,22 @@ prompt(world.Market.Seller,"Продать SCP",function(pl) state(pl,nil,nil,"�
 prompt(world.Kiosk.Shop,"Выбрать камеру",function(pl) state(pl,nil,nil,"Камеры") end)
 tag(world.Scout.Hunter,"Рэй  •  Следопыт")
 prompt(world.Scout.Hunter,"Задание",function(pl) state(pl,nil,nil,"Задание") end)
+local function atStation(p,root,sign)
+    local part=world.Pens["Pen"..p.seat][sign]
+    local station=part:FindFirstChildOfClass("ProximityPrompt")
+    return root and station and (root.Position-part.Position).Magnitude<=station.MaxActivationDistance+1
+end
 for i,pen in world.Pens:GetChildren() do
     local plate=ownerTag(pen.Owner)
     owners[pen.Name]=plate
     updateOwnerTag(plate,nil,nil)
-    for _,sign in {pen.PenSign,pen.DummySign} do
-        prompt(sign,"Улучшения",function(pl)
+    for sign,menu in {PenSign="Загон",DummySign="Манекен"} do
+        prompt(pen[sign],menu=="Загон" and "Управлять загоном" or "Меню манекена",function(pl)
             local p=G.profiles[pl.UserId]
-            if p and "Pen"..p.seat==pen.Name then state(pl,nil,nil,"Загон") end
+            local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+            if p and not p.hand and not G.training[pl.UserId] and "Pen"..p.seat==pen.Name and atStation(p,root,sign) then
+                state(pl,nil,nil,menu)
+            end
         end)
     end
 end
@@ -582,6 +590,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
     end
     if now-(last[pl] or 0)<.08 or op=="photo" or G.training[uid] then return end
     last[pl]=now
+    if (op=="practice" or op=="dummy") and not atStation(p,root,"DummySign") then
+        state(pl,"Подойди к табличке своего манекена")
+        return
+    end
+    if (op=="take" or op=="capacity") and not atStation(p,root,"PenSign") then
+        state(pl,"Подойди к табличке своего загона")
+        return
+    end
     if op=="practice" then
         if id~=p.seat or p.hand then state(pl,"Сначала освободи руки") return end
         practice(pl,p,true)

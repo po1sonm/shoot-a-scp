@@ -69,6 +69,22 @@ old.bestShots=nil old.seen["1"]=true old.cash="1000000000000000000000001"
 local legacy=G.join(1,serde.decode("json",serde.encode("json",old)))
 assert(legacy.seen["1"] and not legacy.bestShots["1"] and legacy.cam==10 and legacy.cash==old.cash)
 local ui=compiler.load(fs.readFile("src/QualityUI.luau"),{environment={},injectGlobals=true})()
+-- A repeat and a weaker shot cannot downgrade the species or borrow its S.
+local dossier={seen={["1"]=true,["2"]=true},bestShots={["1"]=ideal,["3"]=ideal}}
+assert(ui.perfect(dossier,C.species)==1 and ui.record(dossier,1)==ideal)
+assert(not ui.record(dossier,3) and not ui.record(dossier,2))
+assert(ui.perfect(legacy,C.species)==0 and not ui.record(legacy,1))
+assert(ui.hint(ideal)=="Идеальный кадр" and ui.hint(nil)=="Сними SCP ещё раз")
+for i,tip in {"центру","веди","дистанцию"} do
+    local q=Q.result(i==1 and 20 or 80,i==2 and 20 or 80,i==3 and 20 or 80)
+    assert(ui.hint(q):find(tip,1,true))
+end
+local caption
+local kit={label=function(_,_,_,_,_,value) caption=value end}
+ui.instance(kit,{},saved.bag[1].quality)
+assert(caption=="Класс снимка: "..weak.rank.." · "..weak.score.."/100")
+ui.instance(kit,{},nil)
+assert(caption=="Нет оценки")
 for _,size in {{320,568},{360,640},{390,844},{640,360},{844,390},{1280,720},{1029,645},{768,1024},{1920,1080}} do
     local w,h=size[1],size[2]
     local scale=math.clamp(math.min(h/897,w/984),.2,2.3)

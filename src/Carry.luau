@@ -1,5 +1,5 @@
 -- Local markers are hints only. The server repeats all slot and distance checks.
-return function(gui,K,C,send,anchor,profile,sight,menu,open)
+return function(gui,K,C,send,anchor,profile,sight,menu,close)
     local pl=game.Players.LocalPlayer
     local input=game:GetService("UserInputService")
     local run=game:GetService("RunService")
@@ -13,7 +13,7 @@ return function(gui,K,C,send,anchor,profile,sight,menu,open)
     local function place()
         local p=profile()
         if not dock.Visible or not p or not p.hand then return end
-        if #p.pen>=C.pens[p.capacity][1] then open("Загон") return end
+        if #p.pen>=C.pens[p.capacity][1] then return end
         if nearest then send("place",p.hand,{slot=nearest,seat=p.seat}) end
     end
     local action=K.button(card,350,13,142,52,"lime","E • Поставить",place,17)
@@ -45,6 +45,16 @@ return function(gui,K,C,send,anchor,profile,sight,menu,open)
     input.InputBegan:Connect(function(i,used)
         if not used and i.KeyCode==Enum.KeyCode.E and dock.Visible then place() end
     end)
+    -- Only personal stations should compete for the interaction key.
+    local function filterStation(obj)
+        local p=profile()
+        if not p or not obj:IsA("ProximityPrompt") then return end
+        local pen=obj.Parent
+        while pen and pen.Parent~=world.Pens do pen=pen.Parent end
+        if pen then obj.Enabled=pen.Name=="Pen"..p.seat end
+    end
+    world.Pens.DescendantAdded:Connect(filterStation)
+    local seat
     local time=0
     run.Heartbeat:Connect(function(dt)
         time+=dt
@@ -53,6 +63,17 @@ return function(gui,K,C,send,anchor,profile,sight,menu,open)
         local p=profile()
         local char=pl.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")
+        if p and seat~=p.seat then
+            seat=p.seat
+            for _,obj in world.Pens:GetDescendants() do filterStation(obj) end
+        end
+        local page=menu()
+        if page=="Загон" or page=="Манекен" then
+            local pen=seat and world.Pens:FindFirstChild("Pen"..seat)
+            local sign=pen and pen:FindFirstChild(page=="Загон" and "PenSign" or "DummySign")
+            local station=sign and sign:FindFirstChildOfClass("ProximityPrompt")
+            if not root or not station or (root.Position-sign.Position).Magnitude>station.MaxActivationDistance+1 then close() end
+        end
         local v=p and C.carried(p)
         local held=char and char:FindFirstChild("HeldSCP")
         game:GetService("ProximityPromptService").Enabled=not (held or menu() or sight.active or sight.busy)
@@ -95,9 +116,9 @@ return function(gui,K,C,send,anchor,profile,sight,menu,open)
         end
         local full=#p.pen>=capacity
         title.Text=C.species[v.kind].name.." в руках"
-        hint.Text=if full then "Загон полон • освободи место" elseif nearest then "Место "..nearest.." свободно" else "Иди к плюсу в своём загоне"
-        action.TextLabel.Text=if full then "Мой загон" elseif nearest then "E • Поставить" else "Подойди"
-        action.Visible=full or nearest~=nil
+        hint.Text=if full then "Полон • убери SCP и иди к табличке" elseif nearest then "Место "..nearest.." свободно" else "Иди к плюсу в своём загоне"
+        action.TextLabel.Text="E • Поставить"
+        action.Visible=not full and nearest~=nil
         action.UIGradient.Color=ColorSequence.new(Color3.fromHex((full or nearest) and "BDFF64" or "AFB4C9"),Color3.fromHex((full or nearest) and "38CA36" or "666080"))
     end)
 end

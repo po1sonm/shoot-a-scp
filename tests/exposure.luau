@@ -8,6 +8,9 @@ local function data(source)
 end
 local T=data(fs.readFile("src/CaptureTiming.luau"))
 local function near(a,b) assert(math.abs(a-b)<.0001,tostring(a).." vs "..tostring(b)) end
+-- Even tier one now outlasts the old nine-second timeout. Check the real server fallback.
+local server=fs.readFile("src/Server.server.luau")
+assert(server:find("math.max(C.returnDelay,Exposure.timeline(shown).finish+1.5)",1,true))
 for _,camera in C.cameras do
     local n=camera[3]
     for tier,band in C.frames do
@@ -18,7 +21,8 @@ for _,camera in C.cameras do
         near(clock.film-clock.hit,1)
         near(clock.last,T.firstStop+(n-1)*T.stagger)
         assert(clock.film<clock.transfer and clock.transfer<clock.reveal and clock.reveal<clock.finish)
-        if tier==1 then assert(clock.finish<C.returnDelay) end
+        near(clock.finish-clock.reveal,2.07)
+        near(clock.base,7.24+(n-1)*T.stagger)
         for kind,species in C.species do
             local e=C.exposure({kind=kind,tier=tier,dice=dice})
             assert(e.weight==C.spawnWeights[species.zone][(kind-1)%8+1])

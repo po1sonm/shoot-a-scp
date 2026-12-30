@@ -62,7 +62,13 @@ return function(gui,K,C)
             session:add(function() inputs.MouseIconEnabled=mouse end)
             actions:BindActionAtPriority("ExposurePose",function() return Enum.ContextActionResult.Sink end,
                 false,3200,table.unpack(Enum.PlayerActions:GetEnumItems()))
-            session:add(function() actions:UnbindAction("ExposurePose") end)
+            local locked=true
+            local function releaseMovement()
+                if not locked then return end
+                locked=false
+                actions:UnbindAction("ExposurePose")
+            end
+            session:add(releaseMovement)
             local function play(name,gain,pitch)
                 if options.sound then Audio.play(screen,name,gain,pitch) end
             end
@@ -101,6 +107,11 @@ return function(gui,K,C)
                     local cue=cues[nextCue]
                     if t-cue[1]<.13 then play(cue[2]) end
                     nextCue=nextCue+1
+                end
+                -- The longer readout is optional. Moving can dismiss it just like Next.
+                if t>=clock.reveal then
+                    releaseMovement()
+                    if humanoid.MoveDirection.Magnitude>.1 then close() return end
                 end
                 draw(t)
                 paint(t)
