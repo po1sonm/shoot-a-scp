@@ -213,6 +213,9 @@ for i in [-1,1]:
     box(gate,(0,i*.5,0),(1.05,.046,.022),'FFF9E5',0)
     for k in range(6):
         box(gate,(i*.59,(k-2.5)*.164,0),(.032,.071,.025),'90DAFF',0)
+traces=[box(None,(0,0,0),(.043,.043,1),'FFDC8A' if j<9 else '98EBFF',0) for j in range(18)]
+shards=[box(None,(0,0,0),(1,1,1),'FFF5B1' if j%3==0 else 'A2F8FF',0) for j in range(15)]
+floor_wave=circle('Refraction',28,.023)
 wave=circle('Contact',24,.028)
 rim=circle('Wavefront',14,.082)
 streaks=[box(None,(0,0,0),(.036,.036,1),'98FFFF',0) for i in range(18)]
@@ -248,6 +251,18 @@ for f in range(1,s.frame_end+1):
     prop_pos=anchor+base@V((x,-z,y))
     rot=base@rx(math.radians(pitch))@rz(math.radians(yaw))@ry(-math.radians(roll))
     key(prop,f,location=prop_pos,rotation_euler=rot.to_euler('XYZ',prop.rotation_euler))
+    if c['release']-.1<t<c['catch']+.25:
+        for i,obj in enumerate(traces):
+            tipPoint=V((.68 if i<9 else -.68,.28,.35))
+            n=i%9
+            if n==0:prev=prop_pos+rot@tipPoint
+            tx,ty,tz,px,py,pz=pose(t-.016*(n+1))
+            rotation=base@rx(math.radians(px))@rz(math.radians(py))@ry(-math.radians(pz))
+            end=anchor+base@V((tx,-tz,ty))+rotation@tipPoint
+            w=(1-n/11)*smooth((t-c['release'])/.11)*(1-smooth((t-c['catch']+.03)/.16))
+            key(obj,f,location=(prev+end)/2,scale=(w,w,(prev-end).length) if w else size(0),
+                rotation_euler=(prev-end).to_track_quat('Z','Y').to_euler())
+            prev=end
     free=smooth((t-c['release'])/.115)*(1-smooth((t-c['catch']+.115)/.115))
     for d,arm,hand in arms:
         loc=V((d*(.94+.18*free),0,-.1))
@@ -263,7 +278,7 @@ for f in range(1,s.frame_end+1):
     orbit=smooth((t-c['last'])/c['orbit'])
     peak=sin(pi*smooth((t-.43)/1.02))
     a=(2.08-.29*smooth((t-.4)/1.08))*(1-orbit)+1.04*orbit
-    radius=5.65+.49*peak+1.1*orbit-.6*sin(orbit*pi)
+    radius=5.65+.49*peak+1.1*orbit-.6*sin(orbit*pi)-.58*smooth((t-1.11)/.34)*(1-smooth((t-c["shutter"])/.36))
     eye=anchor+(side*sin(a)-forward*cos(a))*radius+up*(.56-.93*peak+.70*orbit)+forward*orbit*.68
     close=anchor+forward*.15+up*(.17+1.23*peak)
     push=flight*smooth((u-.23)/.72)
@@ -283,6 +298,10 @@ for f in range(1,s.frame_end+1):
     bump=sin(beat*61)*math.exp(-beat*11)*.034
     view=look.to_track_quat('-Z','Y').to_matrix()@rz(bump+.055*peak*sin(5.1*t))
     fov=math.radians(68+(47-1.6*peak-2.2*recoil+8*orbit-15*push+4*sin(push*pi)-68)*intro)
+    fov+=math.radians(8.2*smooth((beat-.04)/.40)*(1-smooth((beat-.63)/.42)))
+    if packet and os.getenv('BAKE_CARD') and f in records:
+        from bake_print import follow
+        cam,view,fov=follow(records[f],cam,view,fov)
     depth=2*math.tan(fov*.5)
     key(camera.data,f,lens=36*.5625/depth)
     key(camera,f,location=cam,rotation_euler=view.to_euler('XYZ',camera.rotation_euler))
@@ -300,9 +319,9 @@ for f in range(1,s.frame_end+1):
     key(result,f,location=(0,195,0),scale=size(fade*smooth(dt/.12)*(1+.14*sin(pi*smooth(dt/.25)))))
     fold=smooth((t-c['film'])/c['collapse'])
     show=smooth((t-c['transfer'])/c['develop'])
-    key(dark,f,location=(0,0,-1.30 if t<c['film'] else -(center+lift-cam).length-1.1))
+    key(dark,f,location=(0,0,-1.30 if packet or t<c['film'] else -(center+lift-cam).length-1.1))
     record=records.get(f,{}) if packet else {}
-    alpha(shade,f,.5*fade+.59*fold+record.get('shade',0))
+    alpha(shade,f,.5*fade+(.0 if packet else .59)*fold+record.get('shade',0))
     alpha(flash,f,record.get('flare',0)+(.32*(1-unit(arrival/.23))**2 if arrival>=0 else 0)+.67*(1-unit((t-c['shutter'])/.18))**2 if t>=c['shutter'] else 0)
     power=smooth((t-c['beam'])/.085)*(1-smooth(arrival/.32))
     axis=(center-origin).to_track_quat('Z','Y')
@@ -320,6 +339,7 @@ for f in range(1,s.frame_end+1):
             scale=(w,w,(hi-lo).length) if w else size(0))
     h=span*(.88*(1-.80*fold+.046*sin(2*pi*fold))+.38*fold)
     gates=smooth(fold/.46)*(1-smooth((fold-.82)/.18))
+    if packet: gates=0
     key(gate,f,location=center+lift+view@V((0,0,-.55*h)),
         rotation_euler=(view@rx(.58*(1-fold))@ry(-.52*(1-fold))@rz(-.21*(1-fold))).to_euler(),
         scale=(gates*h,h,h) if gates else size(0))
@@ -352,6 +372,19 @@ for f in range(1,s.frame_end+1):
             rotation_euler=(view@rz(-a-.84*curl)).to_euler(),scale=size(unit(burst*6)*(1-fold**3)))
     w=unit(arrival/.74)
     wave_size=span*(.12+1.02*(1-(1-w)**3))
+    ripple=unit((arrival-.07)/.83)
+    extent=span*(.23+1.84*(1-(1-ripple)**2))
+    key(floor_wave,f,location=center-V((0,0,span*.36)),
+        rotation_euler=(rx(pi/2)@ry(-ripple*.77)).to_euler(),
+        scale=(extent,.8,extent) if 0<ripple<1 else size(0))
+    for j,obj in enumerate(shards,1):
+        age=unit((arrival-.018*(j%3))/(.44+.076*(j%5)))
+        a=2.39996*j+(.42 if j%2 else -.42)*age
+        r=span*(.32+(.74+.16*(j%4))*(1-(1-age)**2))
+        h=span*(1.15+.38*(j%5))*age*(1-age)
+        edge=span*(.016+.007*(j%4))*sin(pi*age**.69)
+        key(obj,f,location=center+V((sin(a)*r,-cos(a)*r,h-.29*span)),
+            rotation_euler=(a+age*5,5*age,-a),scale=(edge,edge,edge*(2.97-1.45*age)))
     key(wave,f,location=center,rotation_euler=(view@rx(.48)@ry(w*.64)).to_euler(),
         scale=size(wave_size if 0<=arrival<.74 else 0))
     for o in wave.children:

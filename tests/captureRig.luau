@@ -1,0 +1,85 @@
+-- Offline rig harness. Exercise the client timeline against simplified optical and surface inputs.
+local rb=require("@lune/roblox")
+local fs=require("@lune/fs")
+local compiler=require("@lune/luau")
+local V,F=rb.Vector3.new,rb.CFrame.new
+local tile={CanQuery=false,Size=V(6,.1,6),IsA=function() return true end}
+local land={FindFirstChild=function(_,name) if name=="Tile" then return tile end end}
+local map={FindFirstChild=function()return land end}
+local useTile=true
+local world={FindFirstChild=function()return map end,Raycast=function(_,at,ray)
+    if useTile and ray.Y<-60 then return {Normal=rb.Vector3.yAxis,Position=V(4,-.05,-75),Instance={Name="Foundation"}} end
+end}
+local made={}
+local function create(class,parent)
+    local inst={ClassName=class,Parent=parent}
+    function inst:Destroy() self.Parent=nil self.gone=true end
+    table.insert(made,inst)
+    return inst
+end
+local torso={Position=V(0,7,10),CFrame=F(0,7,10),FindFirstChild=function()end}
+local actor={FindFirstChild=function(_,key) if key=="UpperTorso" then return torso end end}
+local function model()
+    local m={cf=F(),scale=1}
+    function m:ScaleTo(a) self.scale=a end
+    function m:PivotTo(a)
+        self.cf=a
+        if self.lens then
+            self.lens.CFrame=a*F(0,0,-.8)*rb.CFrame.Angles(0,math.pi/2,0)
+            self.lens.Position=self.lens.CFrame.Position
+        end
+    end
+    function m:GetPivot() return self.cf end
+    function m:GetChildren() return {self.lens} end
+    function m:GetDescendants() return {} end
+    function m:GetBoundingBox() return self.cf,V(3,3,3)*self.scale end
+    return m
+end
+local models={creature=model,camera=function()
+    local m=model()
+    m.Flash={}
+    m.lens={Name="Lens",Position=V(0,0,-.8),Size=V(.25,1,1)}
+    return m
+end}
+local r={Models=models}
+local env={RaycastParams={new=function()return {}end},script={Parent=r},game={GetService=function() return r end},require=function(m)return m end,workspace=world,Instance={new=create}}
+for _,k in {"Vector3","CFrame","Color3","Enum"} do env[k]=rb[k] end
+local function read(k)
+    return compiler.load(fs.readFile("src/"..k..".luau"),{environment=env,injectGlobals=true})()
+end
+r.CaptureTiming=read("CaptureTiming")
+for _,k in {"CaptureFrame","CaptureStages","CaptureAnomaly"} do r[k]=read(k) end
+r.CaptureDice=function()return function()end end
+local rig=read("CaptureRig")
+for _,wide in {1920,2560} do
+    useTile=wide==1920
+    for _,skip in {false,true} do
+        local cleanup={}
+        local session={add=function(_,f) table.insert(cleanup,f) end}
+        local camera={CFrame=F(),FieldOfView=70,CameraType=rb.Enum.CameraType.Custom,ViewportSize=rb.Vector2.new(wide,wide*9/16),Parent=world}
+        local item={dice={1000},tier=6,size=1,kind=1}
+        local c=r.CaptureTiming.timeline(item)
+        local tick,object=rig(session,actor,camera,item,F(4,4,-75),1,c,{flash=not skip,shake=not skip},nil,function()end,{})
+        if skip then tick(0) tick(c.reveal+.16) else
+            for _,t in {0,.54,.92,1.3,1.5,c.last,c.beam-.15,c.beam,c.beam+.12,c.hit-.2,c.hit,c.hit+.079,c.hit+.49,c.film,c.film+.31,c.transfer-.03,c.transfer,c.start[2]+.268,c.reveal,c.finish-.01} do
+                tick(t)
+                assert(camera.FieldOfView>25 and camera.FieldOfView<100 and camera.CFrame.Position.Magnitude<200)
+
+            end
+        end
+        local shadows=0
+        for _,n in ipairs(made) do
+            if n.Name=="Contact" and n.Transparency<1 then
+                shadows+=1
+                local surface=if useTile then 0 else 4-(3*1.5)/2
+                local clearance=n.CFrame.Position.Y-surface
+                assert(clearance>0 and clearance<.05,"contact shadow clipped")
+            end
+        end
+        assert(shadows==3)
+        for i=#cleanup,1,-1 do cleanup[i]() end
+        assert(camera.CameraType==rb.Enum.CameraType.Custom and camera.FieldOfView==70 and camera.CFrame==F() and made[1].gone)
+        made={}
+    end
+end
+print("PASS: mocked optical rig, tiled floor, bounds fallback, three contact shadows, skip and restored camera (offline, no Roblox client)")
