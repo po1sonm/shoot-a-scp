@@ -16,11 +16,12 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==31 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==32 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
 assert(not dm:FindFirstChild("AnomalyFX",true),"experimental location VFX must stay on the separate branch")
+assert(dm.ReplicatedStorage.Walk096 and dm.ReplicatedStorage.Specimens["SCP-096"].PrimaryPart)
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
@@ -134,7 +135,7 @@ local w2=assert(wild:find("local function add(m)",w1,true))
 local calls=0 local ready=false
 local stub=function() end
 local retry=compiler.load(wild:sub(w1,w2-1).."\nreturn tryWildWalk",{environment={bindWalk=function() calls+=1 return if ready then stub else nil end},injectGlobals=true})()
-local attrs={Walk049=true}
+local attrs={Walk049=true,WalkRig="SCP-049"}
 local fake={GetAttribute=function(_,key) return attrs[key] end}
 local d={}
 retry(fake,d,0)
@@ -147,6 +148,21 @@ retry(fake,d,.4) assert(calls==1 and not d.walk)
 retry(fake,d,.52) assert(calls==2 and d.walk==stub and d.start==10 and d.duration==12 and d.side==-1,"late bones must now bind")
 retry(fake,d,1) assert(calls==2,"bound walk must not rebind")
 assert(wild:find("tryWildWalk(m,d,now)",1,true),"runtime retries wild rig binding")
+-- Do not accidentally bind the doctor's sampler when SCP-096 arrives before WalkRig.
+local doctorCalls,shyCalls=0,0
+local chooseRig=compiler.load(wild:sub(w1,w2-1).."\nreturn tryWildWalk",{environment={
+    bindWalk=function() doctorCalls+=1 return stub end,
+    bindShy=function() shyCalls+=1 return stub end,
+},injectGlobals=true})()
+local late={Start=10,Duration=12,Side=1,Walk049=true}
+local lateModel={GetAttribute=function(_,key) return late[key] end}
+local lateData={}
+chooseRig(lateModel,lateData,0)
+assert(not lateData.walk and doctorCalls==0 and shyCalls==0)
+late.WalkRig="SCP-096"
+chooseRig(lateModel,lateData,.26)
+assert(lateData.walk==stub and doctorCalls==0 and shyCalls==1,"must select correct late-replicated rig")
+
 print("PASS: exact SCP-049 prefab (16 bones), catalog override, distance cycle and turn sampler, late replication retry; teammate's integration preserved.")
 
 -- Training effects remain local/cosmetic and use the existing server-verified progress.
@@ -158,3 +174,34 @@ local sight=fs.readFile("src/Sight.luau")
 assert(sight:find("pulse(m,C.effect(profile()))",1,true))
 assert(src:find('dummy:SetAttribute("EffectStage",C.effect(p))',1,true) and src:find('trainer:SetAttribute("EffectStage",C.effect(p))',1,true))
 print("PASS: mannequin VFX stage unlocks and runtime hooks")
+
+-- Slot 13 retains its economy; the custom rig must step and plant on turns.
+do
+    local entry=C.species[13]
+    assert(entry.key=="SCP-096" and entry.zone==2 and entry.rarity==5 and entry.rate==30)
+    local shy=dm.ReplicatedStorage.Specimens["SCP-096"]
+    assert(shy:GetAttribute("WalkRig")==entry.key and shy.PrimaryPart:IsA("MeshPart"))
+    local packaged=rb.deserializeModel(fs.readFile("assets/SCP-096/Specimen.rbxm"))[1]
+    packaged:SetAttribute("WalkRig","SCP-096")
+    assert(rb.serializeModel({shy})==rb.serializeModel({packaged}),"SCP-096 prefab differs from teammate asset")
+    local n=0
+    for _,v in shy:GetDescendants() do
+        if v:IsA("Bone") then v.Transform=rb.CFrame.identity n+=1 end
+    end
+    assert(n==16)
+    local factory=compiler.load(fs.readFile("src/Walk096.luau"),{environment={CFrame=rb.CFrame},injectGlobals=true})()
+    local walk,stride,pace,start,turn=factory({
+        PrimaryPart=shy.PrimaryPart,
+        FindFirstChild=function(_,key) return shy:FindFirstChild(key,true) end,
+        GetScale=function() return 1 end,
+    })
+    local leg=shy:FindFirstChild("Thigh.L",true)
+    assert(stride==1.6 and pace==1.6)
+    walk(0) local first=leg.Transform
+    walk(.7) assert(leg.Transform~=first)
+    walk(3.2) assert(leg.Transform==first)
+    walk(start) local planted=leg.Transform
+    turn(start,.27,math.pi,6)
+    assert(leg.Transform~=planted)
+    print("PASS: SCP-096 slot, bones, stride, loop and turn")
+end

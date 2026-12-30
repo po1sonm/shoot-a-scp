@@ -6,6 +6,7 @@ return function(K,C,profile,aiming)
     local H=Color3.fromHex
     local models={}
     local Evasion=require(game:GetService("ReplicatedStorage"):WaitForChild("Evasion"))
+    local bindShy=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk096"))
     local bindWalk=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk049"))
     local curtains={}
     local function mist(y,z,size)
@@ -33,7 +34,9 @@ return function(K,C,profile,aiming)
         d.walkRetry=now+.25
         local start,duration,side=m:GetAttribute("Start"),m:GetAttribute("Duration"),m:GetAttribute("Side")
         if type(start)~="number" or type(duration)~="number" or duration<=0 or (side~=1 and side~=-1) then return end
-        local sample=bindWalk(m)
+        local rig=m:GetAttribute("WalkRig")
+        if rig~="SCP-049" and rig~="SCP-096" then return end
+        local sample=if rig=="SCP-096" then bindShy(m) else bindWalk(m)
         if not sample then return end
         d.walk=sample d.start=start d.duration=duration d.side=side
         d.maxStride=1.55*92/duration
@@ -94,6 +97,7 @@ return function(K,C,profile,aiming)
     local function penWalker(m,rng,home,radius)
         local factory=m:FindFirstChild("PenWalk")
         local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif m:GetAttribute("WalkRig")=="SCP-096" then bindShy
             elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
         if not bind then return end
         if not m.PrimaryPart then return false end
@@ -210,7 +214,7 @@ return function(K,C,profile,aiming)
                 if d.walk then
                     local pos=Vector3.new(x,m.PrimaryPart.Size.Y/2,z)
                     m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,d.side*math.pi/2+turn,0))
-                    -- Drive the original Walk049 bones by actual ground travel.
+                    -- Drive each rig sampler by actual ground travel.
                     -- A dash is a long step, not a 5x speed-up of the walk loop.
                     d.stride=if d.prev then d.stride+math.min((pos-d.prev).Magnitude,d.maxStride*dt) else 46-d.side*x
                     d.prev=pos

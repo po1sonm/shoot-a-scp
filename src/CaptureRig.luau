@@ -218,12 +218,12 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
     flash.Brightness=0
     local subject=Models.creature(item.kind,1)
     -- Match the existing wild spawn scale, including the imported rig.
-    local doctor=item.kind==6 and subject.PrimaryPart:IsA("MeshPart") and subject:FindFirstChild("Pelvis",true)
+    local doctor=(item.kind==6 or item.kind==13) and subject.PrimaryPart:IsA("MeshPart") and subject:FindFirstChild("Pelvis",true)
     local subjectScale=item.size*(doctor and 1 or 1.5)
     subject:ScaleTo(subjectScale)
     -- Reuse the distance sampler on our clone only. Recover its phase from the
     -- recorded lane transform, then stop sampling when the exposure hits.
-    local walk=doctor and require(R.Walk049)(subject)
+    local walk=doctor and require(if item.kind==13 then R.Walk096 else R.Walk049)(subject)
     local step=math.sign(impact.LookVector.X)
     local contactDistance=math.clamp(46+step*impact.Position.X,0,92)
     for _,b in ipairs(subject:GetDescendants()) do

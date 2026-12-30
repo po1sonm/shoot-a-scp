@@ -14,6 +14,12 @@ if not specimens:FindFirstChild("SCP-049") then
     copy.Parent=specimens
     assert(rb.serializeModel({copy})==packaged)
 end
+if not specimens:FindFirstChild("SCP-096") then
+    local shy=rb.deserializeModel(fs.readFile("assets/SCP-096/Specimen.rbxm"))[1]
+    assert(shy.PrimaryPart and shy.PrimaryPart:FindFirstChild("Root"))
+    shy:SetAttribute("WalkRig","SCP-096")
+    shy.Parent=specimens
+end
 local env={Instance=rb.Instance,Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum}
 local world=luau.load(fs.readFile("src/World.luau"),{environment=env,injectGlobals=true})()(dm.Workspace,require("./src/Catalog"))
 assert(#world.Pens:GetChildren()==6)

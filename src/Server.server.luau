@@ -178,10 +178,11 @@ local function garden(pl,p)
         local _,extent=m:GetBoundingBox()
         local radius=Vector2.new(extent.X,extent.Z).Magnitude/2
         local factor=math.min(1,spacing*.33/radius)
+        if m:GetAttribute("WalkRig")=="SCP-096" then factor=math.min(factor,spacing*.14/(.8*m:GetScale())) end
         if factor<1 then m:ScaleTo(m:GetScale()*factor) end
         local cf,size=m:GetBoundingBox()
         local foot=m:GetPivot().Y-cf.Y+size.Y/2
-        local lift=if m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
+        local lift=if m:GetAttribute("WalkRig")=="SCP-096" or m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
         local home=pen.Pad.CFrame*CFrame.new(x,foot+lift,z)
         m:PivotTo(home)
         m:SetAttribute("Home",home)
@@ -391,9 +392,12 @@ local function spawnTarget(lane)
     local kind=anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
-    local doctor=kind==6 and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
+    local doctor=(kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
     model:ScaleTo(if doctor then size else size*1.5)
-    if doctor then model:SetAttribute("Walk049",true) end
+    if doctor then
+        model:SetAttribute("Walk049",true)
+        model:SetAttribute("WalkRig",C.species[kind].key)
+    end
     
     model.Name=tostring(serial)
     model:SetAttribute("Depth",depth)
@@ -422,6 +426,12 @@ local function checkSample(p,t,sample,root)
     if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
         and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
     local delta=t.model.PrimaryPart.Position-o
+    if t.kind==13 then
+        local up=Vector3.yAxis
+        local normal=up-d*d.Y
+        local h=t.model.PrimaryPart.Size.Y*.46
+        delta+=up*math.clamp(-delta:Dot(normal)/math.max(normal:Dot(normal),.001),-h,h)
+    end
     local along=delta:Dot(d)
     local r=math.min(11,along*C.radius*1.35)
     return along>0 and (delta-d*along).Magnitude<=r+1.7

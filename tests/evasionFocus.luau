@@ -12,7 +12,7 @@ local function part(file,a,b)
     return src:sub(i,assert(src:find(b,i,true))-1)
 end
 local sight=part("Sight","    local required,offSince","    local root=anchor")
-local follow=part("Sight","    local function nearest","    local function held")
+local follow=part("Sight","    local function aimPoint","    local function held")
 local ray=part("Server.server","local function atDeck","local function validDrill")
 local tracking=part("Server.server","        local t=G.live[id]\n        local valid=","        if item then")
 local make=luau.load([[
@@ -37,27 +37,29 @@ return function(G,p,workspace,cam,input,clock,root)
         if item then result.finish=now end
     end
 ]]..sight..follow..[[
-    return follow,result
+    return follow,result,checkSample
 end
 ]],{environment={C=C,Evasion=E,Vector2=rb.Vector2,Vector3=rb.Vector3,Color3=rb.Color3,
     Enum=rb.Enum,UDim2=rb.UDim2,task={delay=function() end}},injectGlobals=true})()
 local function signal()
     return {Connect=function(self,f) self.fire=f end}
 end
-local function trial(camId,kind,mode)
+local shy=rb.deserializeModel(fs.readFile("assets/SCP-096/Specimen.rbxm"))[1]
+local shySize=shy.PrimaryPart.Size
+local function trial(camId,kind,mode,bodyHeight)
     local tone=C.species[kind].rarity
     local G=gameNew(C,math.random)
     local p=G.join(1)
     p.cam=camId p.owned[tostring(camId)]=true
     p.xp=80000
     local now=6.5
-    local m={Name="1",PrimaryPart={},Parent=true,Depth=81,Tone=tone,Start=0,Duration=13,
+    local m={Name="1",PrimaryPart={Size=if kind==13 then shySize else rb.Vector3.new(3,5,3)},Parent=true,Depth=if kind==13 then 243 else 81,Tone=tone,Start=0,Duration=13,WalkRig=if kind==13 then "SCP-096" else nil,
         GetAttribute=function(self,k) return self[k] end,SetAttribute=function(self,k,v) self[k]=v end}
     local t={kind=kind,rarity=tone,model=m,depth=m.Depth,start=0,size=1,expires=m.Duration}
     G.live[1]=t
     local clock=function() return now end
     local world={GetServerTimeNow=clock,Patrol={Targets={GetChildren=function() return {m} end}}}
-    local eye=rb.Vector3.new(0,14,6)
+    local eye=rb.Vector3.new(0,14,if kind==13 then -156 else 6)
     local cam={CFrame=rb.CFrame.lookAt(eye,eye+rb.Vector3.new(0,-.155,-1)),ViewportSize=V(1029,645)}
     local scale=cam.ViewportSize.Y/(2*math.tan(math.rad(34)))
     function cam:WorldToViewportPoint(pos)
@@ -69,7 +71,7 @@ local function trial(camId,kind,mode)
     end
     local input={InputBegan=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
     local root={Position=rb.Vector3.new(0,11,4),Parent={FindFirstChild=function() return true end}}
-    local follow,result=make(G,p,world,cam,input,clock,root)
+    local follow,result,validate=make(G,p,world,cam,input,clock,root)
     local mouse={UserInputType=rb.Enum.UserInputType.MouseButton1}
     input.InputBegan.fire(mouse,false)
     local peak,stationary=0,nil
@@ -77,11 +79,19 @@ local function trial(camId,kind,mode)
         now=6.5+frame/60
         local x,z=E.sample(now,13,1,m.Depth,tone,m.Dodge)
         local x0,z0=E.sample(now,13,1,m.Depth,tone)
-        m.PrimaryPart.Position=rb.Vector3.new(x,3,z)
+        local y=if kind==13 then shySize.Y/2 else 3
+        m.PrimaryPart.Position=rb.Vector3.new(x,y,z)
         local point=cam:WorldToViewportPoint(m.PrimaryPart.Position)
-        local straight=cam:WorldToViewportPoint(rb.Vector3.new(x0,3,z0))
+        local straight=cam:WorldToViewportPoint(rb.Vector3.new(x0,y,z0))
         peak=math.max(peak,math.abs(point.X-straight.X))
-        local aim=V(point.X,point.Y)
+        local body=cam:WorldToViewportPoint(m.PrimaryPart.Position+rb.Vector3.new(0,(bodyHeight or 0)*m.PrimaryPart.Size.Y*.46,0))
+        local aim=V(body.X,body.Y)
+        if frame==0 and kind==13 then
+            local good={origin=eye,direction=cam:ViewportPointToRay(aim.X,aim.Y).Direction}
+            local miss={origin=eye,direction=cam:ViewportPointToRay(aim.X+150,aim.Y).Direction}
+            assert(validate(p,t,good,root),"SCP-096 ray along body rejected")
+            assert(not validate(p,t,miss,root),"SCP-096 near miss wrongly accepted")
+        end
         stationary=stationary or aim
         if mode=="fixed" then aim=stationary end
         if mode=="recover" and frame>=8 and frame<12 then aim+=V(80,0) end
@@ -109,4 +119,7 @@ for _,cam in {1,3,7,10} do
     trial(cam,16,"fixed")
     print("Camera",cam,"peak pixels vs straight path",table.concat(peaks,","))
 end
-print("PASS: focus input, matching rays, recovery, cancellation and single reward")
+for _,cam in {1,10} do
+    for _,height in {-.92,.92} do trial(cam,13,"track",height) end
+end
+print("PASS: focus input, matching rays, recovery, cancellation and single reward; SCP-096 upper/lower body and rejected lateral misses at starter and fastest camera")
