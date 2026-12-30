@@ -355,7 +355,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
         if not relief then
             if walk then walk(contactDistance) walk=nil end
             relief={}
-            local root=CF(center)*impact.Rotation
+            -- Derive the neutral frame from the last rendered pose, including direct skips.
+            local root=subject:GetPivot()*CF(offset.Position)
             for _,b in ipairs(subject:GetDescendants()) do
                 if b:IsA("BasePart") then
                     table.insert(relief,{b,root:ToObjectSpace(b.CFrame),b.Size})

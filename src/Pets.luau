@@ -5,7 +5,7 @@ return function(K,C,card,send,notice,open)
     local filter=1
     local names={"Цена","Доход","Редкость"}
     local function value(it)
-        return if sort==1 then it.price elseif sort==2 then it.rate else C.species[it.kind].rarity
+        return if sort==1 then it.price elseif sort==2 then C.rate10(it) else C.species[it.kind].rarity
     end
     return function(win,p,slot)
         if slot then filter=1 end
@@ -82,16 +82,19 @@ return function(K,C,card,send,notice,open)
             local a=box(sc,6,6+(j-1)*134,884,122,picked and "455640" or "36363F","101117",16,picked and "A3FF53" or "E4E4E4",true)
             if slot==it.id then position=(j-1)*134 end
             card(a,10,9,103,103,it.kind,it.mut)
-            label(a,127,7,250,37,s.name,27,color,true)
-            label(a,127,44,287,29,C.rarity[s.rarity][1].."  •  ×"..it.mult,18,nil,true)
-            label(a,127,77,275,35,C.money(it.rate).."/с",24,"87FF54",true)
+            label(a,127,3,278,33,s.name,24,color,true)
+            label(a,127,34,287,25,C.rarity[s.rarity][1].."  •  ×"..it.mult,18,nil,true)
+            label(a,127,58,279,26,(it.quality and it.quality.rank.." · "..it.quality.score.."/100" or "Нет оценки").."  "..C.bonusText(it),18,"FFDE8D",true)
+            label(a,127,84,225,32,C.rateText(C.rate10(it)/10).."/с",24,"87FF54",true)
             label(a,421,6,174,44,d.inPen and "В загоне" or p.hand==it.id and "В руках" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
             label(a,618,6,178,44,C.money(it.price),27,"8EFF5E")
             button(a,359,62,52,46,it.favorite and "gold" or "gray","★",function() send("favorite",it.id) end,22)
-            button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or p.hand==it.id and "Убрать" or "В руки",function() send(d.inPen and "take" or p.hand==it.id and "stash" or "carry",it.id) end,20)
+            button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or p.hand==it.id and "Убрать" or "В руки",function()
+                send(d.inPen and "take" or p.hand==it.id and "stash" or "carry",it.id)
+            end,20)
             if valid[it.id] then
                 button(a,606,62,166,46,"red","Продать",function()
-                    confirm({it.id},it.price,s.name.."  •  №"..it.id.."  •  "..C.money(it.rate).."/с")
+                    confirm({it.id},it.price,s.name.."  •  №"..it.id.."  •  "..C.rateText(C.rate10(it)/10).."/с")
                 end,20)
                 button(a,799,38,66,60,picked and "lime" or "gray",picked and "✓" or "○",function()
                     chosen[it.id]=not picked or nil

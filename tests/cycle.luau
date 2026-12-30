@@ -1,3 +1,4 @@
+local place=require("./place")
 local C=require("../src/Catalog")
 local new=require("../src/Game")
 local serde=require("@lune/serde")
@@ -62,12 +63,12 @@ act("train",2,time+1,false)
 act("camera",5,time,false)
 act("place",1,time,false)
 test(p.xp==0 and p.hand==1 and C.income(p)==0,"held")
-test(not G.place(1,1,1,1,true),"not developed")
+test(not place(G,1,1,1,1,true),"not developed")
 test(not G.returnPet(1,2) and G.returnPet(1,1) and not G.returnPet(1,1),"delivery once")
 act("sell",1,time,false)
-test(not G.place(1,2,1,1,true) and not G.place(1,1,1,1,false),"ownership and distance")
-test(not G.place(1,1,1,3,true) and G.place(1,1,1,1,true),"slots")
-test(not G.place(1,1,1,2,true) and C.income(p)==1,"income once")
+test(not place(G,1,2,1,1,true) and not place(G,1,1,1,1,false),"ownership and distance")
+test(not place(G,1,1,1,30,true) and place(G,1,1,1,1,true),"bounds")
+test(not place(G,1,1,1,2,true) and C.income(p)==1,"income once")
 act("sell",1,time,false)
 act("batch",{1},time,false)
 act("capacity",2,time,false)
@@ -78,11 +79,11 @@ for i,n in {641,866,961,992,1000} do
     local it=complete(i+5)
     test(G.returnPet(1,it.id),"return")
     if i==1 then
-        test(G.place(1,1,it.id,2,true),"fill")
+        test(place(G,1,1,it.id,2,true),"fill")
     elseif i==2 then
-        test(not G.place(1,1,it.id,2,true) and p.hand==it.id,"full")
+        test(not place(G,1,1,it.id,2,true) and p.hand==it.id,"full")
         act("take",2,time,true)
-        test(G.place(1,1,it.id,2,true),"retry")
+        test(place(G,1,1,it.id,2,true),"retry")
         act("take",it.id,time,true)
     else
         act("stash",it.id,time,true)
@@ -128,7 +129,7 @@ for cam=2,5 do
         local it=complete(i)
         photos+=1
         test(G.returnPet(1,it.id),"delivery")
-        if photos<=2 then test(G.place(1,1,it.id,photos,true),"placed")
+        if photos<=2 then test(place(G,1,1,it.id,photos,true),"placed")
         else act("stash",it.id,time,true) act("sell",it.id,time,true) end
         time+=1
 
@@ -173,7 +174,7 @@ for i=6,#C.cameras do act("camera",i,time,true) end
 for i=2,#C.pens do act("capacity",1,time,true) end
 for i=2,#C.dummy do act("dummy",1,time,true) end
 act("capacity",1,time,false) act("dummy",1,time,false)
-test(C.pens[p.capacity][1]==24,"max")
+test(C.pens[p.capacity][1]==8,"max")
 spawn(5000,405,16) focus(5000) local last=complete(5000)
 test(#last.dice==8 and last.rate==last.base*last.mult,"final camera")
 print(checks,"checks passed")

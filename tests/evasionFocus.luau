@@ -19,6 +19,7 @@ local tracking=part("Server.server","        for key in aim do","        if item
 local make=luau.load([[
 return function(G,p,workspace,cam,input,clock,root)
     local os={clock=clock}
+    local pl={GetNetworkPing=function() return 0 end}
     local training=false
     local uid,limit,blend=1,432,1
     local S={active=true}
@@ -56,7 +57,7 @@ local function trial(camId,kind,mode,bodyHeight)
     local now=6.5
     local m={Name="1",PrimaryPart={CFrame=rb.CFrame.identity,Size=if kind==13 then shySize else rb.Vector3.new(3,5,3)},Parent=true,Depth=if kind==13 then 243 else 81,Tone=tone,Start=0,Duration=13,WalkRig=if kind==13 then "SCP-096" else nil,
         GetAttribute=function(self,k) return self[k] end,SetAttribute=function(self,k,v) self[k]=v end}
-    local t={kind=kind,rarity=tone,model=m,depth=m.Depth,start=0,size=1,expires=m.Duration}
+    local t={kind=kind,rarity=tone,model=m,depth=m.Depth,start=0,side=1,duration=m.Duration,doctor=kind==13 or kind==6,size=1,expires=m.Duration}
     G.live[1]=t
     local clock=function() return now end
     local world={GetServerTimeNow=clock,Patrol={Targets={GetChildren=function() return {m} end}}}

@@ -1,3 +1,4 @@
+local place=require("./place")
 local C=require("../src/Catalog")
 local G=require("../src/Game")(C,function() return .5 end)
 local n=0
@@ -18,7 +19,7 @@ for round=1,60 do
         if ok then
             local item=G.profiles[uid].hand
             check(G.returnPet(uid,item))
-            check(not G.place(uid,uid%6+1,item,1,true))
+            check(not place(G,uid,uid%6+1,item,1,true))
             check(G.act(uid,"stash",item,t+1.6))
         end
         check(not G.act(uid,"train",uid%6+1,t+1.7))
@@ -29,7 +30,7 @@ for i=1,6 do
     local p=G.profiles[i]
     check(#p.bag==10 and p.xp==0)
     check(G.act(i,"carry",1,200))
-    check(G.place(i,i,1,1,true))
+    check(place(G,i,i,1,1,true))
     check(G.act(i,"batch",{2,3,4},201))
     check(not G.act(i,"batch",{2,3,4},202))
     local ticks=math.ceil((C.cameras[2][2]-p.cash)/C.income(p))

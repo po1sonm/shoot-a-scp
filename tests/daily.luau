@@ -62,6 +62,18 @@ for _,case in ipairs(cases) do
         assert(profile.cash==30+case.cash[i] and profile.xp==case.xp+case.rewardXP[i])
     end
 end
+-- Class bonuses are passive pen income only, not a second boost to wheel prizes.
+-- Same eight actual embedded-sector payouts as the pre-class case above.
+for _,rank in {"C","B","A","S"} do
+    local profile={cash=30,xp=219,pen={{rate=7,quality={rank=rank}},{rate=11,quality={rank=rank}}}}
+    assert(C.baseIncome(profile)==18)
+    if rank~="C" then assert(C.income(profile)>C.baseIncome(profile)) end
+    local wheel=new(C,cfg,clock,function() return 100 end)
+    for i,sector in wheel.preview(profile).sectors do
+        assert(sector.cash==cases[2].cash[i] and sector.xp==cases[2].rewardXP[i],"class boosted wheel sector "..rank.."/"..i)
+    end
+end
+print("PASS: identical daily cash/XP sector amounts for C/B/A/S at equal base income")
 assert(view.amount({cash=720,xp=9})=="+$720  +9 XP")
 assert(view.amount({cash=0,xp=13})=="+13 XP")
 assert(view.amount({cash=180,xp=0})=="+$180")

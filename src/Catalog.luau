@@ -26,7 +26,8 @@ local C = {
     },
     dummy={{10,60,"B46C38"},{16,650,"B8DBFF"},{24,3800,"FFD33C"},{35,18500,"B948FE"},
         {48,91000,"74E7E7"},{68,405000,"FF6980"},{92,1590000,"5983FF"},{130,0,"FFFFFF"}},
-    pens={{2,110},{4,900},{6,4200},{8,12000},{10,46000},{12,160000},{15,530000},{18,1650000},{21,4300000},{24,0}},
+    pens={{2,110},{4,900},{6,4200},{8,0}},
+    photoTenths={C=10,B=11,A=13,S=16},
     -- Each d1000 upgrades the best roll so far. Thresholds are inclusive.
     frames={{1,1,"Бумага","FFFCF2","CFD6DE"},{641,2,"Дерево","FFCB77","854123"},
         {866,3,"Серебро","FFFFFF","799ACB"},{961,4,"Золото","FFF691","EA8618"},
@@ -126,17 +127,14 @@ end
 function C.carried(p)
     if p.hand then for _,v in p.bag do if v.id==p.hand then return v end end end
 end
-function C.layout(capacity,n)
-    local count=C.pens[capacity][1]
-    local cols=math.clamp(math.ceil(math.sqrt(count*1.25)),2,6)
-    local rows=math.ceil(count/cols)
-    local dx,dz=28/cols,23/rows
-    return ((n-1)%cols-(cols-1)*.5)*dx,(math.floor((n-1)/cols)-(rows-1)*.5)*dz,math.min(dx,dz)
+function C.photoBonus(q)
+    return (q and C.photoTenths[q.rank] or 10)/10
 end
-function C.empty(p,n)
-    if type(n)~="number" or n%1~=0 or n<1 or n>C.pens[p.capacity][1] then return false end
-    for _,v in p.pen do if v.slot==n then return false end end
-    return true
+function C.rate10(v)
+    return v.rate*(v.quality and C.photoTenths[v.quality.rank] or 10)
+end
+function C.bonusText(v)
+    return ("×%.2f"):format(C.photoBonus(v.quality))
 end
 function C.tier(face)
     for i=#C.frames,1,-1 do if face>=C.frames[i][1] then return i end end
@@ -192,7 +190,18 @@ function C.count(p,z)
     for i,v in ipairs(C.species) do if (not z or v.zone==z) and p.seen[tostring(i)] then n+=1 end end
     return n
 end
-function C.income(p)
+function C.rateText(rate)
+    local n=math.round(rate*10)
+    if n%10==0 then return C.money(n/10) end
+    return ("$%.1f"):format(n/10)
+end
+function C.income10(p)
+    local sum=0
+    for _,v in ipairs(p.pen) do sum+=C.rate10(v) end
+    return sum
+end
+function C.income(p) return C.income10(p)/10 end
+function C.baseIncome(p)
     local n=0
     for _,v in ipairs(p.pen) do n+=v.rate end
     return n

@@ -70,7 +70,7 @@ return function(screen,K,C,item,clock,options,play,skip)
     local badge=title(K,pin,245,760,58,"NORMAL","FFFFFF","CDEAFF",58)
     local stats=K.new(pin,"Frame",-390,318,780,92)
     K.label(stats,0,0,780,40,info.key.."   "..info.name.."   ·   "..rarity[1],31,rarity[2])
-    K.label(stats,0,43,780,47,"Luck ×"..item.mult.."     $"..item.rate.."/с",36,"A4FF95")
+    K.label(stats,0,43,780,47,"Luck ×"..item.mult.."     "..C.rateText(C.rate10(item)/10).."/с",36,"A4FF95")
     local quality=item.quality and require(script.Parent.QualityUI).create(root,K,item,options)
     local exit=K.button(root,0,0,166,44,"gray","Пропустить",skip,18)
     -- The admin launcher owns the bottom-right corner for authorized users.
