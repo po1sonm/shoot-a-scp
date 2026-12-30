@@ -53,10 +53,11 @@ local function start(C,G,callbacks)
             table.insert(wild,{id=id,kind=t.kind,lane=t.lane})
         end
         table.sort(wild,function(a,b) return a.lane<b.lane end)
-        return {ok=true,players=roster,species=species,frames=frames,wild=wild,logs=logs,
+        return {ok=true,daily=callbacks.dailyStatus and callbacks.dailyStatus(actor),players=roster,species=species,frames=frames,wild=wild,logs=logs,
             palette=prefs[actor.UserId] or A.themes.default}
     end
     local function execute(actor,spec)
+        if spec.op=="dailyReset" then return callbacks.daily(actor,spec.op) end
         if spec.op=="spawn" then return callbacks.spawn(spec.kind) end
         local pl=Players:GetPlayerByUserId(spec.target)
         if not pl or not G.profiles[pl.UserId] then return false,"Игрок вышел" end
@@ -108,6 +109,11 @@ local function start(C,G,callbacks)
         if limit.count>8 then return {ok=false,message="Слишком много запросов"} end
         if type(request)~="table" or type(request.op)~="string" then return {ok=false,message="Неверный запрос"} end
         if request.op=="snapshot" then return snapshot(actor) end
+        if request.op=="dailyOpen" or request.op=="dailyTest" then
+            if request.target and request.target~=actor.UserId then return {ok=false,message="Только для себя"} end
+            local ok,msg=callbacks.daily(actor,request.op)
+            return {ok=ok,message=msg}
+        end
         if request.op=="theme" then
             local palette=A.palette(request.palette)
             if not palette then return {ok=false,message="Неверный цвет"} end

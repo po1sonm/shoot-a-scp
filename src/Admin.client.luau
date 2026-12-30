@@ -50,8 +50,8 @@ local amount="1000"
 local working=false
 local modal
 local lastMsg=""
-local tabs={"Игроки","Ресурсы","Мир","Журнал","Цвета"}
-local names={cash="Выдать деньги",xp="Выдать опыт",grant="Выдать SCP",heal="Лечение",
+local tabs={"Игроки","Ресурсы","Мир","Журнал","Цвета","Колесо наград"}
+local names={dailyReset="Сбросить свой таймер бесплатной попытки",cash="Выдать деньги",xp="Выдать опыт",grant="Выдать SCP",heal="Лечение",
     respawn="Возрождение",home="Домой",bring="Призвать ко мне",gotoPlayer="К игроку",spawn="Создать SCP"}
 local function pos(o,x,y,w,h)
     o.Position=UDim2.fromOffset(x,y) o.Size=UDim2.fromOffset(w,h)
@@ -132,6 +132,7 @@ local function parseAmount(raw)
     return n
 end
 local function actionSpec()
+    if page==6 then return {op="dailyReset"} end
     if action=="spawn" then return {op=action,kind=speciesID} end
     if not getPlayer() then return nil end
     local raw={op=action,target=selected}
@@ -230,7 +231,37 @@ local function themePage()
         say(r.message,r.ok)
     end)
 end
+local function rewardPage()
+    local d=roster.daily
+    txt(body,32,28,900,42,"Колесо наград",28,p.text,true)
+    txt(body,32,80,900,35,"Личный терминал   /   Тестовые выдачи не меняют баланс или таймер.",17,p.subtle)
+    if not d then return end
+    local card=frame(body,32,145,954,150,p.card,12,p.border)
+    local timer=txt(card,24,17,910,52,"",24,p.cardtext,true)
+    task.spawn(function()
+        while timer.Parent and active and page==6 do
+            local seconds=math.max(0,math.ceil(d.nextFree-workspace:GetServerTimeNow()))
+            timer.Text=if d.pending then "Сохранение…" elseif seconds==0 then "Бесплатная попытка доступна!"
+                else ("До попытки   %02d:%02d:%02d"):format(math.floor(seconds/3600),math.floor(seconds/60)%60,seconds%60)
+            task.wait(.5)
+        end
+    end)
+    local r=d.lastTest
+    txt(card,24,78,910,52,"Последний тест   /   "..(r and (r.name.."    $"..r.cash.."    "..r.xp.." XP") or "Нет результатов"),19,p.cardtext)
+    local function launchWheel(op)
+        if working then return end
+        working=true
+        local res=request({op=op})
+        working=false
+        if res.ok then active=false root.Visible=false else say(res.message,false) end
+    end
+    button(body,32,330,295,58,"Открыть колесо",p.card,p.cardtext,function() launchWheel("dailyOpen") end,p.border)
+    button(body,345,330,310,58,"Тестовая прокрутка",p.accent,p.accenttext,function() launchWheel("dailyTest") end)
+    button(body,673,330,313,58,"Сбросить таймер",p.card,p.danger,confirm,p.border)
+    txt(body,32,418,932,42,"Сброс требует подтверждения и действует только на ваш профиль.",16,p.subtle)
+end
 local function mainPage()
+    if page==6 then rewardPage() return end
     if page==3 then
         txt(body,24,16,920,35,"Мир / спавн",26,p.text,true)
         txt(body,24,57,920,24,"Принудительный спавн заменяет один объект в своей зоне.",13,p.subtle)
@@ -358,7 +389,7 @@ render=function()
     body=frame(root,220,79,1020,580,p.bg,0)
     mainPage()
     footer=frame(root,0,659,1240,49,p.header,9,p.border)
-    txt(footer,19,0,392,49,"F4  Панель     1–5  Вкладки     ESC  Закрыть",12,p.subtle,true)
+    txt(footer,19,0,392,49,"F4  Панель     1–6  Вкладки     ESC  Закрыть",12,p.subtle,true)
     status=txt(footer,421,0,795,49,lastMsg,12,p.text)
 end
 local function open()
@@ -401,6 +432,9 @@ local function setup()
     if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize) end
     -- Touch/gamepad-friendly entry, visible only to authorized accounts.
     launch=button(gui,0,0,105,34,"ADMIN  F4",p.bg,p.text,open,p.border)
+    local function showLaunch() launch.Visible=not player:GetAttribute("DailyWindow") end
+    showLaunch()
+    player:GetAttributeChangedSignal("DailyWindow"):Connect(showLaunch)
     launch.AnchorPoint=Vector2.new(1,1) launch.Position=UDim2.new(1,-16,1,-17)
     UIS.InputBegan:Connect(function(key,processed)
         if processed or UIS:GetFocusedTextBox() then return end
@@ -410,7 +444,7 @@ local function setup()
             if modal then modal:Destroy() modal=nil task.spawn(request,{op="cancel"}) else open() end
             return
         end
-        local codes={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five}
+        local codes={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five,Enum.KeyCode.Six}
         for i,code in ipairs(codes) do if key.KeyCode==code and not modal then page=i if i==2 then action="cash" end render() break end end
     end)
 end

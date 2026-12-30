@@ -36,6 +36,11 @@ function A.validate(C,actor,raw)
     if type(raw)~="table" or type(raw.op)~="string" then return nil,"Неверная команда" end
     local op=raw.op
     local spec={op=op}
+    if op=="dailyReset" then
+        if raw.target and raw.target~=actor then return nil,"Только свой таймер" end
+        spec.target=actor
+        return spec
+    end
     if needsTarget[op] then
         if not int(raw.target,-1e9,1e15) or raw.target==0 then return nil,"Выбери игрока" end
         spec.target=raw.target

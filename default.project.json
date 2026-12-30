@@ -86,6 +86,7 @@
       "CaptureTiming": {
         "$path": "src/CaptureTiming.luau"
       },
+      "DailyWheel": { "$path": "src/DailyWheel.luau" },
       "QualityUI": { "$path": "src/QualityUI.luau" },
       "CaptureUI": {
         "$path": "src/CaptureUI.luau"
@@ -96,6 +97,9 @@
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
+      "DailyRewards": { "$path": "src/DailyRewards.luau" },
+      "DailyConfig": { "$path": "src/DailyConfig.luau" },
+      "DailyProduct": { "$path": "src/DailyProduct.luau" },
       "QualityConfig": { "$path": "src/QualityConfig.luau" },
       "PhotoQuality": { "$path": "src/PhotoQuality.luau" },
       "AnomalyConfig": {

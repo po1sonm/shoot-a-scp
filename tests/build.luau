@@ -17,7 +17,8 @@ for _,v in dm:GetDescendants() do
 end
 local world=dm.Workspace.Patrol
 assert(dm.ReplicatedStorage.QualityUI and dm.ServerScriptService.QualityConfig and dm.ServerScriptService.PhotoQuality)
-assert(scripts==38 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(dm.ReplicatedStorage.DailyWheel and dm.ServerScriptService.DailyConfig and dm.ServerScriptService.DailyRewards and dm.ServerScriptService.DailyProduct)
+assert(scripts==42 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)

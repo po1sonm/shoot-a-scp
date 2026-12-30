@@ -30,7 +30,7 @@ end
 local left,cash,top,hot=anchor(0,.5),anchor(0,1),anchor(1,0),anchor(.5,1)
 local center,tip=anchor(.5,.5),anchor(.5,0)
 center.ZIndex=8 tip.ZIndex=10
-local p,win,page,sight
+local p,win,page,sight,receiveWheel
 local selected,zone,slot=1,1,nil
 local money=label(cash,57,-59,235,44,"$100",34,"80FF4C",true)
 local xp=label(cash,56,-103,310,40,"0 XP",21,"FF6254",true)
@@ -59,7 +59,8 @@ local function hud(show)
 end
 local function close()
     if win then win:Destroy() end
-    win=nil page=nil slot=nil
+    win=nil page=nil slot=nil receiveWheel=nil
+    pl:SetAttribute("DailyWindow",false)
     cash.Visible=true hud(true)
 end
 local function progress(parent,x,y,w,h,f,txt)
@@ -334,11 +335,16 @@ local function garden()
     button(win,380,544,218,60,"blue","Питомцы",function() open("Альбом") end)
     button(win,611,544,228,60,"blue","К загону",function() close() send("home") end)
 end
-function open(name)
+function open(name,offer)
     if not p or sight.active or sight.busy then return end
     if win then win:Destroy() end
     hud(false) cash.Visible=false page=name
-    if name=="Камеры" then shop()
+    receiveWheel=nil
+    pl:SetAttribute("DailyWindow",name=="Награды")
+    if name=="Награды" then
+        win,receiveWheel=require(R.DailyWheel).mount(gui,K,send,close,sight.option)
+        if offer then receiveWheel(offer) else send("daily") end
+    elseif name=="Камеры" then shop()
     elseif name=="Магазин" then
         win=K.window(center,568,321,"Магазин — скоро",false,close)
         icon(win,"Shop",232,98,104)
@@ -360,12 +366,18 @@ function open(name)
     end
 end
 for i,t in {{"Sell","Питомцы","Альбом"},{"Shop","Магазин","Магазин"},{"Index","Досье SCP","Досье SCP"}} do
-    local a=box(left,13,(i-2)*77-30,68,68,"524B64","1D1824",13)
+    local a=box(left,13,(i-2)*77-69,68,68,"524B64","1D1824",13)
     a.Name=t[1] a.BackgroundTransparency=.24
     icon(a,t[1],3,-5,62)
     label(a,-8,46,90,25,t[2],16)
     K.hit(a,function() open(t[3]) end)
 end
+local rewards=box(left,13,85,68,68,"247887","10364C",13,"71FBE7")
+rewards.Name="DailyRewards"
+icon(rewards,"Coins",3,1,44)
+icon(rewards,"XP",29,11,34)
+label(rewards,-8,46,87,25,"Награды",16,"9FFFF0")
+K.hit(rewards,function() open("Награды") end)
 local quest=button(top,-198,15,175,48,"purple","     Задание",function() open("Задание") end,21)
 quest.Name="Quest"
 icon(quest,"Quest",-18,-7,59)
@@ -398,6 +410,11 @@ for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"s
 end
 require(R:WaitForChild("AnomalyHUD"))(gui,K,C,sight,function() return p end,function() return page end,notice)
 remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
+    if data=="dailyAdmin" then open("Награды",msg) return end
+    if data=="daily" then
+        if page=="Награды" and receiveWheel then receiveWheel(msg) end
+        return
+    end
     if data=="miss" then sight.miss(msg,item) return end
     if type(data)=="number" or (type(data)=="string" and data:match("^%d+$")) then if p then p.cash=data end
     elseif data then
@@ -414,7 +431,7 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
             selected=item.kind zone=C.species[item.kind].zone
             sight.flash(item,bar,impact)
         elseif msg then notice(msg) end
-        if menu or page then open(menu or page) end
+        if menu or (page and page~="Награды") then open(menu or page) end
     end
     if p then
         money.Text=C.money(p.cash).."   +"..C.money(C.income(p)).."/с"

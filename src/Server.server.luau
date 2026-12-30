@@ -6,6 +6,10 @@ local A=require(R.Models)
 local P=require(script.Parent.Profiles)
 local G=require(script.Parent.Game)(C,math.random)
 local event=R.Action
+local dailyConfig=require(script.Parent.DailyConfig)
+local rng=Random.new()
+local daily=require(script.Parent.DailyRewards)(C,dailyConfig,os.time,function(lo,hi) return rng:NextInteger(lo,hi) end)
+local lastTest,requests={},{}
 local world=workspace.Patrol
 local Quality=require(script.Parent.PhotoQuality)(C,require(script.Parent.QualityConfig))
 -- Photograph through the transparent camera rail, never through solid scenery.
@@ -116,8 +120,14 @@ local function prompt(part,text,fn)
     q.Triggered:Connect(fn)
 end
 local owners={}
+local function public(p)
+    if not p or not p.daily then return p end
+    local view=table.clone(p)
+    view.daily={nextFree=p.daily.nextFree,last=p.daily.last}
+    return view
+end
 local function state(pl,msg,item,menu)
-    event:FireClient(pl,G.profiles[pl.UserId],msg,item,menu)
+    event:FireClient(pl,public(G.profiles[pl.UserId]),msg,item,menu)
 end
 require(R.Staff)(world)
 tag(world.Kiosk.Shop,"Мира  •  Камеры")
@@ -371,12 +381,22 @@ for _,pl in Players:GetPlayers() do task.spawn(join,pl) end
 local function save(id,p,final)
     while saving[id] do task.wait() end
     saving[id]=true
-    local ok,err=pcall(P.write,id,p,final)
+    local ok,applied=pcall(daily.write,P.write,id,p,final)
     saving[id]=nil
-    if not ok then warn(err) end
+    if not ok then warn(applied) return false end
+    if applied and not final and G.profiles[id]==p then
+        local pl=Players:GetPlayerByUserId(id)
+        if pl then
+            local stock=world.Pens["Pen"..p.seat]:FindFirstChild("Stock")
+            local dummy=stock and stock:FindFirstChild("Training")
+            if dummy then dummy:SetAttribute("EffectStage",C.effect(p)) end
+            state(pl)
+        end
+    end
+    return true
 end
 Players.PlayerRemoving:Connect(function(pl)
-    last[pl]=nil
+    last[pl],lastTest[pl],requests[pl]=nil,nil,nil
     local p=G.leave(pl.UserId)
     if p then
         local pen=world.Pens["Pen"..p.seat]
@@ -390,6 +410,31 @@ game:BindToClose(function()
     for id,p in G.profiles do task.spawn(save,id,p,true) end
     while next(saving) do task.wait() end
 end)
+local function commitReward(pl,p,mode,revision,id,quote)
+    local uid=pl.UserId
+    if saving[uid] or G.profiles[uid]~=p then return nil,"Сохранение профиля" end
+    -- stage and acquire the existing save lock before the first yield.
+    local offer,err=daily.stage(p,mode,revision,id,quote)
+    if not offer then return nil,err end
+    if not save(uid,p,false) then return nil,"Ожидание сохранения" end
+    return offer
+end
+-- No product is live. A future unified receipt router can call product.receipt.
+local product=require(script.Parent.DailyProduct)(dailyConfig.paid,daily,game:GetService("PolicyService"),G.profiles,commitReward)
+local function terminal(pl,p,op,revision)
+    local t=os.clock()
+    local limits=requests[pl] or {}
+    if limits[op] and t-limits[op]<.15 then return end
+    limits[op]=t requests[pl]=limits
+    local offer,err
+    if op=="spin" then
+        offer,err=commitReward(pl,p,"free",revision)
+    end
+    if G.profiles[pl.UserId]~=p then return end
+    offer=offer or daily.preview(p)
+    offer.message=err
+    event:FireClient(pl,"daily",offer)
+end
 local targets=Instance.new("Folder")
 targets.Name="Targets"
 targets.Parent=world
@@ -479,6 +524,27 @@ local function award(target)
 end
 -- Isolated admin adapter uses the existing profile, HUD and lane lifecycle.
 require(script.Parent.AdminService)(C,G,{
+    dailyStatus=function(pl)
+        local p=G.profiles[pl.UserId]
+        if p then return {nextFree=p.daily and p.daily.nextFree or 0,lastTest=lastTest[pl],pending=daily.pending(p)} end
+    end,
+    daily=function(pl,op)
+        local p=G.profiles[pl.UserId]
+        local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+        if not p or G.pending[pl.UserId] or G.training[pl.UserId] or (root and atDeck(root.Position)) then
+            return false,"Выйди из режима съёмки"
+        end
+        if op=="dailyReset" then
+            local saved,err=commitReward(pl,p,"reset")
+            if not saved then return false,err end
+            event:FireClient(pl,"daily",saved)
+            return true,"Таймер сброшен"
+        end
+        local offer=if op=="dailyTest" then daily.test(p) else daily.preview(p)
+        if offer.test then lastTest[pl]=offer.result end
+        event:FireClient(pl,"dailyAdmin",offer)
+        return true,"Терминал открыт"
+    end,
     sync=function(pl,p,op)
         if op=="xp" then
             local pen=world.Pens["Pen"..p.seat]
@@ -538,6 +604,10 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
     if op=="developed" then deliver(pl,p,id) return end
     if G.pending[uid] then return end
     if op=="endPractice" then practice(pl,p,false) return end
+    if op=="daily" or op=="spin" then
+        if not G.training[uid] and not G.focus[uid] and type(id)=="number" and aim==nil then terminal(pl,p,op,id) end
+        return
+    end
     if op=="begin" or op=="hold" or op=="finish" then
         if type(aim)~="table" or type(id)~="number" or id%1~=0 then G.cancel(uid) return end
         for key in aim do
@@ -578,7 +648,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             shown.newRecord=record
             local watchdog=math.max(C.returnDelay,Exposure.timeline(shown).finish+1.5)
             task.delay(watchdog,deliver,pl,p,item.id)
-            event:FireClient(pl,p,msg,shown,nil,impact,bonus)
+            event:FireClient(pl,public(p),msg,shown,nil,impact,bonus)
         elseif drilled then
             local trainer=world.Pens["Pen"..p.seat].Stock.Training
             trainer:SetAttribute("EffectStage",C.effect(p))
