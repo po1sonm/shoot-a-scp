@@ -78,6 +78,7 @@ for tier=1,6 do
     assert((seen.Prism==true)==(tier>=3))
     assert((seen.Press==true)==(tier>=4))
     assert((seen.SunBlade==true)==(tier>=5))
+    assert((seen.Orbit==true)==(tier>=6))
     local final=draw(clock.reveal+.16)
     assert((still.cf.Position-final.cf.Position).Magnitude<.001)
     assert(math.abs(still.size3-final.size3)<.001 and still.title==final.title)

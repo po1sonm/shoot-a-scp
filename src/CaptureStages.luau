@@ -184,6 +184,15 @@ return function(clock,options,play)
             result.depth=-.37*tension+.085*kick
             result.parallax=.40*tension*sin(2*pi*spin)-.12*kick
             result.eclipse=tension
+            result.lift=3.12*tension+1.94*kick+.64*finish
+            result.yaw=.69*sin(2*pi*u)*tension+.18*kick
+            result.pitch=-.42*tension+.27*kick
+            result.orbit=.34*sin(2*pi*u)*pull-.24*kick
+            result.crane=2.41*tension-1.42*kick
+            result.lookUp=1.5*tension
+            result.pullback=5.07*tension+1.16*finish
+            result.fov=3.54*tension
+            result.bank=options.shake and (.07*hit-.032*tension) or 0
             sparkle=sin(pi*T.unit((u-.705)/.143))^2
         end
         if sounded<stage and since>=0 then

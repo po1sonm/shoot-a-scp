@@ -501,6 +501,11 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
         end
         -- Ease back to the player's original view during the optional readout.
         local home=T.ease((t-clock.finish+.48)/.45)
+        if home>0 then
+            grade.Brightness*=1-home
+            grade.TintColor=grade.TintColor:Lerp(H("FFFFFF"),home)
+            fill.Brightness*=1-home
+        end
         cam.CFrame=view:Lerp(oldCF,home)
         cam.FieldOfView=fov+(oldFov-fov)*home
         expose(t,origin,tip,flight,fold,view,lift)
