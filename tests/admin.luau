@@ -64,6 +64,12 @@ local spawnCalls=0
 service(C,G,{sync=function() end,spawn=function() spawnCalls+=1 return true,"spawned" end})
 local function call(who,data) return remote.OnServerInvoke(who,data) end
 check(not call(victim,{op="snapshot",actor=actor}).ok,"remote denies spoofed actor")
+for _,op in {"dailyOpen","dailyTest","dailyReset"} do
+    check(not call(victim,{op=op,actor=actor}).ok,"daily command requires admin")
+    check(not call(victim,{op="prepare",action={op=op,target=actor}}).ok,"daily prepare requires admin")
+end
+check(not A.validate(C,actor,{op="dailyReset",target=target}),"cannot reset another timer")
+check(A.validate(C,actor,{op="dailyReset"}).target==actor,"self reset only")
 local before=p.cash
 local prep=call(authorized,{op="prepare",action={op="cash",target=target,amount=10}})
 check(prep.ok and p.cash==before,"prepare no mutation")
