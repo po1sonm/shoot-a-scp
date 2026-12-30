@@ -46,7 +46,12 @@ return function(K,card,max)
         for j in ipairs(profile) do rail.layers[j]=part(view) end
         rail.slide,rail.catch,rail.slot=part(view),part(view),part(view)
         rail.etch={part(view),part(view),part(view)}
-        if max>=5 then rail.fins={part(view),part(view),part(view)} end
+        if max>=5 then
+            rail.fins={part(view),part(view),part(view)}
+            rail.gild={}
+            rail.burnish=part(view)
+            for j in ipairs(profile) do rail.gild[j]=part(view) end
+        end
         rails[i]=rail
     end
     return function(t,stage,u)
@@ -69,18 +74,31 @@ return function(K,card,max)
             local origin=axis*F(-r.length*.5,0,0)
             local shine=(t*.86+i*.27)%1
             -- Heat climbs from the bottom corners up both sides, then seals the crown.
-            local order=({.42,.21,0,.21})[i]
-            local melt=stage==5 and T.ease((u-order)/.29) or stage>5 and 1 or 0
-            local heat=sin(pi*melt)
+            local order=({.425,.19,0,.19})[i]
+            local coat=stage==5 and T.ease((u-order)/(i%2==0 and .34 or .25)) or stage>5 and 1 or 0
+            local melt=T.ease((coat-.82)/.18)
+            local heat=math.max(0,sin(pi*coat))
             local void=stage==6 and T.ease((u-.26-.037*i)/.29) or 0
             local function color(j)
-                local alloy=H(steel[j]):Lerp(H(gold[j]),melt):Lerp(H("FFF9CB"),.65*heat)
+                local alloy=H(steel[j]):Lerp(H(gold[j]),melt):Lerp(H("FFF9CB"),.17*heat)
                 return alloy:Lerp(H(cosmic[j]),void)
             end
             for j,b in ipairs(profile) do
-                local cf=origin*F(length*.5,b[1],b[2])*CFrame.Angles(b[5],0,0)
+                -- Splice a real gold extrusion into each profile, rather than fading
+                -- the entire frame. The right upright runs against local X.
+                local sign=i==2 and -1 or 1
+                local hot=stage==5 and coat or 0
+                local coldLength=length*(1-hot)
+                local cf=origin*F(length*.5+sign*hot*length*.5,b[1],b[2])*CFrame.Angles(b[5],0,0)
                 local light=math.max(0,cos(t*4+i*pi/2+j*.64))^6
-                shape(r.layers[j],cf,length,b[3],b[4],color(b[6]):Lerp(H("FFFFFF"),light*.34),T.unit(progress*5))
+                local base=stage==5 and H(steel[b[6]]) or color(b[6])
+                shape(r.layers[j],cf,coldLength,b[3],b[4],base:Lerp(H("FFFFFF"),light*.34),
+                    coldLength>.03 and T.unit(progress*5) or 0)
+                if r.gild then
+                    local goldCF=origin*F(length*.5-sign*coldLength*.5,b[1],b[2])*CFrame.Angles(b[5],0,0)
+                    local lightGold=H(gold[b[6]]):Lerp(H("FFFFFF"),light*.34)
+                    shape(r.gild[j],goldCF,hot*length,b[3],b[4],lightGold,hot*length>.03 and 1 or 0)
+                end
             end
             local lock=T.ease(1+dt/.118)
             local endPoint=origin*F(r.length,0,9)
@@ -97,6 +115,8 @@ return function(K,card,max)
             shape(r.plate,endPoint*CFrame.Angles(0,0,pi/2*(1-lock)+void*pi/4),stamp,stamp,5,color(2),lock)
             shape(r.rivet,endPoint*F(0,0,4)*CFrame.Angles(0,0,pi/4+void*t*1.72),11,11,4,color(7),lock)
             if r.fins then
+                local edge=origin*F(length*(i==2 and 1-coat or coat),0,8.35)*CFrame.Angles(0,0,-.17)
+                shape(r.burnish,edge,5+29*heat,20,1.3,H("FFF4A2"),heat^.5)
                 for j,fin in ipairs(r.fins) do
                     local open=T.ease((melt-j*.061)/.775)
                     local span=(48-9*j)*open*(1-.35*void)

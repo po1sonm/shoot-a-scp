@@ -246,7 +246,12 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local portrait=Vector3.new(.47+parallax,.27-.34*parallax,-1).Unit
         preview.LightDirection=Vector3.new(.4+parallax*1.6,-.8,.62)
         local epic=stage==3 and math.sin(math.pi*phase)^2 or 0
-        preview.LightColor=H("FFF3DD"):Lerp(H("DCA5FF"),epic*.72)
+        local gold=stage==5 and math.sin(math.pi*phase)^2 or 0
+        preview.LightColor=H("FFF3DD"):Lerp(H("DCA5FF"),epic*.72):Lerp(H("FFD172"),gold*.81)
+        if gold>0 then
+            sweep.Offset=Vector2.new(-1.32+2.64*T.ease((phase-.30)/.54),0)
+            sheen.BackgroundTransparency=options.flash and .44 or .9
+        end
         local normal=initial:Lerp(portrait,develop).Unit
         eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop)*(1-fx.depth),center)
         preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop)

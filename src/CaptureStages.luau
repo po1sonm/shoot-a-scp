@@ -189,11 +189,38 @@ local function filings(K,parent)
     end
 end
 local function goldFountain(K,parent)
+    local fan={}
+    -- Symmetric brass vanes hinge outward like a fan. Leave the vertical
+    -- centre line free so neither the meter nor the rank has to fight the light.
+    for j=1,2 do
+        for i=1,9 do
+            table.insert(fan,{j==1 and -1 or 1,i,
+                tile(K,parent,"A74916"),tile(K,parent,"FFD34B"),tile(K,parent,"FFFAC4"),
+                tile(K,parent,"FFEE8E")})
+        end
+    end
     local shards={}
     for i=1,28 do
         shards[i]=tile(K,parent,({"FFCE2A","FFFAD2","FF9342","FFE678"})[i%4+1])
     end
     return function(t,u,active)
+        for _,v in ipairs(fan) do
+            local side,index=v[1],v[2]
+            local f=(index-5)/4
+            local open=T.ease((u-.38-.11*math.abs(f))/.204)
+            local shut=T.ease((u-.73-.065*math.abs(f))/.185)
+            local a=f*(.15+.77*open)+.12*sin(pi*u)
+            local c,s=side*cos(a),sin(a)
+            local length=(137+57*(index%2)+82*(1-f*f))*open*(1-.82*shut)
+            local alpha=open*(1-shut)*active
+            local r=156+length/2
+            local rot=side*math.deg(a)
+            place(v[3],c*r,s*r+7,length,13,rot,alpha*.67)
+            place(v[4],c*r,s*r,length,9,rot,alpha*.94)
+            place(v[5],c*r,s*r-2,length,3,rot,alpha)
+            local tip=177+length
+            place(v[6],c*tip,s*tip,14,14,rot+45+180*shut,alpha)
+        end
         for i,p in ipairs(shards) do
             local side=i%2==0 and 1 or -1
             local row=i%7
@@ -283,14 +310,15 @@ return function(K,back,card,clock,options,play)
                 if age<.12 then play("forge") end
             end
             local wind=T.ease(u/.56)
-            local open=T.ease((u-.54)/.13)
+            local open=T.ease((u-.524)/.128)
             local tension=wind*(1-open)
-            local crown=sin(pi*T.unit((u-.55)/.43))
+            local crown=T.ease((u-.55)/.127)*(1-T.ease((u-.677)/.32))
             result.size+=-.21*tension+.126*crown
-            result.angle=12*sin(2*pi*u)*sin(pi*u)-7*tension+5*crown
+            result.angle=13*sin(2*pi*u)*sin(pi*u)-9*tension+9*crown
+            result.parallax=-.19*tension+.13*crown
             result.depth=-.14*tension+.07*crown
             result.y=31*tension-32*crown
-            result.x=options.shake and 10*hit or 0
+            result.x=17*sin(pi*2*u)*tension+(options.shake and 10*hit or 0)
             sparkle=sin(pi*T.unit((u-.53)/.30))^2
         elseif stage==6 then
             if not low then
@@ -327,6 +355,10 @@ return function(K,back,card,clock,options,play)
             result.titleScale=since<0 and 0 or T.ease(since/.086)
                 +.31*sin(pi*T.unit(since/.19))-.082*sin(pi*T.unit((since-.19)/.17))
             result.titleAngle=-8*math.exp(-10*time)*cos(21*time)*(1-u)
+        end
+        if stage==5 and since>=0 then
+            result.titleDrop=19*(1-T.ease(time/.138))-7*sin(pi*T.unit(time/.241))
+            result.titleScale*=1+.105*sin(pi*T.unit(time/.238))
         end
         if stage==4 and since>=0 then
             local drop=T.ease(time/.086)
