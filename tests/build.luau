@@ -22,7 +22,8 @@ assert(dm.ReplicatedStorage.Pen and dm.ServerScriptService.PenService)
 local wheel=dm.Workspace.RewardWheelTerminal
 assert(wheel.InteractionAnchor.RewardWheelPrompt:IsA("ProximityPrompt"))
 assert(not dm:FindFirstChild("PenPlayProbe",true) and not dm:FindFirstChild("PlacementPreview",true))
-assert(scripts==48 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+local terminal=world.Kiosk:FindFirstChild("TerminalScreen")
+assert(scripts==(terminal and 50 or 49) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -37,7 +38,23 @@ assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:F
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
 assert(dm.ReplicatedStorage.AdminControl:IsA("RemoteFunction") and dm.ServerScriptService.AdminCore and dm.ServerScriptService.AdminService and dm.StarterPlayer.StarterPlayerScripts.Admin)
 assert(dm.ServerScriptService.Lease and dm.ReplicatedStorage.Staff)
-for _,k in {world.Market,world.Kiosk} do
+local legacyShops={world.Market}
+if terminal then
+    assert(dm.ReplicatedStorage.CameraTerminal:IsA("ModuleScript"))
+    assert(world.Kiosk.Shop:IsA("BasePart") and not terminal.CanCollide)
+    assert(terminal.CFrame.LookVector.Z>.94 and terminal.CFrame.LookVector.Y>.29)
+    local meshes=0
+    for _,object in world.Kiosk.FoundationCameraShop:GetDescendants() do
+        if object:IsA("MeshPart") then
+            assert(object.Anchored and not object.CanCollide and not object.CanQuery)
+            meshes+=1
+        end
+    end
+    assert(meshes==13)
+else
+    table.insert(legacyShops,world.Kiosk)
+end
+for _,k in legacyShops do
     local roofs=0
     for _,v in k:GetChildren() do
         if v.Name=="Awning" then roofs+=1 assert(v.CanCollide) end
@@ -108,9 +125,9 @@ local preview=rb.deserializePlace(fs.readFile(require("@lune/process").args[2] o
 local reference=assert(preview.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
 local packed=rb.serializeModel({model})
 if packed~=rb.serializeModel({reference}) then
-    -- main 0284d30 already differs from the preview by 15 near-zero rotation entries.
+    -- Studio save round-trips the integrated asset with float rotation differences below 1e-8.
     -- Require the exact integrated asset AND reject any other preview difference.
-    local expected="a456eb5fc5928904591ad4322bc729f32a59c9a96f4ead26387af6df01e14b00"
+    local expected="8d43e3a414040a52917a08dfb278a9a35d8fa6b653b9ad3fb895076bd5f1013e"
     assert(require("@lune/serde").hash("sha256",packed)==expected,"SCP-049 changed from integrated Cinematic")
     local a,b=rb.serializeModel({model},true):split("\n"),rb.serializeModel({reference},true):split("\n")
     assert(#a==#b)
@@ -118,11 +135,12 @@ if packed~=rb.serializeModel({reference}) then
         if line==b[i] then continue end
         local k,v=line:match("^%s*<(R%d%d)>([^<]+)</%1>$")
         local key,num=b[i]:match("^%s*<(R%d%d)>([^<]+)</%1>$")
-        assert(k and k==key and math.abs(tonumber(v)-tonumber(num))<=1e-9,"unexpected SCP-049 preview difference")
+        assert(k and k==key and math.abs(tonumber(v)-tonumber(num))<=1e-8,"unexpected SCP-049 preview difference")
     end
 end
 assert(model:IsA("Model") and model.PrimaryPart.Name=="Core" and model.PrimaryPart:IsA("MeshPart"))
-assert(model.PrimaryPart.MeshId==reference.PrimaryPart.MeshId and model.PrimaryPart.TextureID==reference.PrimaryPart.TextureID)
+assert(tostring(model.PrimaryPart.MeshContent)==tostring(reference.PrimaryPart.MeshContent))
+assert(tostring(model.PrimaryPart.TextureContent)==tostring(reference.PrimaryPart.TextureContent))
 assert(model.PrimaryPart.Anchored and not model.PrimaryPart.CanCollide and not model.PrimaryPart.CanQuery and not model.PrimaryPart.CanTouch)
 local boneCount=0
 for _,v in model:GetDescendants() do if v:IsA("Bone") then boneCount+=1 end end

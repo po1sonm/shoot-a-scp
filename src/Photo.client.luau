@@ -31,6 +31,7 @@ local left,cash,top,hot=anchor(0,.5),anchor(0,1),anchor(1,0),anchor(.5,1)
 local center,tip=anchor(.5,.5),anchor(.5,0)
 center.ZIndex=8 tip.ZIndex=10
 local p,win,page,sight,receiveWheel
+local terminal,terminalBalance
 local selected,zone,slot=1,1,nil
 local money=label(cash,57,-59,235,44,"$100",34,"80FF4C",true)
 local xp=label(cash,56,-103,310,40,"0 XP",21,"FF6254",true)
@@ -41,6 +42,7 @@ icon(cash,"Coins",9,-62,46) icon(cash,"XP",9,-106,46)
 local toast=label(tip,-370,1,740,53,"",33)
 local serial=0
 local function notice(s)
+    if terminal and terminal.session then terminal:notify(s) return end
     serial+=1 local n=serial
     tip.Position=UDim2.fromScale(.5,sight and sight.active and .8 or 0)
     toast.Text=s
@@ -58,6 +60,8 @@ local function hud(show)
     for _,v in {left,top,hot,cash} do v.Visible=show end
 end
 local function close()
+    if terminal then terminal:stop() end
+    terminalBalance=nil
     if win then win:Destroy() end
     win=nil page=nil slot=nil receiveWheel=nil
     pl:SetAttribute("DailyWindow",false)
@@ -80,16 +84,25 @@ local open
 local Strip=require(R:WaitForChild("CameraStrip"))
 local cameraOffset=0
 local function shop()
-    win=K.window(center,1020,594,"Магазин камер",false,close)
+    local live=terminal and terminal.session
+    local Theme=live and getmetatable(terminal)
+    local label=Theme and Theme.label or label
+    local button=Theme and Theme.button or button
+    local box=Theme and Theme.panel or box
+    local themeWidth=live and terminal:width() or 1020
+    local viewWidth=themeWidth-20
+    if live then win=terminal:window(close,themeWidth)
+    else win=K.window(center,1020,594,"Магазин камер",false,close) end
     local window=win
-    local scroll=Strip.new(#C.cameras,cameraOffset)
-    local viewport=K.new(window,"Frame",10,95,Strip.width,410)
+    local scroll=Strip.new(#C.cameras,cameraOffset,viewWidth)
+    local viewport=K.new(window,"Frame",10,95,viewWidth,410)
     viewport.Name="CameraViewport" viewport.ClipsDescendants=true viewport.Active=true
     local strip=K.new(viewport,"Frame",0,0,scroll.content,410)
     strip.Name="CameraStrip"
-    local track=box(window,14,508,992,7,"393542","272330",3,false,true)
-    local thumbWidth=992*Strip.width/scroll.content
-    local thumb=box(track,0,0,thumbWidth,7,"FFF2AC","FFC446",3,false,true)
+    local trackWidth=themeWidth-28
+    local track=box(window,14,508,trackWidth,7,live and "273A3D" or "393542","272330",3,false,true)
+    local thumbWidth=trackWidth*viewWidth/scroll.content
+    local thumb=box(track,0,0,thumbWidth,7,live and "69ABA3" or "FFF2AC","FFC446",3,false,true)
     track.Visible=scroll.max>0
     local input=game:GetService("UserInputService")
     local playerGui=gui.Parent
@@ -101,7 +114,7 @@ local function shop()
     local function render()
         cameraOffset=scroll.offset
         strip.Position=UDim2.fromOffset(-scroll.offset,0)
-        thumb.Position=UDim2.fromOffset(scroll.max>0 and (992-thumbWidth)*scroll.offset/scroll.max or 0,0)
+        thumb.Position=UDim2.fromOffset(scroll.max>0 and (trackWidth-thumbWidth)*scroll.offset/scroll.max or 0,0)
     end
     local function overViewport(position)
         -- Hit-test in Roblox input coordinates, so the scaled UI and safe inset agree.
@@ -140,26 +153,30 @@ local function shop()
         if not Strip.revealed(p,i) then
             -- All locked slots look identical. Never construct their actual camera
             -- model, display its color/rarity, or create a purchase control.
-            local a=box(strip,x,4,235,400,"45414F","211D2B",17,"665F73")
+            local a=box(strip,x,4,235,400,live and "202D31" or "45414F","211D2B",17,"665F73")
             a.Name="CameraCard"..i
+            if live then Theme.card(a) end
             label(a,0,8,235,37,"???",28,"DAD4E4")
             label(a,0,44,235,26,"ЗАСЕКРЕЧЕНО",18,"BCC1D0")
-            local silhouette=icon(a,"Camera",51,77,133)
-            silhouette.ImageColor3=Color3.fromHex("15131D")
+            if not live then
+                local silhouette=icon(a,"Camera",51,77,133)
+                silhouette.ImageColor3=Color3.fromHex("15131D")
+            end
             label(a,0,103,235,85,"?",48,"777183")
             label(a,0,226,235,36,"???",26,"9D97AA")
             label(a,10,273,215,37,"Открой предыдущую камеру",18,"B6ABC9")
-            local closed=box(a,11,328,213,58,"56515F","35323E",14)
+            local closed=box(a,11,328,213,58,live and "29383D" or "56515F","35323E",14)
             label(closed,4,2,205,54,"Закрыто",26,"C8C2D3")
             continue
         end
         local owned=p.owned[tostring(i)]
-        local a=box(strip,x,4,235,400,c[4],Color3.fromHex(c[4]):Lerp(Color3.fromHex("141127"),.56):ToHex(),17)
+        local a=box(strip,x,4,235,400,live and "203135" or c[4],Color3.fromHex(c[4]):Lerp(Color3.fromHex("141127"),.56):ToHex(),17)
         a.Name="CameraCard"..i
+        if live then Theme.card(a) end
         label(a,0,8,235,37,c[1],28)
         label(a,0,44,235,26,C.rarity[c[5]][1],18)
         preview(a,A.camera(i),0,61,235,157)
-        icon(a,"Dice",15,205,45)
+        if not live then icon(a,"Dice",15,205,45) end
         label(a,62,209,64,40,"×"..c[3],26,nil,true)
         label(a,110,209,115,40,"Удача",19)
         label(a,0,250,235,35,string.format("Фокус  %.2f с",c.focus),20)
@@ -167,7 +184,7 @@ local function shop()
         if not owned and c.catches and p.serial<c.catches then
             detail=("Сними SCP • %d / %d"):format(p.serial,c.catches)
         end
-        label(a,2,286,231,31,detail,17,"FFEF86")
+        label(a,2,286,231,31,detail,17,live and "A9DAD2" or "FFEF86")
         button(a,11,328,213,58,p.cam==i and "gray" or owned and "blue" or "lime",
             p.cam==i and "В руках" or owned and "Взять" or C.money(c[2]),function(activation) activate(i,activation) end,26)
     end
@@ -190,7 +207,7 @@ local function shop()
         if ev.UserInputType==Enum.UserInputType.MouseButton1 and not active then mouseGesture=nil end
         if dead or active or not pointer(ev.UserInputType) or not overViewport(ev.Position) then return end
         if input:GetFocusedTextBox() then return end
-        if not scroll:begin(ev.Position.X,ev.Position.Y,viewport.AbsoluteSize.X/Strip.width) then return end
+        if not scroll:begin(ev.Position.X,ev.Position.Y,viewport.AbsoluteSize.X/viewWidth) then return end
         local g={input=ev}
         active=g gestures[ev]=g
         if ev.UserInputType==Enum.UserInputType.MouseButton1 then mouseGesture=g end
@@ -218,6 +235,11 @@ local function shop()
         table.clear(links)
     end)
     render()
+    if live then
+        terminalBalance=label(window,20,517,210,42,"БАЛАНС  "..C.money(p.cash),21,"A9DAD2",true)
+        label(window,232,517,themeWidth-248,42,"Прокрутите или потяните каталог",17,"86ACA9")
+        return
+    end
     icon(window,"Coins",35,526,47)
     label(window,94,526,220,51,C.money(p.cash),24,"87FF54",true)
     label(window,323,519,401,65,"Колёсико • тяни влево и вправо",19)
@@ -332,19 +354,25 @@ local function garden()
 end
 function open(name,offer)
     if not p or sight.active or sight.busy then return end
-    if win then win:Destroy() end
+    if name=="Камеры" and page==name and terminal.session then return end
+    if terminal then terminal:stop() end
+    if win then win:Destroy() win=nil end
+    terminalBalance=nil
     hud(false) cash.Visible=false page=name
     receiveWheel=nil
     pl:SetAttribute("DailyWindow",name=="Награды")
     if name=="Награды" then
         win,receiveWheel=require(R.DailyWheel).mount(gui,K,send,close,sight.option)
         if offer then receiveWheel(offer) else send("daily") end
-    elseif name=="Камеры" then shop()
+    elseif name=="Камеры" then
+        local patrol=workspace:FindFirstChild("Patrol")
+        local kiosk=patrol and patrol:FindFirstChild("Kiosk")
+        terminal:start(kiosk and kiosk:FindFirstChild("TerminalScreen"),shop)
     elseif name=="Магазин" then
         win=K.window(center,568,321,"Магазин — скоро",false,close)
         icon(win,"Shop",232,98,104)
         label(win,18,211,532,45,"Раздел в разработке",30,"FFE678")
-        label(win,18,262,532,39,"Камеры — у Миры в лавке «Камеры»",20,"B6EAFF")
+        label(win,18,262,532,39,"Камеры доступны у терминала «КАМЕРЫ»",20,"B6EAFF")
     elseif name=="Манекен" then training()
     elseif name=="Досье SCP" then index()
     elseif name=="Альбом" then win=K.window(center,920,644,"Питомцы и продажа",true,close) petList(win,p,slot) slot=nil
@@ -419,6 +447,7 @@ local function bar()
     end
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
+terminal=require(R:WaitForChild("CameraTerminal")).new(pl,close,sight.option)
 placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
 for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"sound","Звук"}}) do
     local key=setting[1]
@@ -442,6 +471,7 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
     elseif data then
         if item and not sight.accept(item.id) then return end
         if page and p and not p.hand and data.hand and not item then close() end
+        local previous=p
         local previousEffect=p and C.effect(p)
         p=data
         if previousEffect and C.effect(p)>previousEffect then
@@ -454,9 +484,20 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
             selected=item.kind zone=C.species[item.kind].zone
             sight.flash(item,bar,impact)
         elseif msg then notice(msg) end
-        if menu or (page and page~="Награды") then open(menu or page) end
+        if menu then open(menu)
+        elseif page=="Камеры" and win then
+            local changed=not previous or p.cam~=previous.cam or p.serial~=previous.serial
+            if not changed then
+                for i in ipairs(C.cameras) do
+                    local key=tostring(i)
+                    if p.owned[key]~=previous.owned[key] then changed=true break end
+                end
+            end
+            if changed then shop() end
+        elseif page and page~="Камеры" and page~="Награды" then open(page) end
     end
     if p then
+        if terminalBalance then terminalBalance.Text="БАЛАНС  "..C.money(p.cash) end
         money.Text=C.money(p.cash).."   +"..C.rateText(C.income(p)).."/с"
         local range,points,f=C.skillText(p)
         xp.Text=points

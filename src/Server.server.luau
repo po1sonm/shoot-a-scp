@@ -130,7 +130,7 @@ local function state(pl,msg,item,menu)
     event:FireClient(pl,public(G.profiles[pl.UserId]),msg,item,menu)
 end
 require(R.Staff)(world)
-tag(world.Kiosk.Shop,"Мира  •  Камеры")
+if not world.Kiosk:FindFirstChild("TerminalScreen") then tag(world.Kiosk.Shop,"Мира  •  Камеры") end
 tag(world.Market.Seller,"Феликс  •  Продажа")
 prompt(world.Market.Seller,"Продать SCP",function(pl) state(pl,nil,nil,"Альбом") end)
 prompt(world.Kiosk.Shop,"Выбрать камеру",function(pl) state(pl,nil,nil,"Камеры") end)

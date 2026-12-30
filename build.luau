@@ -22,6 +22,21 @@ if not specimens:FindFirstChild("SCP-096") then
 end
 local env={Instance=rb.Instance,Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum}
 local world=luau.load(fs.readFile("src/World.luau"),{environment=env,injectGlobals=true})()(dm.Workspace,require("./src/Catalog"))
+local shopPath="assets/FoundationCameraShop/Kiosk.rbxm"
+if fs.isFile(shopPath) then
+    local kiosk=rb.deserializeModel(fs.readFile(shopPath))[1]
+    assert(kiosk.Name=="Kiosk" and kiosk:FindFirstChild("TerminalScreen") and kiosk:FindFirstChild("Shop"))
+    world.Kiosk:Destroy()
+    kiosk.Parent=world
+end
+local wheelPath="assets/RewardWheelTerminal/RewardWheelTerminal.rbxm"
+if fs.isFile(wheelPath) then
+    local old=dm.Workspace:FindFirstChild("RewardWheelTerminal")
+    if old then old:Destroy() end
+    local wheel=rb.deserializeModel(fs.readFile(wheelPath))[1]
+    assert(wheel.Name=="RewardWheelTerminal" and wheel.InteractionAnchor.RewardWheelPrompt)
+    wheel.Parent=dm.Workspace
+end
 assert(#world.Pens:GetChildren()==6)
 print(#world:GetDescendants(),"instances")
 local spawn=rb.Instance.new("SpawnLocation")

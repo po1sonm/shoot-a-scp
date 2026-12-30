@@ -88,7 +88,10 @@ local function staff(parent,name,pos,coat,trim)
     m.Parent=parent
 end
 return function(world)
-    for _,shop in {world.Kiosk,world.Market} do
+    local legacy=not world.Kiosk:FindFirstChild("TerminalScreen")
+    local shops={world.Market}
+    if legacy then table.insert(shops,world.Kiosk) end
+    for _,shop in shops do
         local sign=Instance.new("SurfaceGui",shop.Header)
         sign.Face=Enum.NormalId.Back sign.CanvasSize=Vector2.new(600,120) sign.LightInfluence=0
         local label=Instance.new("TextLabel",sign)
@@ -99,5 +102,5 @@ return function(world)
     end
     task.spawn(staff,world.Market,"Trader",Vector3.new(60,8.4,9),"087662","FFBC20")
     task.spawn(staff,world.Scout,"Ranger",Vector3.new(42,6.5,16),"266059","FFC334")
-    task.spawn(staff,world.Kiosk,"Vendor",Vector3.new(-58,8.4,9),"3551AF","FF6353")
+    if legacy then task.spawn(staff,world.Kiosk,"Vendor",Vector3.new(-58,8.4,9),"3551AF","FF6353") end
 end

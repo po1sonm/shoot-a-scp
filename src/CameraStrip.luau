@@ -9,10 +9,11 @@ function Strip.revealed(p,i)
     return p.owned[tostring(i)]==true or p.owned[tostring(i-1)]==true
 end
 
-function Strip.new(count,initial)
+function Strip.new(count,initial,width)
+    width=width or Strip.width
     local cards=if count>0 then Strip.cardWidth+(count-1)*Strip.pitch else 0
-    local content=math.max(Strip.width,cards+12)
-    local max=content-Strip.width
+    local content=math.max(width,cards+12)
+    local max=content-width
     local offset=math.clamp(initial,0,max)
     local s={content=content,firstX=(content-cards)/2,max=max,offset=offset,target=offset}
     function s:wheel(delta)

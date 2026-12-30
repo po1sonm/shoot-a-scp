@@ -1,0 +1,33 @@
+{
+  "sizeStudsWidthDepthHeight": [
+    20.05,
+    11.525,
+    19.41
+  ],
+  "origin": "ground center / Blender Z up, -Y front",
+  "triangles": {
+    "PlinthAndSteps": 756,
+    "Cabin": 2364,
+    "Counter": 428,
+    "Roof": 420,
+    "CrownCamera": 1144,
+    "Signage": 320,
+    "Optics": 324,
+    "Shelf_DSLR": 608,
+    "Shelf_ActionCam": 504,
+    "Shelf_Camcorder": 306,
+    "Lights": 668,
+    "Monitor": 240,
+    "MonitorScreen": 6
+  },
+  "totalTriangles": 8088,
+  "atlas": "2048 x 1024 sRGB",
+  "verified": [
+    "UV in bounds",
+    "mesh validation",
+    "non-degenerate faces",
+    "identity scale and rotation",
+    "ground elevation",
+    "independent monitor and display hierarchy"
+  ]
+}

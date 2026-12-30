@@ -1,0 +1,28 @@
+{
+  "glb": {
+    "meshes": 13,
+    "triangles": 8088,
+    "sizeStuds": [
+      20.049999237060547,
+      11.525000095367432,
+      19.40999984741211
+    ],
+    "atlas": [
+      "CameraShop_Atlas"
+    ],
+    "screenFollowsMonitor": true
+  },
+  "fbx": {
+    "meshes": 13,
+    "triangles": 8088,
+    "sizeStuds": [
+      20.049999237060547,
+      11.525002479553223,
+      19.410000556116984
+    ],
+    "atlas": [
+      "CameraShop_Atlas.png"
+    ],
+    "screenFollowsMonitor": true
+  }
+}

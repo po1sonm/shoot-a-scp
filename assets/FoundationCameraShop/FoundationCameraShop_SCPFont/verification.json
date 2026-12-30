@@ -1,0 +1,15 @@
+{
+  "size_studs_width_depth_height": [
+    20.05,
+    11.525,
+    19.41
+  ],
+  "mesh_objects": 13,
+  "triangles": 8088,
+  "blender_geometry_uv_normals_hierarchy_pivots_match": true,
+  "blender_material_settings_match": true,
+  "fbx_and_glb_reimport_match_original": true,
+  "glb_non_image_payload_matches": true,
+  "new_atlas_embedded_in_all_outputs": true,
+  "original_files_unchanged": true
+}
