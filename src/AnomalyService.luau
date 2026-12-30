@@ -40,7 +40,7 @@ return function(C,config,now,randomInteger,zoneAt)
             self.state={eventId=sequence,type=def.type,location=randomInteger(1,open),
                 activeEndsAt=t+config.warning+between(config.duration),
                 rewardSeconds=def.rewardSeconds or 0}
-            self.draws=def.draws or 1
+            self.pool=def.spawnPct and C.eventPool(self.state.location,def.spawnPct)
             phase(self,"warning",t,t+config.warning)
         end
         local e=self.state
@@ -55,7 +55,7 @@ return function(C,config,now,randomInteger,zoneAt)
         if e.phase=="ending" and t>=e.endsAt then
             self.nextAt=math.max(nextWarning,e.endsAt+config.cooldown)
             self.state=nil
-            self.draws=nil
+            self.pool=nil
         end
         return true
     end
@@ -66,15 +66,8 @@ return function(C,config,now,randomInteger,zoneAt)
         end
     end
     function service:spawnKind(location,draw,t)
-        local kind=C.spawnKind(location,draw)
-        local e=self:active(location,t)
-        if e and e.type=="scp_surge" then
-            for _=2,self.draws do
-                local alt=C.spawnKind(location,draw)
-                if C.species[alt].rarity>C.species[kind].rarity then kind=alt end
-            end
-        end
-        return kind
+        local pool=self:active(location,t) and self.pool
+        return C.spawnKind(location,draw,pool)
     end
     -- Only called with the item returned by Game.track and its validated final ray.
     function service:reward(p,item,pending,originZ,t)
