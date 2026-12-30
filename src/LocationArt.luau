@@ -39,66 +39,134 @@ local function lamp(part,color,range)
     return l
 end
 
--- Nebulae and frost are kept away from the central near plane. The existing
--- AnomalyHUD owns distance fog. There is no competing Lighting.FogEnd writer.
+local function clamp01(x)
+    return math.clamp(x,0,1)
+end
+local function contrast(cc,g,tint,shade,saturation,contrastGain)
+    cc.TintColor=H("FFFFFF"):Lerp(H(tint),g)
+    cc.Brightness=shade*g
+    cc.Saturation=saturation*g
+    cc.Contrast=contrastGain*g
+end
+
+-- Cache fade curves. Rate alone cannot dissolve particles that are already alive.
+local density={}
+for i=0,32 do
+    density[i]=NumberSequence.new({
+        NumberSequenceKeypoint.new(0,1),
+        NumberSequenceKeypoint.new(.24,1-i/40),
+        NumberSequenceKeypoint.new(.55,1-i/32),
+        NumberSequenceKeypoint.new(1,1),
+    })
+end
+local function opacity(emitter,a)
+    emitter.Transparency=density[math.round(clamp01(a)*32)]
+end
+local function mist(anchor,low,side)
+    local p=Instance.new("ParticleEmitter")
+    p.Name=low and "GroundRoll" or "Veil"
+    p.Texture="rbxasset://textures/particles/smoke_main.dds"
+    p.Color=ColorSequence.new(H(low and "E4FCFF" or "BEE5FB"),H(low and "88C9E1" or "597FAC"))
+    p.Size=low and NumberSequence.new(7,17) or NumberSequence.new(14,32)
+    p.EmissionDirection=side==1 and Enum.NormalId.Left or Enum.NormalId.Right
+    p.Rotation=NumberRange.new(0,180)
+    p.RotSpeed=NumberRange.new(-16,14)
+    p.Speed=NumberRange.new(2.2,4.2)
+    p.Lifetime=low and NumberRange.new(2.7,3.8) or NumberRange.new(3.2,4.4)
+    p.Acceleration=V(0,low and .25 or .52,0)
+    p.SpreadAngle=Vector2.new(8,5)
+    p.LightInfluence=.12
+    p.Rate=0
+    opacity(p,0)
+    p.Parent=anchor
+    return p
+end
+-- Plumes and silhouettes occupy fixed depths in the sector, not a camera-attached quad.
+-- AnomalyHUD retains exclusive ownership of Lighting.FogStart and FogEnd.
 function Art.fog(root,cc,z0,z1,lite)
     local banks,shadows={},{}
-    local count=lite and 4 or 8
+    local count=lite and 6 or 12
     for i=1,count do
-        local part=block(root,"FFFFFF")
-        part.Size=V(22,4,10)
-        part.CFrame=F(i%2==0 and 31 or -31,7,z0+(i-.5)*(z1-z0)/count)
-        local cloud=Instance.new("ParticleEmitter")
-        cloud.Texture="rbxasset://textures/particles/smoke_main.dds"
-        cloud.Color=ColorSequence.new(H("C7E6FB"),H("739BC2"))
-        cloud.Size=NumberSequence.new(12,29)
-        cloud.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),
-            NumberSequenceKeypoint.new(.37,.68),NumberSequenceKeypoint.new(1,1)})
-        cloud.EmissionDirection=i%2==0 and Enum.NormalId.Left or Enum.NormalId.Right
-        cloud.LightInfluence=0
-        cloud.Rotation=NumberRange.new(0,180)
-        cloud.RotSpeed=NumberRange.new(-9,9)
-        cloud.Speed=NumberRange.new(2,3.8)
-        cloud.Lifetime=NumberRange.new(3,4)
-        cloud.SpreadAngle=Vector2.new(9,6)
-        cloud.Rate=0
-        cloud.Parent=part
-        local frost=cloud:Clone()
+        local side=i%2==0 and 1 or -1
+        local z=z0+(i-.5)*(z1-z0)/count
+        local base=block(root,"FFFFFF")
+        base.Size=V(11,2,8)
+        local low=mist(base,true,side)
+        local bank={base=base,low=low,z=z,side=side}
+        if not lite or i%3~=0 then
+            local top=block(root,"FFFFFF")
+            top.Size=V(9,6,8)
+            bank.high=mist(top,false,side)
+            bank.top=top
+        end
+        local frost=Instance.new("ParticleEmitter")
         frost.Texture="rbxasset://textures/particles/SquareParticle.png"
-        frost.Size=NumberSequence.new(.12,.035)
-        frost.LightEmission=.42
-        frost.Speed=NumberRange.new(4,6)
-        frost.Parent=part
-        banks[i]={cloud,frost}
+        frost.Name="Rime"
+        frost.Size=NumberSequence.new(.155,.045)
+        frost.Color=ColorSequence.new(H("FFFFFF"),H("86DEFF"))
+        frost.LightEmission=.7
+        frost.EmissionDirection=Enum.NormalId.Top
+        frost.RotSpeed=NumberRange.new(-75,65)
+        frost.Speed=NumberRange.new(2,5)
+        frost.Acceleration=V(-side*1.6,.33,0)
+        frost.SpreadAngle=Vector2.new(21,11)
+        frost.Lifetime=NumberRange.new(1.7,3.2)
+        frost.Rate=0
+        frost.Parent=base
+        bank.frost=frost
+        if not lite and i%3==2 then bank.light=lamp(base,"6AD9FF",22) end
+        banks[i]=bank
     end
-    for i=1,(lite and 1 or 3) do
+    for i=1,(lite and 3 or 6) do
         local shadow={}
-        for j,d in ipairs({{0,4.4,2.6,4.5},{0,7.6,1.95,1.95},{-.78,1.2,.94,2.6},{.78,1.2,.94,2.6}}) do
-            local b=block(root,"334968",Enum.Material.SmoothPlastic)
-            b.Size=V(d[3],d[4],1.63)
+        -- Joint offsets for the drifting observers. No humanoids, names or target hitboxes.
+        for j,d in ipairs({{0,5.1,3.2,5.4},{0,8.8,2.1,2.2},{-.83,1.3,1.34,2.85},
+            {.83,1.3,1.34,2.85},{-2,5.4,.85,4.65},{2,5.4,.85,4.65}}) do
+            local b=block(root,"162D49",Enum.Material.SmoothPlastic)
+            b.Size=V(d[3],d[4],1.7)
             shadow[j]={b,d[1],d[2]}
         end
         shadows[i]=shadow
     end
     return function(s,eye)
-        cc.TintColor=H("FFFFFF"):Lerp(H("C7E3FB"),s.gain)
-        cc.Saturation=-.26*s.gain
-        cc.Brightness=-.048*s.gain
-        for _,bank in ipairs(banks) do
-            local p=bank[1].Parent.CFrame.Position
-            local edge=peripheral(eye,p.X,p.Z)
-            bank[1].Rate=s.gain*(lite and 1.3 or 2.15)*(.46+.54*edge)
-            bank[2].Rate=s.gain*(lite and 1 or 3.8)*edge
+        local g,t=s.gain,s.age
+        contrast(cc,g,"ADDCFA",-.077-.021*s.wind,-.33,-.065)
+        local gust=1+1.65*(1-s.rise)+1.4*s.release
+        for i,b in ipairs(banks) do
+            local side,z=b.side,b.z
+            local advect=sin(t*.53+1.4*i)
+            local swell=.5+.5*cos(t*.76+z*.088)
+            local x=side*(29+4.2*advect+6*(1-s.rise)+7*s.release)
+            local d=eye.Z-z
+            -- Protect the view ray even when standing alongside a windward bank.
+            local edge=peripheral(eye,x-side*9,z)
+            local a=g*clamp01((d+4)/18)*clamp01((147-d)/28)
+            local strength=a*(.11+.89*edge)*(.78+.22*swell)
+            b.base.CFrame=F(x,1.1+1.35*swell+5*s.release,z+2*advect)
+            b.low.Rate=a*(lite and 2 or 4.65)*gust
+            b.low.Speed=NumberRange.new(2.7*gust,4.3*gust)
+            opacity(b.low,.49*strength)
+            if b.high then
+                b.top.CFrame=F(side*(36-3*advect),7+3.1*advect+9*s.release,z-2*advect)
+                b.high.Rate=a*(lite and 1.5 or 2.85)
+                opacity(b.high,.39*strength)
+            end
+            b.frost.Rate=strength*(lite and 3 or 9)*(.7+s.wind)
+            opacity(b.frost,.96*strength)
+            if b.light then b.light.Brightness=strength*(1.15+.85*s.wind) end
         end
         for i,parts in ipairs(shadows) do
-            local z=z1-((i-.5)/#shadows)*(z1-z0)
+            local z=z1-(i-.5)/#shadows*(z1-z0)
             local depth=eye.Z-z
-            local a=math.clamp((depth-32)/23,0,1)*math.clamp((107-depth)/24,0,1)
-            local drift=sin(s.age*.41+i*1.8)
-            local x=(i%2==0 and 1 or -1)*(24+6*drift)
-            for _,part in ipairs(parts) do
-                part[1].CFrame=F(x+part[2],part[3]+.24*drift,z)
-                part[1].Transparency=1-s.gain*a*(.19+.076*drift)*peripheral(eye,x,z)
+            local phase=t*.51+i*1.93
+            local x=(i%2==0 and 1 or -1)*(25+6*sin(phase))
+            local far=clamp01((depth-35)/17)*clamp01((109-depth)/22)
+            local alpha=g*far*peripheral(eye,x,z)*(.08+.45*(.5+.5*cos(phase*1.43))^2)
+            local pose=F(x,.23*cos(phase*3)-4*s.release,z)*CFrame.Angles(0,.52*sin(phase),.045*cos(phase))
+            for j,part in ipairs(parts) do
+                local swing=if j==2 then .19*sin(phase*2) elseif j>=5 then .11*cos(phase*3) else 0
+                part[1].CFrame=pose*F(part[2],part[3],0)*CFrame.Angles(0,0,swing)
+                part[1].Transparency=1-alpha
             end
         end
     end

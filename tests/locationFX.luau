@@ -84,6 +84,12 @@ end
 local function alive(kind)
     for _,p in nodes do if not p.dead and p.ClassName==kind then return true end end
 end
+local boundary={type="fog",startsAt=8,endsAt=68,activeEndsAt=68,phase="active"}
+local tail=Clock.sample(boundary,67.9999,0,false)
+boundary.phase="ending" boundary.startsAt=68 boundary.endsAt=73
+assert(math.abs(Clock.sample(boundary,68,0,false).gain-tail.gain)<.0001)
+assert(Clock.sample(boundary,73,0,false).gain==0)
+
 for i,kind in {"fog","magnetic_storm","scp_surge"} do
     input.TouchEnabled=i==2
     event={eventId=i,location=2,type=kind,phase="warning",startsAt=0,endsAt=8,activeEndsAt=68}
@@ -94,6 +100,16 @@ for i,kind in {"fog","magnetic_storm","scp_surge"} do
     event.phase="active" event.startsAt=8 event.endsAt=68
     step(8.1) step(8.85) step(11) step(12.6)
     assert(alive("Part") and alive("ColorCorrectionEffect"))
+    if kind=="fog" then
+        local low,high,lit,voices=0,0,0,0
+        for _,p in nodes do
+            if p.Name=="GroundRoll" and p.Rate>0 then low+=1 end
+            if p.Name=="Veil" and p.Rate>0 then high+=1 end
+            if p.ClassName=="PointLight" and p.Brightness>0 then lit+=1 end
+            if p.Looped and p.IsPlaying and p.Volume>0 then voices+=1 end
+        end
+        assert(low>1 and high>1 and lit>0 and voices==3)
+    end
     flags.AnomalySound=false flags.AnomalyFlash=false step(12.8)
     for _,p in nodes do
         if p.ClassName=="Sound" then assert(not p.IsPlaying) end
