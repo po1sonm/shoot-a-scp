@@ -1,0 +1,48 @@
+{
+  "glb": {
+    "objects": [
+      "Base",
+      "Housing",
+      "Lights",
+      "Pointer",
+      "Rotor"
+    ],
+    "boundsStuds": [
+      7.139999866485596,
+      4.621999979019165,
+      10.5
+    ],
+    "rotorOrigin": [
+      0.0,
+      -0.46000000834465027,
+      6.929999828338623
+    ],
+    "triangles": 6088,
+    "atlas": [
+      "RewardWheel_Atlas"
+    ]
+  },
+  "fbx": {
+    "objects": [
+      "Base",
+      "Housing",
+      "Lights",
+      "Pointer",
+      "Rotor"
+    ],
+    "boundsStuds": [
+      7.139999866485596,
+      4.621999979019165,
+      10.50000035516706
+    ],
+    "rotorOrigin": [
+      0.0,
+      -0.45999887585639954,
+      6.929999828338623
+    ],
+    "triangles": 6088,
+    "atlas": [
+      "RewardWheel_Atlas.png"
+    ]
+  }
+}

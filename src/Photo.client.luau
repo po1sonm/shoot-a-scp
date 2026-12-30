@@ -378,6 +378,33 @@ icon(rewards,"Coins",3,1,44)
 icon(rewards,"XP",29,11,34)
 label(rewards,-8,46,87,25,"Награды",16,"9FFFF0")
 K.hit(rewards,function() open("Награды") end)
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,player)
+    if player~=pl or page or prompt.Name~="RewardWheelPrompt" then return end
+    local anchor=prompt.Parent
+    local terminal=anchor and anchor.Parent
+    if terminal and terminal.Name=="RewardWheelTerminal" and terminal:IsDescendantOf(workspace) then
+        open("Награды")
+    end
+end)
+local terminalTags=game:GetService("CollectionService")
+local idleTweens={}
+local function stopTerminalIdle(light)
+    local tween=idleTweens[light]
+    if tween then
+        tween:Cancel()
+        idleTweens[light]=nil
+    end
+end
+local function startTerminalIdle(light)
+    if not light:IsA("PointLight") or idleTweens[light] then return end
+    local tween=game:GetService("TweenService"):Create(light,TweenInfo.new(2.4,Enum.EasingStyle.Sine,
+        Enum.EasingDirection.InOut,-1,true),{Brightness=.34})
+    idleTweens[light]=tween
+    tween:Play()
+end
+terminalTags:GetInstanceAddedSignal("RewardWheelIdle"):Connect(startTerminalIdle)
+terminalTags:GetInstanceRemovedSignal("RewardWheelIdle"):Connect(stopTerminalIdle)
+for _,light in terminalTags:GetTagged("RewardWheelIdle") do startTerminalIdle(light) end
 local quest=button(top,-198,15,175,48,"purple","     Задание",function() open("Задание") end,21)
 quest.Name="Quest"
 icon(quest,"Quest",-18,-7,59)

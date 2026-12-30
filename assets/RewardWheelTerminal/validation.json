@@ -1,0 +1,57 @@
+{
+  "axis": "Blender X right, Z up, -Y front; rotor local Y",
+  "boundsStuds": [
+    [
+      -3.57,
+      -2.312,
+      0.0
+    ],
+    [
+      3.57,
+      2.31,
+      10.5
+    ]
+  ],
+  "triangles": {
+    "Base": 608,
+    "Housing": 2906,
+    "Rotor": 1386,
+    "Pointer": 60,
+    "Lights": 1128
+  },
+  "totalTriangles": 6088,
+  "origins": {
+    "Base": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Housing": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Rotor": [
+      0.0,
+      -0.46000000834465027,
+      6.929999828338623
+    ],
+    "Pointer": [
+      0.0,
+      -0.75,
+      10.479999542236328
+    ],
+    "Lights": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "checked": [
+    "UV layers",
+    "nondegenerate faces",
+    "applied transforms",
+    "envelope",
+    "90 degree independent rotor pivot; neutral restored"
+  ]
+}

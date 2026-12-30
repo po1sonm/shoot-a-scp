@@ -9,19 +9,16 @@ return function(C,cfg,now,draw)
     end
     assert(#cfg.sectors==8 and total==100)
 
-    local function budget(p)
-        local camera=1
-        for i in ipairs(C.cameras) do
-            if p.owned[tostring(i)] then camera=i end
-        end
-        return math.min(cfg.coinCap,cfg.coins[camera]),math.min(cfg.xpCap,C.dummy[p.dummy][1]*cfg.drills)
-    end
     function D.preview(p)
-        local cash,xp=budget(p)
+        local income=C.income(p)
+        if income==0 then income=cfg.zeroIncome end
+        -- At max level, keep awarding XP using the last full interval.
+        local level=math.min(C.level(p),#C.skill-1)
+        local levelXP=C.skill[level+1][1]-C.skill[level][1]
         local sectors={}
         for i,s in ipairs(cfg.sectors) do
             sectors[i]={index=i,name=s.name,tint=s.tint,weight=s.weight,
-                cash=math.round(s.cash*cash),xp=math.round(s.xp*xp)}
+                cash=math.round(s.cash*income),xp=math.round(s.xp*levelXP)}
         end
         local d=p.daily or {}
         return {sectors=sectors,nextFree=d.nextFree or 0,revision=d.revision or 0,

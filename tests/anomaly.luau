@@ -87,9 +87,11 @@ local fog=new("fog",1)
 fog:advance(10,{p}) fog:advance(13,{p})
 local item=capture(1,1,27)
 local cash=p.cash
+local xp,income=p.xp,C.income(p)
 check(fog:reward(p,item,nil,-27,time)==0,"pending required")
 check(fog:reward(p,item,G.pending[7],-27,time)==item.rate*2 and p.cash==C.adjust(cash,item.rate*2),"fog single cash bonus")
 check(fog:reward(p,item,G.pending[7],-27,time)==0,"duplicate bonus rejected")
+check(p.xp==xp and C.income(p)==income,"anomaly capture bonus only changes cash")
 finish(item)
 local saved=G.leave(7)
 p=G.join(7,saved) token=0

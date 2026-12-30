@@ -91,7 +91,7 @@ function Wheel.mount(gui,K,send,close,option)
     label(right,4,0,288,32,"РЕСУРСЫ",18,"89AFBF",true)
     label(right,275,0,132,32,"КОЛИЧЕСТВО",16,"89AFBF")
     label(right,419,0,86,32,"ШАНС",16,"89AFBF")
-    local rows,badges={},{}
+    local rows,badges,sectorAmounts={},{},{}
     local function icons(parent,r,x,y,d)
         if r.cash>0 and r.xp>0 then
             K.icon(parent,"Coins",x-d*.16,y,d*.85)
@@ -121,15 +121,15 @@ function Wheel.mount(gui,K,send,close,option)
             K.panel(row,0,4,5,37,r.tint,nil,3,false,true)
             icons(row,r,17,6,33)
             label(row,60,2,165,41,r.name,18,r.tint,true)
-            label(row,222,2,196,41,Wheel.amount(r),19)
+            sectorAmounts[i]=label(row,222,2,196,41,"",19)
             label(row,420,2,75,41,r.weight.."%",20,r.tint)
             rows[i]=row
         end
     end
-    local info,started,goal,waiting,lastTick,reduce
+    local info,started,goal,waiting,requesting,lastTick,reduce
     local sentAt=os.clock()
     local spin=K.button(right,4,455,500,69,"lime","Запрос…",function()
-        if not info or started or waiting or info.test or info.pending or workspace:GetServerTimeNow()<info.nextFree then return end
+        if not info or started or waiting or requesting or info.test or info.pending or workspace:GetServerTimeNow()<info.nextFree then return end
         waiting=true sentAt=os.clock()
         send("spin",info.revision)
     end,25)
@@ -200,8 +200,8 @@ function Wheel.mount(gui,K,send,close,option)
             if u>=1 then finish() timer() end
         elseif now>=refresh then
             refresh=now+.2
-            if (not info or waiting or info.pending) and now-sentAt>4 then
-                sentAt=now send("daily")
+            if (not info or not info.test) and now-sentAt>4 then
+                sentAt=now requesting=true send("daily")
             end
             timer()
         end
@@ -209,8 +209,9 @@ function Wheel.mount(gui,K,send,close,option)
     root.Destroying:Connect(function() step:Disconnect() layout:Disconnect() end)
     local function receive(data)
         if started or (info and data.revision<info.revision) then return end
-        waiting=false info=data
+        waiting=false requesting=false sentAt=os.clock() info=data
         populate(data.sectors)
+        for i,reward in ipairs(data.sectors) do sectorAmounts[i].Text=Wheel.amount(reward) end
         if data.result then
             spin.Visible=true resultBox.Visible=false
             reduce=not option("flash") or not option("shake")

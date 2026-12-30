@@ -20,6 +20,8 @@ local function focus(id)
     test(G.track(1,"begin",id,time,token,true),"begin "..id)
 end
 local function complete(id)
+    local training=G.training[1]
+    local xp,income,cash,bag=p.xp,C.income(p),p.cash,#p.bag
     local start=time
     local dur=C.cameras[p.cam].focus
     while time+.08<start+dur do
@@ -29,6 +31,10 @@ local function complete(id)
     time=start+dur
     local ok,msg,photo=G.track(1,"finish",id,time,token,true)
     test(ok,msg)
+    if not training then
+        test(photo and #p.bag==bag+1 and p.bag[#p.bag]==photo,"photo adds the SCP to inventory")
+        test(p.xp==xp and C.income(p)==income and p.cash==cash,"wild photo preserves XP, passive income and cash")
+    end
     test(not G.track(1,"finish",id,time,token,true),"one shot")
     return photo
 end
