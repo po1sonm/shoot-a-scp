@@ -358,6 +358,15 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi)+.055*peak*math.sin(5.1*t))
         local fov=47-1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
         if options.shake then fov-=2.2*recoil end
+        -- A brief optical push behind the print. No server camera state changes.
+        if options.shake and clock.start[2] then
+            local dt=t-clock.start[2]-T.beats[2]
+            if dt>=0 and dt<.31 then
+                local tap=math.exp(-14*dt)*math.sin(dt*44)*(1-T.ease(dt/.31))
+                view*=CFrame.Angles(.012*tap,0,-.017*tap)
+                fov-=1.7*tap
+            end
+        end
         local intro=T.ease(t/.39)
         if entry and intro<1 then
             view=entry.cf:Lerp(view,intro)

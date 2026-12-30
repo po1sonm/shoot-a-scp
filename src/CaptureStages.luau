@@ -60,6 +60,38 @@ local function pop(K,parent)
         end
     end
 end
+-- Four viewfinder brackets pull in like a shutter, then flip open. The
+-- second outline follows four frames behind the first, never crossing the print.
+local function brackets(K,parent)
+    local marks={}
+    for j=1,2 do
+        for _,x in ipairs({-1,1}) do
+            for _,y in ipairs({-1,1}) do
+                local c=j==1 and "C7FF77" or "57FADD"
+                table.insert(marks,{x,y,j,tile(K,parent,c),tile(K,parent,c),tile(K,parent,"FFFABE")})
+            end
+        end
+    end
+    return function(age)
+        for _,p in ipairs(marks) do
+            local x,y,j=p[1],p[2],p[3]
+            local start=age-(j-1)*.067
+            local press=T.ease(start/.154)
+            local pop=T.unit((start-.18)/.42)
+            local open=1-(1-pop)^3
+            local swing=(1-press)*.20+.57*open
+            local a=-x*y*swing
+            local r=88*(1-press)+142*open
+            local w=(50+29*press)*(1-.66*open)
+            local alpha=T.ease(start/.07)*(1-pop^2)*(j==1 and 1 or .59)
+            local px,py=x*(191+r),y*(221+.54*r)
+            local thick=13-3*j-3*pop
+            place(p[4],px-x*w*.5*cos(a),py-x*w*.5*sin(a),w,thick,math.deg(a),alpha)
+            place(p[5],px+y*w*.5*sin(a),py-y*w*.5*cos(a),thick,w,math.deg(a),alpha)
+            place(p[6],px,py,thick*1.63,thick*1.63,45+180*open,alpha)
+        end
+    end
+end
 -- Two opposing arcs pass behind the film. Particles appear close at the
 -- horizontal extrema of the orbit, then shrink and fall away.
 local function spectrum(K,parent)
@@ -107,6 +139,7 @@ return function(K,back,card,clock,options,play)
     local max=math.min(#clock.start,#ranks)
     local sky=max>=6 and Anomaly(K,back,tile,place)
     local rays=max>=2 and spokes(K,back)
+    local corners=max>=2 and brackets(K,back)
     local burst=max>=2 and pop(K,back)
     local chips=max>=3 and spectrum(K,back)
     local inner=max>=3 and spokes(K,back)
@@ -133,12 +166,15 @@ return function(K,back,card,clock,options,play)
         result.size=prev[3]+(rank[3]-prev[3])*ramp
         local sparkle=0
         if stage==2 then
-            local wind=T.ease(u/.13)*(1-T.ease((u-.13)/.13))
-            result.size+=.126*spring-.112*wind-.039*sin(pi*T.unit((u-.52)/.36))
-            result.angle=-7*wind+9*spring-3.8*sin(pi*T.unit((u-.52)/.48))
-            result.y=16*wind-29*spring
-            result.x=options.shake and 6*hit or 0
-            sparkle=sin(pi*T.unit((u-.13)/.57))^2
+            local wind=T.ease(age/.133)*(1-T.ease((age-.133)/.083))
+            local launch=T.ease((age-.14)/.108)*(1-T.ease((age-.248)/.19))
+            local rock=sin(pi*T.unit((age-.376)/.364))
+            result.size+=.174*launch-.132*wind-.047*rock
+            result.angle=-9*wind+10*launch-3.4*rock
+            result.y=20*wind-34*launch+7*rock
+            result.x=8*wind-7*launch+(options.shake and 6*hit or 0)
+            result.depth=-.065*wind+.047*launch
+            sparkle=sin(pi*T.unit((age-.151)/.253))^2
         elseif stage==3 then
             local inhale=sin(pi*T.unit(u/.245))
             local surge=sin(pi*T.unit((u-.155)/.50))
@@ -209,7 +245,11 @@ return function(K,back,card,clock,options,play)
         local intro=T.ease((since+.085)/.15)
         result.titleScale=since<-.085 and 1 or (since<0 and T.ease(-since/.085)
             or T.ease(since/.105)+.25*sin(pi*T.unit(since/.23))-.06*sin(pi*T.unit((since-.23)/.17)))
-        if stage==2 and since<0 then result.titleScale=0 end
+        if stage==2 then
+            result.titleScale=since<0 and 0 or T.ease(since/.086)
+                +.31*sin(pi*T.unit(since/.19))-.082*sin(pi*T.unit((since-.19)/.17))
+            result.titleAngle=-8*math.exp(-10*time)*cos(21*time)*(1-u)
+        end
         if u>=1 then result.titleScale=1 end
         result.ink=H(prev[2]):Lerp(tone,intro)
         result.flare=options.flash and sparkle*.18 or 0
@@ -222,6 +262,7 @@ return function(K,back,card,clock,options,play)
             chips(t,stage~=3 and 0 or u,stage==3 and sparkle or 0)
             inner(-t*1.7,1.21+.23*spring,stage>=3 and (.17+sparkle*.15)*(stage==3 and ramp or 1) or 0,result.ink)
         end
+        corners(stage==2 and age or 1)
         burst(stage==2 and u or 1)
         rays(t,1+.32*spring,(.14+sparkle*(options.flash and .63 or .19))*(stage==2 and ramp or 1),result.ink)
         return result

@@ -26,7 +26,8 @@ local function title(K,p,y,width,height,text,top,bottom,size)
         ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.42,H(top)),
         ColorSequenceKeypoint.new(.46,H(bottom)),ColorSequenceKeypoint.new(1,H(top))})
     local tint
-    return function(value,s,color,shift)
+    return function(value,s,color,shift,angle)
+        pin.Rotation=angle or 0
         if shift then pin.Position=U(0,y+height/2+shift) end
         if color and color~=tint then
             tint=color
@@ -214,7 +215,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local y=card.Position.Y.Offset
         local above=math.max(0,half-y-268)
         local below=math.max(0,half+y-228)
-        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below)
+        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below,fx.titleAngle)
         for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
         floor.BackgroundTransparency=1-.39*develop
         contact.BackgroundTransparency=1-.28*develop

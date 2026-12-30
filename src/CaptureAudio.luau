@@ -34,6 +34,7 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    spring={{"click",.26,.94,1.81,.61,.03,-9,3,2},{"air",.30,1.55,2.1,.42,.02,-12,1,1}},
     turn={{"air",.58,1.21,2.18,.36,.04,-14,-2,2}},
     shutter={{"tap",.09,2.25,1.65,.42,.06,-8,3,2}},
     charge={{"click",.50,.39,1.41,.13,.69,-12,1,1}},
