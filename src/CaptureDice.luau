@@ -34,7 +34,9 @@ local function cube()
         for _,xy in ipairs(pips[number]) do
             local pos=face*CF(xy[1]*.52,xy[2]*.52,1)*CFrame.Angles(0,q,0)
             local w=number==1 and .46 or .34
-            block(V(.035,w,w),pos,"16152A").Shape=Enum.PartType.Cylinder
+            -- A shallow bevel around each pip catches the key light on the roll.
+            block(V(.027,w+.064,w+.064),pos,"99A4BB").Shape=Enum.PartType.Cylinder
+            block(V(.041,w,w),pos,number==1 and "AE2045" or "13142B").Shape=Enum.PartType.Cylinder
         end
     end
     return m

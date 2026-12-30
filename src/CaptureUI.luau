@@ -87,6 +87,19 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     floor.BackgroundColor3=H("789EBE")
     K.round(floor,5)
     local contact=K.panel(plate,70,245,182,12,"29365B","48658F",6,false,true)
+    -- Low, staggered layers keep the specimen readable over the vista.
+    local skyline={}
+    for i=1,16 do
+        local side=i<=8 and -1 or 1
+        local lane=(i-1)%8
+        local h=27+((lane*17+9*i)%37)+(7-lane)*7
+        local x=side<0 and 5+lane*15 or 302-lane*15
+        local cliff=K.new(plate,"Frame",x,222-h,15,h)
+        cliff.BackgroundColor3=H(i%2==0 and "5988C2" or "486BA5")
+        local lip=K.new(plate,"Frame",x,222-h,15,7)
+        lip.BackgroundColor3=H("F3FEFF")
+        skyline[i]={cliff,lip,x,222-h}
+    end
     local preview=K.new(plate,"ViewportFrame",0,0,322,307)
     preview.Ambient=H("CED2EC")
     preview.LightColor=H("FFF3DD")
@@ -128,6 +141,22 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local patch=K.new(border,"Frame",290+(i-1)*11,405,8,3)
         patch.BackgroundColor3=H(c)
         patch.BackgroundTransparency=.15
+    end
+    -- A travelling negative on the unexposed margin. The shutter advances
+    -- with the actual emulsion, with no future tier markers or invented stats.
+    local negative=K.new(paper,"Frame",0,323,352,72)
+    local gate=K.panel(negative,42,18,268,39,"3A3C54","191A2B",6,false,true)
+    local windows={}
+    for i=1,9 do
+        local x=7+(i-1)*28.6
+        local window=K.new(gate,"Frame",x,8,24,23)
+        K.round(window,2)
+        for _,y in ipairs({2,33}) do
+            local hole=K.new(gate,"Frame",x+8,y,8,4)
+            hole.BackgroundColor3=H("FCF7F1")
+            hole.BackgroundTransparency=.22
+        end
+        windows[i]=window
     end
     local identity=K.new(paper,"Frame",0,0,352,424)
     local stamp=K.panel(identity,31,273,121,26,"353554","24213C",6,false,true)
@@ -193,7 +222,17 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local develop=T.ease((t-clock.transfer)/T.develop)
         local w=T.unit((t-clock.printAt)/T.wobble)
         local kick=math.sin(math.pi*w)*math.exp(-2*w)
-        local size=.53+.47*develop+.19*kick
+        local size=.53+.52*develop+.19*kick
+        negative.Visible=develop>.6 and show<0
+        if negative.Visible then
+            local head=stage==1 and develop*8 or phase*8
+            for i,p in ipairs(windows) do
+                local separation=i-1-head
+                local tint=fx.ink or H("9CD7F7")
+                p.BackgroundColor3=H("555D78"):Lerp(tint,.34+.61*math.exp(-separation^2*.39))
+                p.BackgroundTransparency=.08+.27*T.ease(separation*.45)
+            end
+        end
         seam.Visible=develop>0 and develop<1
         seam.Position=U(1,304*develop)
         seam.BackgroundTransparency=1-(options.flash and .63 or .19)*math.sin(math.pi*develop)
@@ -215,6 +254,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local y=card.Position.Y.Offset
         local above=math.max(0,half-y-268)
         local below=math.min(108,math.max(0,half+y-228))
+        if show>=0 then stats.Position=U(-254,322+below) end
         badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below+(fx.titleDrop or 0),fx.titleAngle)
         for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
         floor.BackgroundTransparency=1-.39*develop
@@ -243,6 +283,13 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             zoom=math.max(sz.Y,sz.X+.36*sz.Z,sz.Z)*2.64
         end
         local parallax=fx.parallax or 0
+        for _,layer in ipairs(skyline) do
+            local x=layer[3]+math.clamp(-13*parallax,-3,3)
+            layer[1].Position=U(x,layer[4])
+            layer[2].Position=U(x,layer[4])
+            layer[1].BackgroundTransparency=1-develop*.27
+            layer[2].BackgroundTransparency=1-develop*.61
+        end
         local portrait=Vector3.new(.47+parallax,.27-.34*parallax,-1).Unit
         preview.LightDirection=Vector3.new(.4+parallax*1.6,-.8,.62)
         local epic=stage==3 and math.sin(math.pi*phase)^2 or 0

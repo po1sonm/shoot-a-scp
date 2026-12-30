@@ -73,6 +73,9 @@ local function optics(rig,subject,center,span,clock,options)
     for i=1,16 do bands[i]=strip(rig,i%2==0 and "E4FCFF" or "52AFFF") end
     local emulsion=strip(rig,"33577C")
     emulsion.Material=Enum.Material.SmoothPlastic
+    local ground,shards={},{}
+    for i=1,28 do ground[i]=strip(rig,i%4==0 and "FFF9C2" or "69DDFF") end
+    for i=1,15 do shards[i]=strip(rig,i%3==0 and "FFF5B1" or "A2F8FF") end
     local scan=strip(rig,"CBFFFF")
     local retired=false
     local function extinguish()
@@ -89,7 +92,7 @@ local function optics(rig,subject,center,span,clock,options)
             halo:Destroy()
             glow:Destroy()
             scan.Transparency=1
-            for _,list in ipairs({ring,shock,seal,dust,gate,perfs,{emulsion}}) do
+            for _,list in ipairs({ring,shock,seal,dust,gate,perfs,ground,shards,{emulsion}}) do
                 for _,b in ipairs(list) do b.Transparency=1 end
             end
             return
@@ -159,7 +162,25 @@ local function optics(rig,subject,center,span,clock,options)
         halo.FillTransparency=1-(options.flash and .74*pulse or 0)-.46*aura
         local plane=CFrame.lookAt(center+lift,view.Position)
         if arrival>=0 then
-            local radius=span*(.12+1.02*(1-(1-wave)^3))
+            -- The low wave and the frontal pulse use different planes. The
+            -- expanding ellipse crosses the ground underneath the frozen pose.
+            local groundTime=T.unit((arrival-.07)/.83)
+            local footprint=span*(.23+1.84*(1-(1-groundTime)^2))
+            local base=CF(center-V(0,span*.36,0))*CFrame.Angles(-math.pi/2,0,0)
+            circle(ground,base,footprint,span*.031,-groundTime*.77,
+                math.sin(math.pi*groundTime^.55)*.76)
+            for i,b in ipairs(shards) do
+                local u=T.unit((arrival-.018*(i%3))/(.44+.076*(i%5)))
+                local a=2.39996*i+(i%2==0 and -.42 or .42)*u
+                local r=span*(.32+(.74+.16*(i%4))*(1-(1-u)^2))
+                local h=span*(1.15+.38*(i%5))*u*(1-u)
+                local w=span*(.016+.007*(i%4))
+                b.Size=V(w,w*(1.52+1.45*(1-u)),w)
+                b.CFrame=CF(center+V(math.sin(a)*r,h-.29*span,math.cos(a)*r))
+                    *CFrame.Angles(a+u*5,-a,5*u)
+                b.Transparency=1-.86*math.sin(math.pi*u^.69)
+            end
+            local radius=span*(.12+1.18*(1-(1-wave)^3))
             circle(ring,plane*CFrame.Angles(.48,0,.17),radius,span*(.014+.023*(1-wave)),
                 wave*.64,.94*(1-wave*wave))
             local echo=T.unit((arrival-.085)/.53)
@@ -297,6 +318,30 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
     local side=right*(from.X>0 and -1 or 1)
     local endSide=right*(center.X>0 and -1 or 1)
     local expose=optics(rig,subject,center,span,clock,options)
+    -- Two trailing edges describe the rotation of the physical camera.
+    -- Sample the actual pose curve, not a frame-rate-dependent particle trail.
+    local traces={}
+    for i=1,18 do traces[i]=strip(rig,i<=9 and "FFDC8A" or "98EBFF") end
+    local function trace(mount,t)
+        if t<T.release or t>T.catch+.13 then return end
+        local intensity=T.ease((t-T.release)/.11)*(1-T.ease((t-T.catch+.03)/.16))
+        local previous
+        for i,b in ipairs(traces) do
+            local j=(i-1)%9
+            local tip=V(i<=9 and .63 or -.63,.35,-.28)
+            if j==0 then previous=(mount*T.pose(t)):PointToWorldSpace(tip) end
+            local tail=(mount*T.pose(t-.016*(j+1))):PointToWorldSpace(tip)
+            local d=(previous-tail).Magnitude
+            local w=.042*(1-j/11)
+            if d>.001 then
+                b.CFrame=CFrame.lookAt((previous+tail)*.5,tail)
+                b.Size=V(w,w,d+.008)
+            end
+            b.Transparency=1-(d>.001 and .65*intensity*(1-j/9) or 0)
+            previous=tail
+        end
+    end
+    local trailsCleared=false
     local function draw(t)
         local strike=T.unit((t-T.shutter)/.18)
         local beat=math.max(0,t-clock.hit)
@@ -308,6 +353,14 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local mount=CFrame.lookAt(anchor,center)
         local frame=mount*T.pose(t)
         prop:PivotTo(frame)
+        if not trailsCleared then
+            if t>T.catch+.13 then
+                for _,b in ipairs(traces) do b:Destroy() end
+                trailsCleared=true
+            else
+                trace(mount,t)
+            end
+        end
         -- Let go during the flip. Only the prop rotates through a full turn.
         local free=T.ease((t-T.release)/.115)*(1-T.ease((t-T.catch+.115)/.115))
         local reach=math.sin(math.pi*T.unit((t-T.release)/(T.catch-T.release)))
@@ -340,7 +393,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local peak=math.sin(math.pi*T.ease((t-.43)/1.02))
         local closeAngle=2.08-.29*T.ease((t-.40)/1.08)
         local a=closeAngle+(angle-closeAngle)*orbit
-        local radius=(4.52+.38*peak+.84*orbit-.50*math.sin(orbit*math.pi))*narrow
+        local focus=T.ease((t-1.11)/.34)*(1-T.ease((t-T.shutter)/.36))
+        local radius=(4.52+.38*peak+.84*orbit-.50*math.sin(orbit*math.pi)-.47*focus)*narrow
         local eye=anchor+(side*math.sin(a)-direction*math.cos(a))*radius
             +up*(.56-.93*peak+.70*orbit)+direction*orbit*.68
         local closeAim=anchor+direction*.15+up*(.17+1.23*peak)
@@ -357,6 +411,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local look=(closeAim-eye).Unit:Lerp(aim,orbit).Unit
         local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi)+.055*peak*math.sin(5.1*t))
         local fov=47-1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
+        -- Pull back through the ground ring and track back in with the film.
+        fov+=8.2*T.ease((beat-.04)/.40)*(1-T.ease((beat-.63)/.42))
         if options.shake then fov-=2.2*recoil end
         -- A brief optical push behind the print. No server camera state changes.
         if options.shake and clock.start[2] then

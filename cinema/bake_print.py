@@ -38,7 +38,7 @@ def bake(g):
     info=node('Print legend',overlay)
     label(info,'Пиксель',-134,49,'101532',0)
     label(info,'Обычный',-176,28)
-    label(info,'Luck ×10       $40/с',-350,47,'97FF55')
+    label(info,'Luck ×10       $40/с',-372,47,'97FF55')
     stamp=node('Specimen ID',info)
     stamp.location=(-84,-76,0)
     label(stamp,'SCP-P001',0,22)
@@ -67,7 +67,7 @@ def bake(g):
         dev=smooth((t-c['transfer'])/c['develop'])
         w=unit((t-c['printAt'])/c['wobble'])
         kick=sin(pi*w)*exp(-2*w)
-        grow=(.53+.47*dev+.19*kick)*data['size']
+        grow=(.53+.52*dev+.19*kick)*data['size']
         angle=-radians(data['angle']-6*sin(pi*dev)+11*sin(2*pi*w)*(1-w)**2)
         dx,dy=data['x'],-(43.5*.53*(1-dev)-6*dev-16*kick+data['y'])
         vp=36*.5625/camera.data.lens/(805+92*dev)
@@ -98,6 +98,19 @@ def bake(g):
         rect(0,43.5,322,307,0,'918CCD' if data.get('eclipse',0)>.4 else 'B7DEF5',density,1.144,True)
         rect(0,-67.5,322,85,0,'9ABBD7',density,1.142,True)
         rect(0,-50,182,12,0,'789EBE',density,1.140,True)
+        for j in range(16):
+            lane=j%8
+            h=27+(lane*17+9*(j+1))%37+(7-lane)*7
+            x=(-148.5 if j<8 else 148.5)+(15 if j<8 else -15)*lane
+            rect(x,-25+h/2,15,h,0,'5988C2',dev*.27,1.139,True)
+            rect(x,-25+h-3,15,7,0,'F3FEFF',dev*.61,1.138,True)
+        if dev>.6 and t<c['reveal']:
+            rect(0,-148,268,39,0,'24263A',1,1.135,True)
+            for i in range(9):
+                x=-115+i*28.6
+                for yy in (-132,-164):rect(x,yy,8,4,0,'FCF7F1',.8,1.134,True)
+                rect(x,-148,24,23,0,data.get('ink','9CD7F7'),
+                    .36+.60*exp(-.39*(i-data.get('dial',dev)*8)**2),1.133,True)
         for xx in (-1,1):
             for yy in (-1,1):
                 rect(137*xx,43+138*yy,22,4,0,'FFFFFF',dev,1.136,True)
@@ -110,7 +123,7 @@ def bake(g):
         if t>=c['reveal']:
             rect(0,-183,192,31,0,'26233D',1,1.134,True)
             rect(-84,-76,117,30,0,'26233D',1,1.133,True)
-            rect(0,-350,500,58,0,'26233D',1,1.134)
+            rect(0,-372,500,58,0,'26233D',1,1.134)
         mesh=b.data.meshes.new('Exposure %03d'%f)
         mesh.from_pydata(verts,[],polys)
         mesh.update()

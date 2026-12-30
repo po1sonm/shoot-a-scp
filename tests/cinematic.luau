@@ -111,6 +111,7 @@ for f=math.floor(clock.transfer*24),math.ceil(clock.finish*24)-1 do
         tick=t
         play("tick",.68+.26*math.sin(math.pi*u),.86+.044*rank+.19*u)
     end
+    if rank>1 then data.dial=u end
     data.counter=s
     previous=s
     for i,p in ipairs(tiles) do
