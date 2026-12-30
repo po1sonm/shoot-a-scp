@@ -5,6 +5,7 @@ return function(K,C,profile,aiming)
     local zone=C.zones[2]
     local H=Color3.fromHex
     local models={}
+    local bindShy=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk096"))
     local bindWalk=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk049"))
     local curtains={}
     local function mist(y,z,size)
@@ -32,7 +33,7 @@ return function(K,C,profile,aiming)
         d.walkRetry=now+.25
         local start,duration,side=m:GetAttribute("Start"),m:GetAttribute("Duration"),m:GetAttribute("Side")
         if type(start)~="number" or type(duration)~="number" or duration<=0 or (side~=1 and side~=-1) then return end
-        local sample=bindWalk(m)
+        local sample=if m:GetAttribute("WalkRig")=="SCP-096" then bindShy(m) else bindWalk(m)
         if not sample then return end
         d.walk=sample d.start=start d.duration=duration d.side=side
     end
@@ -92,6 +93,7 @@ return function(K,C,profile,aiming)
     local function penWalker(m,rng,home,radius)
         local factory=m:FindFirstChild("PenWalk")
         local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif m:GetAttribute("WalkRig")=="SCP-096" then bindShy
             elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
         if not bind then return end
         if not m.PrimaryPart then return false end

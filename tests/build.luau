@@ -16,7 +16,7 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==26 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==27 and dm.ReplicatedStorage.Walk096 and dm.ReplicatedStorage.Specimens["SCP-096"].PrimaryPart and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
@@ -154,3 +154,31 @@ local sight=fs.readFile("src/Sight.luau")
 assert(sight:find("pulse(m,C.effect(profile()))",1,true))
 assert(src:find('dummy:SetAttribute("EffectStage",C.effect(p))',1,true) and src:find('trainer:SetAttribute("EffectStage",C.effect(p))',1,true))
 print("PASS: mannequin VFX stage unlocks and runtime hooks")
+
+-- Slot 13 retains its economy; the custom rig must step and plant on turns.
+do
+    local entry=C.species[13]
+    assert(entry.key=="SCP-096" and entry.zone==2 and entry.rarity==5 and entry.rate==30)
+    local shy=dm.ReplicatedStorage.Specimens["SCP-096"]
+    assert(shy:GetAttribute("WalkRig")==entry.key and shy.PrimaryPart:IsA("MeshPart"))
+    local n=0
+    for _,v in shy:GetDescendants() do
+        if v:IsA("Bone") then v.Transform=rb.CFrame.identity n+=1 end
+    end
+    assert(n==16)
+    local factory=compiler.load(fs.readFile("src/Walk096.luau"),{environment={CFrame=rb.CFrame},injectGlobals=true})()
+    local walk,stride,pace,start,turn=factory({
+        PrimaryPart=shy.PrimaryPart,
+        FindFirstChild=function(_,key) return shy:FindFirstChild(key,true) end,
+        GetScale=function() return 1 end,
+    })
+    local leg=shy:FindFirstChild("Thigh.L",true)
+    assert(stride==1.6 and pace==1.6)
+    walk(0) local first=leg.Transform
+    walk(.7) assert(leg.Transform~=first)
+    walk(3.2) assert(leg.Transform==first)
+    walk(start) local planted=leg.Transform
+    turn(start,.27,math.pi,6)
+    assert(leg.Transform~=planted)
+    print("PASS: SCP-096 slot, bones, stride, loop and turn")
+end

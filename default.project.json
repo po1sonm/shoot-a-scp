@@ -11,6 +11,7 @@
         "$className": "Folder",
         "$ignoreUnknownInstances": true
       },
+      "Walk096": { "$path": "src/Walk096.luau" },
       "Walk049": { "$path": "src/Walk049.luau" },
       "Action": {
         "$className": "RemoteEvent"

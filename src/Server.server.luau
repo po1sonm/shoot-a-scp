@@ -178,10 +178,11 @@ local function garden(pl,p)
         local _,extent=m:GetBoundingBox()
         local radius=Vector2.new(extent.X,extent.Z).Magnitude/2
         local factor=math.min(1,spacing*.33/radius)
+        if m:GetAttribute("WalkRig")=="SCP-096" then factor=math.min(factor,spacing*.14/(.8*m:GetScale())) end
         if factor<1 then m:ScaleTo(m:GetScale()*factor) end
         local cf,size=m:GetBoundingBox()
         local foot=m:GetPivot().Y-cf.Y+size.Y/2
-        local lift=if m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
+        local lift=if m:GetAttribute("WalkRig")=="SCP-096" or m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
         local home=pen.Pad.CFrame*CFrame.new(x,foot+lift,z)
         m:PivotTo(home)
         m:SetAttribute("Home",home)
@@ -383,7 +384,7 @@ local function spawnTarget(lane)
     local kind=C.spawnKind(zone+1,ticket)
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
-    local doctor=kind==6 and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
+    local doctor=(kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
     model:ScaleTo(if doctor then size else size*1.5)
     if doctor then model:SetAttribute("Walk049",true) end
     
