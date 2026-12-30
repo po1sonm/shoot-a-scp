@@ -2,6 +2,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local Players=game:GetService("Players")
     local pl=Players.LocalPlayer
     local cam=workspace.CurrentCamera
+    local Small=require(game.ReplicatedStorage:WaitForChild("SmallRig"))
     local input=game:GetService("UserInputService")
     local tween=game:GetService("TweenService")
     local actions=game:GetService("ContextActionService")
@@ -206,6 +207,10 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     end
     local function aimPoint(m,xy)
         local p=m.PrimaryPart
+        if m:GetAttribute("SmallWalk") then
+            local ray=cam:ViewportPointToRay(xy.X,xy.Y)
+            return cam:WorldToViewportPoint(Small.aim(p,cam.CFrame.Position,ray.Direction))
+        end
         if m:GetAttribute("WalkRig")~="SCP-096" then return cam:WorldToViewportPoint(p.Position) end
         local offset=Vector3.new(0,p.Size.Y*.46,0)
         local a=cam:WorldToViewportPoint(p.Position-offset)
@@ -221,7 +226,11 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             if not m.PrimaryPart or (not training and (m:GetAttribute("Depth") or math.huge)>limit) then continue end
             local point,on=aimPoint(m,xy)
             local err=(V(point.X,point.Y)-xy).Magnitude
-            if on and err<=math.min(r,cam.ViewportSize.Y*7/math.max(point.Z,1)) and err<score then best=m score=err end
+            if on and err<=math.min(r,cam.ViewportSize.Y*7/math.max(point.Z,1)) then
+                -- Prefer the nearer of two overlapping silhouettes.
+                local rank=if m:GetAttribute("SmallWalk") and err<.1 then point.Z*.0001 else err
+                if rank<score then best=m score=rank end
+            end
         end
         return best
     end

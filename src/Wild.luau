@@ -6,6 +6,7 @@ return function(K,C,profile,aiming)
     local H=Color3.fromHex
     local models={}
     local Evasion=require(game:GetService("ReplicatedStorage"):WaitForChild("Evasion"))
+    local Small=require(game:GetService("ReplicatedStorage"):WaitForChild("SmallRig"))
     local bindShy=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk096"))
     local bindWalk=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk049"))
     local curtains={}
@@ -30,16 +31,18 @@ return function(K,C,profile,aiming)
     end
     -- The model and its bones/attributes need not replicate in the same frame.
     local function tryWildWalk(m,d,now)
-        if d.walk or not m:GetAttribute("Walk049") or (d.walkRetry and now<d.walkRetry) then return end
+        local small=m:GetAttribute("SmallWalk")
+        if d.walk or (not small and not m:GetAttribute("Walk049")) or (d.walkRetry and now<d.walkRetry) then return end
         d.walkRetry=now+.25
         local start,duration,side=m:GetAttribute("Start"),m:GetAttribute("Duration"),m:GetAttribute("Side")
         if type(start)~="number" or type(duration)~="number" or duration<=0 or (side~=1 and side~=-1) then return end
         local rig=m:GetAttribute("WalkRig")
-        if rig~="SCP-049" and rig~="SCP-096" then return end
-        local sample=if rig=="SCP-096" then bindShy(m) else bindWalk(m)
+        if not small and rig~="SCP-049" and rig~="SCP-096" then return end
+        local sample=if small then Small.bind(m) elseif rig=="SCP-096" then bindShy(m) else bindWalk(m)
         if not sample then return end
         d.walk=sample d.start=start d.duration=duration d.side=side
         d.maxStride=1.55*92/duration
+        d.small=small
     end
     local function add(m)
         if not m.PrimaryPart or models[m] then return end
@@ -49,7 +52,8 @@ return function(K,C,profile,aiming)
         local dark=depth>C.length and not open
         local tag=Instance.new("BillboardGui")
         tag.Name="Unknown" tag.Size=UDim2.fromOffset(148,44)
-        tag.StudsOffsetWorldSpace=Vector3.new(0,4.3,0)
+        local rise=if m:GetAttribute("SmallWalk") then m.PrimaryPart.Size.Y/2+math.clamp(depth*.055,1.8,5.5) else 4.3
+        tag.StudsOffsetWorldSpace=Vector3.new(0,rise,0)
         tag.MaxDistance=106 tag.Parent=m.PrimaryPart
         tag.Enabled=not dark
         local d={label=tag,depth=depth,tone=tone,start=m:GetAttribute("Start"),duration=m:GetAttribute("Duration"),side=m:GetAttribute("Side")}
@@ -97,6 +101,7 @@ return function(K,C,profile,aiming)
     local function penWalker(m,rng,home,radius)
         local factory=m:FindFirstChild("PenWalk")
         local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif m:GetAttribute("SmallWalk") then Small.bind
             elseif m:GetAttribute("WalkRig")=="SCP-096" then bindShy
             elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
         if not bind then return end
@@ -216,7 +221,7 @@ return function(K,C,profile,aiming)
                     m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,d.side*math.pi/2+turn,0))
                     -- Drive each rig sampler by actual ground travel.
                     -- A dash is a long step, not a 5x speed-up of the walk loop.
-                    d.stride=if d.prev then d.stride+math.min((pos-d.prev).Magnitude,d.maxStride*dt) else 46-d.side*x
+                    d.stride=if d.small then 46-d.side*x elseif d.prev then d.stride+math.min((pos-d.prev).Magnitude,d.maxStride*dt) else 46-d.side*x
                     d.prev=pos
                     d.walk(d.stride)
                 elseif not m:GetAttribute("Walk049") then
