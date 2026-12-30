@@ -47,6 +47,49 @@ local function spring(draw,p,intensity)
     end
 end
 
+-- Prisms pivot around two vertical hinges before streaming past the sides.
+local function spectrum(draw,p,intensity)
+    local age=p.age
+    local center=p.cf.Position
+    for side=-1,1,2 do
+        for k=0,5 do
+            local u=T.unit((age-.076-.022*k)/.704)
+            local open=T.ease(u/.41)
+            local fly=T.ease((u-.39)/.61)
+            local v=(k-2.5)*.24
+            local hue=(.46+.052*k+(side<0 and .17 or 0)+u*.13)%1
+            local w=.11+.29*open
+            local d=(1.61+k*.08)*open
+            local r=1.38+1.93*open+6.6*fly
+            local pos=V(side*r*cos(v),r*sin(v)*.75+.75*open,-1.7+6*fly+side*sin(k+u*4))
+            local cf=F(center+pos)*A(u*2,side*(.8-open*1.22),side*(v+.26-.57*fly))
+            local power=sin(pi*u^.74)
+            draw.box("Prism",cf,d,w,.34,Color3.fromHSV(hue,.65,1),power,Enum.Material.Metal)
+            draw.box("Spine",cf*F(0,w*.5,.16),d,.055,.064,Color3.fromHSV(hue,.22,1),power*intensity,neon)
+            draw.box("Facet",cf*F(side*d*.49,0,0)*A(0,.68,pi*.25),.29,.29,.29,
+                Color3.fromHSV(hue,.38,1),power,neon)
+        end
+        local phase=T.unit((age-.19)/.655)
+        for k=1,16 do
+            local function at(j)
+                local a=phase*5.87-j*.117
+                local r=3+phase*3.1
+                return center+V(side*r*cos(a),r*.44*sin(a)+side*.36*r*cos(a),r*.69*sin(a)-1)
+            end
+            local a,b=at(k),at(k+1)
+            local power=sin(pi*phase)*intensity
+            if (a.Z+b.Z)<0 or math.abs(a.X-center.X)>2.94 then
+                draw.line("Spectrum",a,b,.14*(1-k/21),Color3.fromHSV((k*.038+phase+.38)%1,.54,1),power,neon)
+            end
+        end
+    end
+    for j=0,1 do
+        local u=T.unit((age-.23-.116*j)/.55)
+        draw.ring("Ripple",F(0,.049+.05*j,0),.53+8.45*(1-(1-u)^2),.132-.09*u,
+            j==1 and "9AA3FF" or "DF7BFF",intensity*sin(pi*u^.56),24,.91)
+    end
+end
+
 return function(draw,p,options)
     local age=p.t-p.clock.printAt
     local center=p.cf.Position
@@ -69,5 +112,6 @@ return function(draw,p,options)
     local intensity=options.flash and 1 or .42
     p.power=.42+p.light*1.76
     p.dark=0
+    if i==3 then spectrum(draw,p,intensity) end
     if i==2 then spring(draw,p,intensity) end
 end

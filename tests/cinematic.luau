@@ -75,6 +75,7 @@ for tier=1,6 do
         for j=0,30 do draw(clock.start[i]+T.durations[i]*j/30) end
     end
     assert((seen.Octave==true)==(tier>=2))
+    assert((seen.Prism==true)==(tier>=3))
     local final=draw(clock.reveal+.16)
     assert((still.cf.Position-final.cf.Position).Magnitude<.001)
     assert(math.abs(still.size3-final.size3)<.001 and still.title==final.title)

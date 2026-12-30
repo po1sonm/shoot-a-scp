@@ -106,6 +106,13 @@ return function(clock,options,play)
             result.parallax=.32*inhale-.22*surge+.091*settle
             result.x=53*sin(2*pi*u)*sin(pi*u)+(options.shake and 8*hit or 0)
             result.y=-22*surge+16*settle
+            result.lift=.38*inhale+1.79*surge+.24*settle
+            result.yaw=.75*inhale-.63*surge+.23*settle
+            result.pitch=.29*inhale-.24*surge
+            result.orbit=-.38*sin(pi*u)^2+.24*sin(2*pi*u)*sin(pi*u)^2
+            result.crane=1.5*inhale-1.09*surge
+            result.bank=options.shake and .045*hit or 0
+            result.pullback=1.34*inhale+.54*settle
             sparkle=sin(pi*T.unit((u-.177)/.362))^2
         elseif stage==4 then
             local sweep=sin(pi*u)
