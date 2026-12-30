@@ -358,6 +358,7 @@ for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"s
         control.TextLabel.Text=title(true)
     end,16)
 end
+require(R:WaitForChild("AnomalyHUD"))(gui,K,C,sight,function() return p end,function() return page end,notice)
 remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
     if data=="miss" then sight.miss(msg,item) return end
     if type(data)=="number" or (type(data)=="string" and data:match("^%d+$")) then if p then p.cash=data end

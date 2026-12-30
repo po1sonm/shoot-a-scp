@@ -16,7 +16,11 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==26 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==30 and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
+assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
+assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
+assert(not dm:FindFirstChild("AnomalyFX",true),"experimental location VFX must stay on the separate branch")
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)

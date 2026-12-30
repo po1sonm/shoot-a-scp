@@ -373,6 +373,11 @@ targets.Name="Targets"
 targets.Parent=world
 local serial=0
 local spawnRng=Random.new()
+local scheduleRng=Random.new()
+local anomalies=require(script.Parent.AnomalyService)(C,require(script.Parent.AnomalyConfig),
+    workspace:GetServerTimeNow(),function(lo,hi) return scheduleRng:NextInteger(lo,hi) end,
+    require(R.AnomalyFeed).zoneAt)
+local http=game:GetService("HttpService")
 local function ticket(lo,hi) return spawnRng:NextInteger(lo,hi) end
 local function spawnTarget(lane)
     serial+=1
@@ -380,7 +385,7 @@ local function spawnTarget(lane)
     local zone=math.floor((lane-1)/8)
     local depth=27+54*math.floor(k/2)+216*zone
     local side=if k%2==0 then 1 else -1
-    local kind=C.spawnKind(zone+1,ticket)
+    local kind=anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
     local doctor=kind==6 and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
@@ -468,13 +473,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         local ok,msg,item,drilled=G.track(uid,op,id,now,aim.token,valid)
         if item then
             local impact=t.model:GetPivot()
+            local bonus=anomalies:reward(p,item,G.pending[uid],aim.origin.Z,now)
             award(t)
             -- Presentation data is not part of the player's saved inventory.
             local shown=table.clone(item)
             shown.exposure=C.exposure(item)
             local watchdog=math.max(C.returnDelay,Exposure.timeline(shown).finish+1.5)
             task.delay(watchdog,deliver,pl,p,item.id)
-            event:FireClient(pl,p,msg,shown,nil,impact)
+            event:FireClient(pl,p,msg,shown,nil,impact,bonus)
         elseif drilled then
             local trainer=world.Pens["Pen"..p.seat].Stock.Training
             trainer:SetAttribute("EffectStage",C.effect(p))
@@ -568,6 +574,10 @@ task.spawn(function()
 end)
 while task.wait(.05) do
     local now=workspace:GetServerTimeNow()
+    if now>=anomalies.nextAt and anomalies:advance(now,G.profiles) then
+        local state=anomalies.state
+        R:SetAttribute("AnomalyState",if state then http:JSONEncode(state) else nil)
+    end
     for _,pl in Players:GetPlayers() do pose(pl) end
     for id,t in G.live do
         local m=t.model

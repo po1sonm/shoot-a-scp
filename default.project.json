@@ -31,6 +31,8 @@
         "$path": "src/Kit.luau"
       },
       "TrainingFX": { "$path": "src/TrainingFX.luau" },
+      "AnomalyFeed": { "$path": "src/AnomalyFeed.luau" },
+      "AnomalyHUD": { "$path": "src/AnomalyHUD.luau" },
       "Sight": {
         "$path": "src/Sight.luau"
       },
@@ -76,6 +78,8 @@
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
+      "AnomalyConfig": { "$path": "src/AnomalyConfig.luau" },
+      "AnomalyService": { "$path": "src/AnomalyService.luau" },
       "Game": {
         "$path": "src/Game.luau"
       },
