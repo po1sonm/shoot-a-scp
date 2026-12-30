@@ -24,9 +24,11 @@ local function block(root,color,material)
     return p
 end
 local function segment(p,a,b,width,alpha)
+    if alpha<=.001 then p.Transparency=1 return end
+    local length=(a-b).Magnitude
+    if length<.01 then p.Transparency=1 return end
     p.Transparency=1-math.clamp(alpha,0,1)
-    if alpha<=.001 then return end
-    p.Size=V(width,width,(a-b).Magnitude+.03)
+    p.Size=V(width,width,length+.03)
     p.CFrame=CFrame.lookAt((a+b)/2,b)
 end
 local function lamp(part,color,range)
@@ -297,56 +299,135 @@ function Art.magnetic_storm(root,cc,z0,z1,lite)
     end
 end
 
-function Art.scp_surge(root,cc,z0,z1,lite)
-    local bars,shards={},{}
-    local n=lite and 10 or 20
+-- Two pooled apertures serve four stationary breach sites. Switch sites only
+-- where the distance envelope is zero. No edits to world meshes or camera.
+local function aperture(root,lite)
+    local core=block(root,"230C25",Enum.Material.SmoothPlastic)
+    core.Name="BreachCore"
+    core.Shape=Enum.PartType.Cylinder
+    local rim,echoes,dust={},{},{}
+    local n=lite and 10 or 18
     for i=1,n do
-        bars[i]={block(root,"FFDA7C"),block(root,"FF4E29")}
-        shards[i]=block(root,i%2==0 and "FF6852" or "FFCA49")
+        rim[i]=block(root,i%3==0 and "FFF1C3" or "FF6936")
+        echoes[i]=block(root,i%2==0 and "FF323F" or "FFAE45")
+        if i%2==0 then dust[i]=block(root,i%4==0 and "FFD48C" or "FF5544") end
     end
-    local ignition={}
-    for i=1,n do ignition[i]=block(root,"FFE8AC") end
-    local lamps={lamp(bars[2][1],"FF713D",18),lamp(bars[n-1][1],"FF9E45",18)}
-    return function(s,eye,flash)
-        local charge=s.pulse*(flash and 1 or .32)
-        local energy=s.gain*(.49+.51*charge)
-        cc.TintColor=H("FFFFFF"):Lerp(H("FFAC89"),energy*.48)
-        cc.Brightness=flash and .038*energy or 0
-        for _,l in ipairs(lamps) do l.Brightness=energy*1.31 end
-        -- Two fronts: a first ignition near the viewer, then a sector-wide sweep.
-        local launch=s.mode=="start" and math.clamp(s.elapsed/1.65,0,1) or 1
-        local z=z0+6+(z1-z0-12)*s.wave
-        local opacity=math.min(1,math.sin(pi*s.wave)*5)*energy
-        local function point(i)
-            local x=-44+88*i/n
-            return V(x,.58+math.abs(x/44)^4*4,z+4.6*cos(x*.056))
-        end
-        for i,pair in ipairs(bars) do
-            local a,b=point(i-1),point(i)
-            segment(pair[1],a,b,.22,opacity*.94)
-            segment(pair[2],a-V(0,0,1),b-V(0,0,1),.66,opacity*.34)
-            local radius=5+launch*48
-            local x0=-radius+2*radius*(i-1)/n
-            local x1=-radius+2*radius*i/n
-            local function front(x)
-                return V(math.clamp(eye.X+x,-45,45),.84,math.clamp(eye.Z-11-
-                    math.sqrt(math.max(0,radius^2-x^2)),z0+2,z1-2))
+    local beam=block(root,"FFA754")
+    local glow=lamp(core,"FF4A23",24)
+    local hidden
+    return function(s,eye,flash,z1,index)
+        local side=index%2==0 and 1 or -1
+        local z=z1-45-52*index
+        local x=side*(27+2*sin(4*index))
+        local depth=eye.Z-z
+        local visibility=clamp01((depth-17)/17)*clamp01(((lite and 69 or 121)-depth)/17)
+        local g=if index<=3 then s.gain*visibility*peripheral(eye,x-7*side,z) else 0
+        if g<.001 then
+            if not hidden then
+                core.Transparency=1
+                beam.Transparency=1
+                glow.Brightness=0
+                for _,group in ipairs({rim,echoes,dust}) do
+                    for _,p in pairs(group) do p.Transparency=1 end
+                end
             end
-            if launch<1 then
-                local from,to=front(x0),front(x1)
-                if (to-from).Magnitude>.06 then
-                    segment(ignition[i],from,to,.42,s.gain*math.sin(pi*launch)^2)
-                else ignition[i].Transparency=1 end
-            else ignition[i].Transparency=1 end
-            local shard=shards[i]
-            local k=(s.age*.32+i*.619)%1
-            local x=(i%2==0 and 1 or -1)*(25+14*math.abs(sin(i*17)))
-            local pz=math.clamp(eye.Z-5-66*((i*.382)%1),z0+4,z1-4)
-            local size=.23+.27*k
-            shard.Size=V(size,size*(1.8+3*(1-launch)),size)
-            shard.CFrame=F(x,1+13*k,pz)*CFrame.Angles(k*3,i,pi/4)
-            shard.Transparency=1-energy*math.sin(pi*k)*peripheral(eye,x,pz)
+            hidden=true
+            return
+        end
+        hidden=false
+        local t=s.age
+        local charge=s.alarm*(flash and 1 or .35)
+        local scale=s.rise*(1-s.release)
+        local r=.18+scale*(4.75+1.6*s.tension+.98*charge)
+        local origin=V(x,10+.68*sin(t*.97+index),z)
+        local frame=F(origin)*CFrame.Angles(0,-side*.41,.13*sin(t+index))
+        core.Size=V(.48,1.82*r,1.82*r)
+        core.CFrame=frame*CFrame.Angles(0,pi/2,0)
+        core.Transparency=1-.81*g
+        glow.Brightness=g*(flash and (1.42+1.57*charge) or .76)
+        local seam=math.min(1,1.4*(sin(pi*s.rise)+sin(pi*s.release)))
+        local h=V(0,3+6*seam,0)
+        segment(beam,origin-h,origin+h,.16+.55*seam,g*(.11+.69*seam))
+        -- Offset the annuli along depth. A three-lobed travelling deformation
+        -- bends space at their edges without warping the actual reticle.
+        local angle=side*(.66*t+.27*sin(t*2)+index)
+        local function point(theta,outer)
+            local warp=sin(theta*3-t*2.7+index)
+            local offset=if outer then 1.31+warp*.18 else 1+.067*warp
+            local radius=r*offset
+            return frame*V(cos(theta)*radius,sin(theta)*radius,
+                (outer and -1 or .38)+warp*r*(outer and .47 or .12))
+        end
+        local prev=point(angle,false)
+        for i,p in ipairs(rim) do
+            local u=2*pi*i/n
+            local nextP=point(angle+u,false)
+            segment(p,prev,nextP,.36+.28*charge,.97*g)
+            prev=nextP
+            local a=-angle*1.41+u
+            segment(echoes[i],point(a,false):Lerp(point(a,true),.76),
+                point(a+4.4/n,true),.19+.23*s.tension,g*(.69+.27*sin(4*a+t)))
+            local speck=dust[i]
+            if speck then
+                local k=(t*.53+i*.309+index*.17)%1
+                local theta=u+side*k*3.1
+                local dist=r*(1.55-1.42*k)
+                local pos=frame*V(cos(theta)*dist,sin(theta)*dist,4.2*(1-k))
+                local width=.14+.36*(1-k)
+                speck.Size=V(width,width*2.3,width)
+                speck.CFrame=F(pos)*CFrame.Angles(t*1.8,theta,theta)
+                speck.Transparency=1-g*sin(k*pi)*peripheral(eye,pos.X,pos.Z)
+            end
         end
     end
 end
+
+function Art.scp_surge(root,cc,z0,z1,lite)
+    local gates={aperture(root,lite)}
+    if not lite then gates[2]=aperture(root,false) end
+    local bars,ignition={},{}
+    local n=lite and 12 or 24
+    for i=1,n do
+        bars[i]={block(root,"FFE098"),block(root,"F33124")}
+        ignition[i]=block(root,"FFB977")
+    end
+    local lamps={lamp(bars[3][1],"FF4E1D",19),lamp(bars[n-2][1],"FF7621",19)}
+    return function(s,eye,flash)
+        local charge=flash and s.alarm or 0
+        local energy=s.gain*(.64+.16*s.tension+.20*charge)
+        contrast(cc,s.gain,"FFB39F",-.073+.049*charge,.18,.11)
+        local first=math.max(0,math.ceil((z1-eye.Z+17-45)/52))
+        for i,draw in ipairs(gates) do
+            local slot=first+(i-1-first)%#gates
+            draw(s,eye,flash,z1,slot)
+        end
+        -- One crest passes along the ground. It never spans the centre of the sight.
+        local z=z0+7+(z1-z0-14)*s.wave
+        local envelope=math.min(1,sin(pi*s.wave)*5)
+        local a=if s.mode=="ending" then 0 else envelope*energy
+        for _,light in ipairs(lamps) do light.Brightness=a*(1.4+charge) end
+        local function point(x)
+            return V(x,.55+math.abs(x/44)^4*5.2,z+4.6*cos(x*.056))
+        end
+        local edge=if s.mode=="ending" then 1-s.release else s.rise
+        local radius=4+edge*47
+        local function front(x)
+            return V(math.clamp(eye.X+x,-45,45),.84,math.clamp(eye.Z-10-
+                math.sqrt(math.max(0,radius^2-x^2)),z0+2,z1-2))
+        end
+        local last,prior=point(-44),front(-radius)
+        for i,pair in ipairs(bars) do
+            local f=2*i/n-1
+            local nextPoint=point(44*f)
+            local intensity=a*(.22+.78*peripheral(eye,nextPoint.X,nextPoint.Z))
+            segment(pair[1],last,nextPoint,.27,intensity)
+            segment(pair[2],last-V(0,0,1.25),nextPoint-V(0,0,1.25),.91,.54*intensity)
+            last=nextPoint
+            local p=front(radius*f)
+            segment(ignition[i],prior,p,.44,s.gain*sin(pi*edge)^2)
+            prior=p
+        end
+    end
+end
+
 return Art

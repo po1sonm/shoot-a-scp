@@ -34,7 +34,7 @@ local function dispatch(panel,e,lite)
     local legend=Instance.new("TextLabel")
     legend.Font=Enum.Font.GothamBold
     legend.TextSize=14
-    legend.Size=UDim2.fromOffset(320,26)
+    legend.Size=UDim2.fromOffset(276,26)
     legend.Position=UDim2.fromOffset(30,0)
     legend.TextXAlignment=Enum.TextXAlignment.Left
     legend.BackgroundTransparency=1
@@ -43,6 +43,10 @@ local function dispatch(panel,e,lite)
     local diamond=frame(strip,"FFFFFF",12,9,8,8)
     diamond.Rotation=45
     local sweep=frame(strip,colors[e.type],0,24,37,2)
+    local meter={}
+    for i=1,(lite and 4 or 8) do
+        meter[i]=frame(strip,colors[e.type],0,0,4,1)
+    end
     local phase
     return strip,function(s,flash)
         if phase~=s.mode then
@@ -53,6 +57,16 @@ local function dispatch(panel,e,lite)
             diamond.BackgroundColor3=c
             edge.BackgroundColor3=c
             sweep.BackgroundColor3=c
+        end
+        local level=if phase=="warning" then .26+.46*s.pulse
+            elseif e.type=="magnetic_storm" then .18+.51*s.charge+.3*s.ring
+            elseif e.type=="scp_surge" then .21+.73*s.alarm else .24+.54*s.wind
+        for i,p in ipairs(meter) do
+            local shape=.5+.5*math.sin(s.age*4-i*.93)
+            local height=math.round(2+16*shape*level*(1-s.release))
+            p.Position=UDim2.fromOffset(359-6*i,13-height/2)
+            p.Size=UDim2.fromOffset(4,height)
+            p.BackgroundColor3=edge.BackgroundColor3
         end
         sweep.Position=UDim2.fromOffset(4+math.floor((s.age*.24%1)*325),24)
         diamond.BackgroundTransparency=flash and .37*s.pulse or 0
@@ -90,7 +104,7 @@ local function edgeSignal(scope,lite)
     end
 end
 local warned,started
-local panel,current,now
+local panel,current,now,failed
 local function create(camera)
     local e=current
     local root=Instance.new("Folder")
@@ -122,7 +136,8 @@ local elapsed=0
 local function update(dt)
     now=workspace:GetServerTimeNow()
     current=Feed.current(now)
-    if not current then own(nil) return end
+    if not current then failed=nil own(nil) return end
+    if failed==current.eventId then return end
     local gui=playerGui:FindFirstChild("SCPPhoto")
     panel=gui and gui:FindFirstChild("AnomalyPanel")
     local camera=workspace.CurrentCamera
@@ -130,7 +145,11 @@ local function update(dt)
     local key=Clock.key(current,now,inside)
     local live=own(key,camera)
     if not live then return end
-    if live.panel~=panel or live.lite~=reduced() then own(nil) return end
+    if live.panel~=panel or live.lite~=reduced()
+        or (live.band and live.band.Parent~=playerGui:FindFirstChild("Viewfinder")) then
+        own(nil)
+        return
+    end
     local flash=gui:GetAttribute("AnomalyFlash")==true
     local sound=gui:GetAttribute("AnomalySound")==true
     local s=Clock.sample(current,now,live.entered,live.lite)
@@ -145,7 +164,7 @@ local function update(dt)
     live.mix(s,sound,cue)
     elapsed+=dt
     if elapsed<(live.lite and 1/15 or 1/30) and live.mode==s.mode then return end
-    elapsed=0
+    elapsed%=live.lite and 1/15 or 1/30
     live.mode=s.mode
     live.paint(s,flash)
     if live.signal then live.signal(s,flash) end
@@ -159,14 +178,12 @@ local function update(dt)
     end
     live.draw(s,camera.CFrame.Position,flash)
 end
-local failed
 local tick=run.RenderStepped:Connect(function(dt)
-    if failed then return end
     local ok,err=pcall(update,dt)
     if not ok then
         own(nil)
         warn("LocationFX: "..tostring(err))
-        failed=true
+        failed=current and current.eventId
     end
 end)
 local removed=pl.CharacterRemoving:Connect(function() own(nil) end)

@@ -38,7 +38,10 @@ function Clock.sample(e,now,entered,lite)
     local shock=smooth((beat-1.60)/1.70)
     local crest=(age%6.2)/6.2
     local pulse=.5-.5*math.cos(age*math.pi*2/3.1)
-    return {gain=gain,elapsed=t,age=age,cycle=cycle,bolt=discharge,wave=crest,
+    local tension=if ending then 1-release else smooth(t/(e.endsAt-e.startsAt))
+    -- The secondary beat grows as the breach approaches its peak.
+    local alarm=(pulse^3+.48*tension*(.5-.5*math.cos(age*math.pi*4/3.1))^4)*(1-release)
+    return {tension=tension,alarm=alarm,gain=gain,elapsed=t,age=age,cycle=cycle,bolt=discharge,wave=crest,
         charge=charge,front=progress,shock=shock,ring=ready*math.sin(math.pi*shock),
         beat=beat,
         pulse=pulse,rise=rise,release=release,wind=.5+.5*math.sin(drift),

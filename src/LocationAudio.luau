@@ -107,17 +107,34 @@ function layers.magnetic_storm(channel,lite)
 end
 
 function layers.scp_surge(channel,lite)
-    local air=channel("Pressure","action_falling.ogg",.39,true)
-    local layer
-    eq(air,3,-9,-26)
+    local drag=channel("Infall","action_falling.ogg",.52,true)
+    eq(drag,5,-4,-15)
+    local signal=tone(channel,"Containment")
+    space(signal,2.1,-7)
+    local heart=channel("BreachThud","action_jump_land.mp3",.39,false)
+    eq(heart,6,-6,-16)
+    space(heart,1.3,-7)
+    local hit=accent(heart,3.1)
+    local sub,reply
     if not lite then
-        layer=channel("Undertow","action_falling.ogg",.51,true)
-        eq(layer,1,-3,-18)
+        sub=tone(channel,"Subharmonic")
+        space(sub,2.7,-9)
+        local double=channel("BreachEcho","action_jump_land.mp3",.59,false)
+        eq(double,4,-3,-12)
+        reply=accent(double,3.1)
     end
     return function(s)
-        local crest=sin(pi*s.wave)^6
-        volume(air,s.gain*(.15+.14*s.pulse),.36+.11*s.pulse)
-        volume(layer,s.gain*.17*crest)
+        local g,t=s.gain,s.age
+        local beat=s.alarm
+        local crest=sin(pi*s.wave)^6*(1-s.release)
+        local collapse=sin(pi*s.release)
+        local pitch=.39+.14*beat+.093*s.tension-.12*s.release
+        volume(drag,g*(.68+.54*beat+.86*crest+.51*collapse),.42+.32*beat+.43*collapse)
+        volume(signal,g*(.035+.055*beat+.021*crest),pitch)
+        volume(sub,g*(.049+.04*s.tension+.053*collapse),pitch*.506+.006*sin(t*2.7))
+        local active=if s.mode=="ending" then 0 else 1
+        hit(s,t-1.55,active*(.31+.22*s.tension),.45-.09*s.tension)
+        if reply then reply(s,t-1.94,active*.34*s.tension,.57) end
     end
 end
 

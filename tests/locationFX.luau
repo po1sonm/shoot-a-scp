@@ -114,6 +114,21 @@ for i,kind in {"fog","magnetic_storm","scp_surge"} do
     end
     step(11) step(12.6)
     assert(alive("Part") and alive("ColorCorrectionEffect"))
+    if kind=="scp_surge" then
+        local open=false
+        for _,p in nodes do
+            if p.Name=="BreachCore" and p.Transparency<.5 then
+                open=p.Size.Y>6 and p.CFrame.Position.Z>-432 and p.CFrame.Position.Z<-216
+            end
+        end
+        assert(open,"no visible aperture")
+        step(13.71) step(13.76)
+        local beat=false
+        for _,p in nodes do
+            if p.Name=="BreachThud" then beat=p.plays==1 end
+        end
+        assert(beat,"expected one synchronized breach heartbeat")
+    end
     if kind=="fog" then
         local low,high,lit,voices=0,0,0,0
         for _,p in nodes do
@@ -124,14 +139,14 @@ for i,kind in {"fog","magnetic_storm","scp_surge"} do
         end
         assert(low>1 and high>1 and lit>0 and voices==3)
     end
-    flags.AnomalySound=false flags.AnomalyFlash=false step(12.8)
+    flags.AnomalySound=false flags.AnomalyFlash=false step(13.81)
     for _,p in nodes do
         if p.ClassName=="Sound" then assert(not p.IsPlaying) end
         if p.ClassName=="Part" then assert(not p.CanQuery and not p.CanCollide and not p.CanTouch) end
     end
     flags.AnomalySound=true flags.AnomalyFlash=true
     world.CurrentCamera.CFrame=rb.CFrame.new(26,14,-215)
-    step(13) clean()
+    step(13.92) clean()
     world.CurrentCamera.CFrame=rb.CFrame.new(26,14,-264)
     step(20) viewing.Exposure={} step(21) clean() viewing.Exposure=nil
     step(22) scope.Enabled=false step(23) clean() scope.Enabled=true
@@ -150,7 +165,15 @@ for i,kind in {"fog","magnetic_storm","scp_surge"} do
     world.CurrentCamera={CFrame=rb.CFrame.new(0,14,-270)}
     step(51)
     event.phase="ending" event.startsAt=68 event.endsAt=73
-    step(68.01) step(72.98) step(73) clean()
+    step(68.01) step(70.5) step(72.98)
+    for _,p in nodes do
+        if not p.dead then
+            if p.ClassName=="Part" then assert(p.Transparency>.99,"late geometry") end
+            if p.ClassName=="PointLight" then assert(p.Brightness<.01,"late light") end
+            if p.Looped then assert(p.Volume<.005,"late audio") end
+        end
+    end
+    step(73) clean()
     event.eventId+=10
     step(70) event=nil step(70.1) clean()
 end
