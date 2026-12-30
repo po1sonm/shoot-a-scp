@@ -299,6 +299,9 @@ for f in range(1,s.frame_end+1):
     view=look.to_track_quat('-Z','Y').to_matrix()@rz(bump+.055*peak*sin(5.1*t))
     fov=math.radians(68+(47-1.6*peak-2.2*recoil+8*orbit-15*push+4*sin(push*pi)-68)*intro)
     fov+=math.radians(8.2*smooth((beat-.04)/.40)*(1-smooth((beat-.63)/.42)))
+    if packet and os.getenv('BAKE_CARD') and f in records:
+        from bake_print import follow
+        cam,view,fov=follow(records[f],cam,view,fov)
     depth=2*math.tan(fov*.5)
     key(camera.data,f,lens=36*.5625/depth)
     key(camera,f,location=cam,rotation_euler=view.to_euler('XYZ',camera.rotation_euler))
@@ -316,9 +319,9 @@ for f in range(1,s.frame_end+1):
     key(result,f,location=(0,195,0),scale=size(fade*smooth(dt/.12)*(1+.14*sin(pi*smooth(dt/.25)))))
     fold=smooth((t-c['film'])/c['collapse'])
     show=smooth((t-c['transfer'])/c['develop'])
-    key(dark,f,location=(0,0,-1.30 if t<c['film'] else -(center+lift-cam).length-1.1))
+    key(dark,f,location=(0,0,-1.30 if packet or t<c['film'] else -(center+lift-cam).length-1.1))
     record=records.get(f,{}) if packet else {}
-    alpha(shade,f,.5*fade+.59*fold+record.get('shade',0))
+    alpha(shade,f,.5*fade+(.0 if packet else .59)*fold+record.get('shade',0))
     alpha(flash,f,record.get('flare',0)+(.32*(1-unit(arrival/.23))**2 if arrival>=0 else 0)+.67*(1-unit((t-c['shutter'])/.18))**2 if t>=c['shutter'] else 0)
     power=smooth((t-c['beam'])/.085)*(1-smooth(arrival/.32))
     axis=(center-origin).to_track_quat('Z','Y')
@@ -336,6 +339,7 @@ for f in range(1,s.frame_end+1):
             scale=(w,w,(hi-lo).length) if w else size(0))
     h=span*(.88*(1-.80*fold+.046*sin(2*pi*fold))+.38*fold)
     gates=smooth(fold/.46)*(1-smooth((fold-.82)/.18))
+    if packet: gates=0
     key(gate,f,location=center+lift+view@V((0,0,-.55*h)),
         rotation_euler=(view@rx(.58*(1-fold))@ry(-.52*(1-fold))@rz(-.21*(1-fold))).to_euler(),
         scale=(gates*h,h,h) if gates else size(0))
