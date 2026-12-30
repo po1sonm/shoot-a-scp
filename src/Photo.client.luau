@@ -273,7 +273,7 @@ local function index()
     button(bonus,10,127,248,56,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
 end
 local petList=require(R:WaitForChild("Pets"))(K,C,card,send,notice,function(name) open(name) end)
-local penPage=1
+local placement
 local function training()
     win=K.window(center,566,478,"Манекен",false,close)
     local a=box(win,16,99,212,358,"48BDFF","4634A4")
@@ -299,27 +299,22 @@ local function garden()
     win=K.window(center,856,621,"Мой загон",false,close)
     local m=C.pens[p.capacity]
     icon(win,"Pen",19,91,55)
-    label(win,79,92,231,51,"Свободно "..(m[1]-#p.pen).." / "..m[1],23)
-    label(win,310,92,252,51,"+"..C.money(C.income(p)).."/с",30,"98FF3F")
-    local pages=math.ceil(m[1]/8)
-    penPage=math.min(penPage,pages)
-    if pages>1 then
-        button(win,601,96,60,44,"blue","‹",function() penPage=(penPage-2)%pages+1 open("Загон") end)
-        label(win,665,96,104,44,penPage.." / "..pages,22)
-        button(win,773,96,60,44,"blue","›",function() penPage=penPage%pages+1 open("Загон") end)
+    label(win,79,92,231,51,"В загоне  "..#p.pen.."/"..m[1],23)
+    label(win,310,92,252,51,"+"..C.rateText(C.income(p)).."/с",30,"98FF3F")
+    if #p.pen==m[1] then
+        label(win,544,88,292,32,#p.pen==8 and "8/8 — загон заполнен" or "Все места заняты",21,"FFD27A")
+        label(win,544,119,292,25,"Забери одного SCP в альбом",16)
     end
-    for j=1,8 do
-        local i=j+8*(penPage-1)
-        local x,y=17+(j-1)%4*208,154+math.floor((j-1)/4)*193
-        local v
-        for _,pet in p.pen do if pet.slot==i then v=pet break end end
+    for i=1,8 do
+        local x,y=17+(i-1)%4*208,154+math.floor((i-1)/4)*193
+        local v=p.pen[i]
         if v then
             local b=box(win,x,y,198,181,"46405C","211C31")
-            card(b,6,7,80,93,v.kind,v.mut)
+            card(b,6,7,80,78,v.kind,v.mut)
             label(b,90,10,104,43,C.species[v.kind].name,18)
-            label(b,90,55,104,42,C.money(v.rate).."/с",19,"8FFF56")
-            QualityUI.instance(K,b,v.quality)
-            button(b,7,137,184,37,"red","Забрать",function() send("take",v.id) end,18)
+            label(b,90,55,104,42,C.rateText(C.rate10(v)/10).."/с",19,"8FFF56")
+            QualityUI.instance(K,b,v.quality,C.bonusText(v))
+            button(b,7,124,184,46,"red","Забрать",function() send("take",v.id) end,16)
         else
             local locked=i>m[1]
             local b=box(win,x,y,198,181,"524F63","262435")
@@ -419,12 +414,12 @@ local function bar()
     for i=1,n do
         local v=p.bag[#p.bag-i+1]
         local b=card(hot,x+i*53,-61,48,49,v.kind,v.mut)
-        label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.money(v.rate).."/с",12,"92FF63")
+        label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.rateText(C.rate10(v)/10).."/с",12,"92FF63")
         K.hit(b,function() slot=v.id open("Альбом") end)
     end
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
-require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
+placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
 for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"sound","Звук"}}) do
     local key=setting[1]
     local function title(change)
@@ -453,6 +448,7 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
             msg="Манекен • "..C.effects[C.effect(p)]
         end
         if not item then bar() end
+        if menu=="Placed" or menu=="RetryPlace" then placement.reply() menu=nil end
         if menu=="PracticeXP" then sight.trained() menu=nil end
         if item then
             selected=item.kind zone=C.species[item.kind].zone
@@ -461,7 +457,7 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
         if menu or (page and page~="Награды") then open(menu or page) end
     end
     if p then
-        money.Text=C.money(p.cash).."   +"..C.money(C.income(p)).."/с"
+        money.Text=C.money(p.cash).."   +"..C.rateText(C.income(p)).."/с"
         local range,points,f=C.skillText(p)
         xp.Text=points
         meters.Text="Навык "..C.level(p).."  •  "..range

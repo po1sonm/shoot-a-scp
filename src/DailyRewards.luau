@@ -10,7 +10,7 @@ return function(C,cfg,now,draw)
     assert(#cfg.sectors==8 and total==100)
 
     function D.preview(p)
-        local income=C.income(p)
+        local income=C.baseIncome(p) -- photo class only boosts passive pen ticks
         if income==0 then income=cfg.zeroIncome end
         -- At max level, keep awarding XP using the last full interval.
         local level=math.min(C.level(p),#C.skill-1)

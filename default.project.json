@@ -23,6 +23,7 @@
       "Action": {
         "$className": "RemoteEvent"
       },
+      "Pen": { "$path": "src/Pen.luau" },
       "Catalog": {
         "$path": "src/Catalog.luau"
       },
@@ -111,6 +112,7 @@
       "AnomalyService": {
         "$path": "src/AnomalyService.luau"
       },
+      "PenService": { "$path": "src/PenService.luau" },
       "Game": {
         "$path": "src/Game.luau"
       },

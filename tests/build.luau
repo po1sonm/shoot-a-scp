@@ -18,7 +18,11 @@ end
 local world=dm.Workspace.Patrol
 assert(dm.ReplicatedStorage.QualityUI and dm.ServerScriptService.QualityConfig and dm.ServerScriptService.PhotoQuality)
 assert(dm.ReplicatedStorage.DailyWheel and dm.ServerScriptService.DailyConfig and dm.ServerScriptService.DailyRewards and dm.ServerScriptService.DailyProduct)
-assert(scripts==46 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(dm.ReplicatedStorage.Pen and dm.ServerScriptService.PenService)
+local wheel=dm.Workspace.RewardWheelTerminal
+assert(wheel.InteractionAnchor.RewardWheelPrompt:IsA("ProximityPrompt"))
+assert(not dm:FindFirstChild("PenPlayProbe",true) and not dm:FindFirstChild("PlacementPreview",true))
+assert(scripts==48 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -98,11 +102,25 @@ assert(src:find("updateOwnerTag(owners[pen.Name],nil,nil)",1,true),"player leavi
 print("PASS: owner plate uses the existing anchor, two scaled rows and live name/income; pulse only on income change; empty/next owner reset.")
 
 
--- Stage1 must contain the supplied preview's exact rig, not the procedural fallback.
+-- Cinematic must contain the integrated 049, not the procedural fallback.
 local model=assert(dm.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
 local preview=rb.deserializePlace(fs.readFile(require("@lune/process").args[2] or "assets/SCP-049/SCPPhoto-049-local.rbxl"))
 local reference=assert(preview.ReplicatedStorage.Specimens:FindFirstChild("SCP-049"))
-assert(rb.serializeModel({model})==rb.serializeModel({reference}),"prefab differs from teammate's preview")
+local packed=rb.serializeModel({model})
+if packed~=rb.serializeModel({reference}) then
+    -- main 0284d30 already differs from the preview by 15 near-zero rotation entries.
+    -- Require the exact integrated asset AND reject any other preview difference.
+    local expected="a456eb5fc5928904591ad4322bc729f32a59c9a96f4ead26387af6df01e14b00"
+    assert(require("@lune/serde").hash("sha256",packed)==expected,"SCP-049 changed from integrated Cinematic")
+    local a,b=rb.serializeModel({model},true):split("\n"),rb.serializeModel({reference},true):split("\n")
+    assert(#a==#b)
+    for i,line in a do
+        if line==b[i] then continue end
+        local k,v=line:match("^%s*<(R%d%d)>([^<]+)</%1>$")
+        local key,num=b[i]:match("^%s*<(R%d%d)>([^<]+)</%1>$")
+        assert(k and k==key and math.abs(tonumber(v)-tonumber(num))<=1e-9,"unexpected SCP-049 preview difference")
+    end
+end
 assert(model:IsA("Model") and model.PrimaryPart.Name=="Core" and model.PrimaryPart:IsA("MeshPart"))
 assert(model.PrimaryPart.MeshId==reference.PrimaryPart.MeshId and model.PrimaryPart.TextureID==reference.PrimaryPart.TextureID)
 assert(model.PrimaryPart.Anchored and not model.PrimaryPart.CanCollide and not model.PrimaryPart.CanQuery and not model.PrimaryPart.CanTouch)

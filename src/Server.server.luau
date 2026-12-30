@@ -94,7 +94,7 @@ local function updateOwnerTag(plate,name,rate)
     local edgeColor=h(occupied and "68D9F5" or "846F9A")
     plate.owner.Text=name or "Свободно"
     plate.caption.Text=occupied and "ДОХОД" or "СТАТУС"
-    plate.amount.Text=occupied and ("+"..C.money(rate).."/с") or "Доступен"
+    plate.amount.Text=occupied and ("+"..C.rateText(rate).."/с") or "Доступен"
     plate.amount.TextColor3=incomeColor
     plate.edge.Color=edgeColor
     plate.lastName=name plate.lastRate=rate plate.initialized=true
@@ -183,16 +183,17 @@ local function board(part,caption,level,list,used)
     row(102,96,used and effect.." мест" or "+"..effect.." XP","403355","171427")
     row(205,85,(used and used.." занято  •  " or "")..(nextRow and C.money(list[level][2]) or "МАКС"),"BEFF6B","30B755")
 end
+local yards=require(script.Parent.PenService)(C,G,A,tag)
 local practice
 local function garden(pl,p)
     local pen=world.Pens["Pen"..p.seat]
     board(pen.DummySign,"Манекен",p.dummy,C.dummy)
     board(pen.PenSign,"Загон",p.capacity,C.pens,#p.pen)
     updateOwnerTag(owners[pen.Name],pl.DisplayName,C.income(p))
-    if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
-    local stock=Instance.new("Folder")
+    local stock=pen:FindFirstChild("Stock") or Instance.new("Folder")
     stock.Name="Stock"
     stock.Parent=pen
+    if stock:FindFirstChild("Training") then stock.Training:Destroy() end
     local dummy=A.dummy(p.dummy)
     dummy:PivotTo(pen.Base.CFrame*CFrame.new(0,3.45,0))
     dummy:SetAttribute("Trainer",p.seat)
@@ -202,30 +203,7 @@ local function garden(pl,p)
         local root=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
         if who==pl and root and G.profiles[who.UserId]==p and not p.hand and (root.Position-pen.Base.Position).Magnitude<=10 then practice(pl,p,true) end
     end)
-    for j,v in p.pen do
-        local m=A.creature(v.kind,v.mut)
-        local x,z,spacing=C.layout(p.capacity,v.slot)
-        m:ScaleTo(v.size)
-        local _,extent=m:GetBoundingBox()
-        local radius=Vector2.new(extent.X,extent.Z).Magnitude/2
-        local factor=math.min(1,spacing*.33/radius)
-        if m:GetAttribute("WalkRig")=="SCP-096" then factor=math.min(factor,spacing*.14/(.8*m:GetScale())) end
-        if factor<1 then m:ScaleTo(m:GetScale()*factor) end
-        local cf,size=m:GetBoundingBox()
-        local foot=m:GetPivot().Y-cf.Y+size.Y/2
-        local lift=if m:GetAttribute("WalkRig")=="SCP-096" or m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
-        local home=pen.Pad.CFrame*CFrame.new(x,foot+lift,z)
-        m:PivotTo(home)
-        m:SetAttribute("Home",home)
-        m:SetAttribute("Roam",math.min(2.4,spacing*.14))
-        m:SetAttribute("Seed",v.id+37*p.seat)
-        m.Parent=stock
-        local caption=tag(m.PrimaryPart,C.species[v.kind].name.." • "..C.rarity[C.species[v.kind].rarity][1].."\n+"..C.money(v.rate).."/с")
-        caption.TextSize=14
-        caption.TextColor3=Color3.fromHex(C.rarity[C.species[v.kind].rarity][2])
-        caption.Parent.MaxDistance=math.clamp(spacing*4,15,36)
-        caption.Parent.StudsOffset=Vector3.new(0,size.Y*.6+.5,0)
-    end
+    yards.refresh(p,pen.Pad,stock)
 end
 local function lift(char,on)
     local camera=char:FindFirstChild("Camera")
@@ -399,6 +377,7 @@ Players.PlayerRemoving:Connect(function(pl)
     last[pl],lastTest[pl],requests[pl]=nil,nil,nil
     local p=G.leave(pl.UserId)
     if p then
+        yards.clear(p)
         local pen=world.Pens["Pen"..p.seat]
         if pen:FindFirstChild("Stock") then pen.Stock:Destroy() end
         board(pen.DummySign,"МАНЕКЕН") board(pen.PenSign,"ЗАГОН")
@@ -485,19 +464,22 @@ for i=1,16 do spawnTarget(i) end
 local function atDeck(pos)
     return math.abs(pos.X)<=48 and pos.Z>0 and pos.Z<=6.35 and math.abs(pos.Y-11)<5
 end
-local function checkSample(p,t,sample,root)
-    if not t or not atDeck(root.Position) or not root.Parent:FindFirstChild("Camera") then return false end
-    local o,d=sample.origin,sample.direction
-    if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
-    if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
-        and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
-    local delta=t.model.PrimaryPart.Position-o
+local function bodyPoint(t,delta,d)
     if t.kind==13 then
         local up=Vector3.yAxis
         local normal=up-d*d.Y
         local h=t.model.PrimaryPart.Size.Y*.46
         delta+=up*math.clamp(-delta:Dot(normal)/math.max(normal:Dot(normal),.001),-h,h)
     end
+    return delta
+end
+local function checkSample(p,t,sample,root)
+    if not t or not atDeck(root.Position) or not root.Parent:FindFirstChild("Camera") then return false end
+    local o,d=sample.origin,sample.direction
+    if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
+    if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
+        and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
+    local delta=bodyPoint(t,t.model.PrimaryPart.Position-o,d)
     local along=delta:Dot(d)
     local r=math.min(11,along*C.radius*1.35)
     return along>0 and (delta-d*along).Magnitude<=r+1.7,delta
@@ -634,9 +616,15 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         if ok and t and delta then
             local f=G.focus[uid] or attempt
             local clear=visible(aim.origin,delta)
-            local x,y,composition=Quality.measure(t.model.PrimaryPart,delta,aim.direction.Unit,t.kind==6)
+            -- Score the rendered trajectory, not the last 50 ms server transform.
+            -- Hit validation, occlusion and capture above still use the authoritative target.
+            local stamp=Quality.viewTime(now,pl:GetNetworkPing())
+            local u,v=Evasion.sample(stamp-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
+            local yAt=if t.doctor then t.model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(stamp*5+id))*.7
+            local view=bodyPoint(t,Vector3.new(u,yAt,v)-aim.origin,aim.direction.Unit)
+            local x,y,composition=Quality.measure(t.model.PrimaryPart,view,aim.direction.Unit,t.kind==6)
             Quality.observe(f,now,x,y,composition,clear)
-            if item then record=Quality.finish(p,f,item,delta.Magnitude,clear) end
+            if item then record=Quality.finish(p,f,item,view.Magnitude,clear) end
         end
         if item then
             local impact=t.model:GetPivot()
@@ -674,12 +662,9 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         return
     end
     if op=="place" then
-        if type(aim)~="table" or not C.empty(p,aim.slot) then state(pl,"Место занято") return end
-        local x,z=C.layout(p.capacity,aim.slot)
-        local pos=world.Pens["Pen"..p.seat].Pad.Position+Vector3.new(x,3,z)
-        local ok,msg=G.place(uid,aim.seat,id,aim.slot,(root.Position-pos).Magnitude<=C.placementRadius)
+        local ok,msg=yards.place(uid,p,id,aim,root)
         if ok then garden(pl,p) equip(pl.Character,p) end
-        state(pl,msg)
+        state(pl,msg,nil,ok and "Placed" or "RetryPlace")
         return
     end
     if op=="launch" and p.hand then state(pl,"Сначала размести SCP") return end
@@ -748,8 +733,10 @@ task.spawn(function()
         end
     end
 end)
+local nextRoute=0
 while task.wait(.05) do
     local now=workspace:GetServerTimeNow()
+    if now>=nextRoute then yards.update(now) nextRoute=now+.18 end
     if now>=anomalies.nextAt and anomalies:advance(now,G.profiles) then
         local state=anomalies.state
         R:SetAttribute("AnomalyState",if state then http:JSONEncode(state) else nil)

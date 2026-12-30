@@ -35,9 +35,10 @@ function UI.badge(K,b,q)
     tag.Name="PhotoRank"
     K.label(tag,0,0,31,31,q and q.rank or "–",23,tint)
 end
-function UI.instance(K,parent,q)
+function UI.instance(K,parent,q,bonus)
     local text=if q then "Класс снимка: "..q.rank.." · "..q.score.."/100" else "Нет оценки"
-    K.label(parent,4,106,190,27,text,17,q and colors[q.rank] or "CFD1E2")
+    if bonus then text=(q and q.rank.." · "..q.score.."/100" or "Нет оценки").."   "..bonus end
+    K.label(parent,4,91,190,25,text,17,q and colors[q.rank] or "CFD1E2")
 end
 function UI.best(K,parent,q)
     local tint=q and colors[q.rank] or "CFD1E2"
@@ -71,7 +72,7 @@ function UI.create(root,K,item,options)
     local badge=K.panel(panel,14,14,68,66,tint,"544675",14,"17122C",true)
     local rank=K.label(badge,0,0,68,66,q.rank,54,"FFFFFF")
     rank.Name="Rank"
-    K.label(panel,92,12,175,25,"КАЧЕСТВО КАДРА",18,"E2E4FF")
+    K.label(panel,92,12,175,25,"ДОХОД  "..("×%.2f"):format(item.photoMultiplier or 1),18,"E2E4FF")
     K.label(panel,90,35,180,44,q.score.."/100",37,tint).Name="Score"
     local bars={}
     for i,name in names do
