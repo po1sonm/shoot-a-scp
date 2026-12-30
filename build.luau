@@ -20,6 +20,24 @@ if not specimens:FindFirstChild("SCP-096") then
     shy:SetAttribute("WalkRig","SCP-096")
     shy.Parent=specimens
 end
+-- Optional local Studio fixture. No test assets or flag in a standard build.
+local trio=require("@lune/process").args[1]=="trio"
+if trio then
+    for _,key in {"SCP-529","SCP-131-A","SCP-131-B"} do
+        local dir=if key=="SCP-529" then "SCP-529" else "SCP-131"
+        local path="assets/"..dir.."/"..key
+        local model=rb.deserializeModel(fs.readFile(path..".rbxm"))[1]
+        local clip=rb.deserializeModel(fs.readFile(path.."-Walk.rbxm"))[1]
+        assert(model.Name==key and model.PrimaryPart.Root and model:GetAttribute("WalkRig")==key)
+        assert(clip:IsA("KeyframeSequence") and clip.Loop and #clip:GetChildren()==121)
+        assert(not specimens:FindFirstChild(key),"Duplicate rig: "..key)
+        model:SetAttribute("SmallWalk",true)
+        model.Parent=specimens
+        clip.Name=key
+        clip.Parent=dm.ReplicatedStorage.SmallRig
+    end
+    dm.ReplicatedStorage.Catalog:SetAttribute("TrioPreview",true)
+end
 local env={Instance=rb.Instance,Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum}
 local world=luau.load(fs.readFile("src/World.luau"),{environment=env,injectGlobals=true})()(dm.Workspace,require("./src/Catalog"))
 assert(#world.Pens:GetChildren()==6)
@@ -37,5 +55,6 @@ light.Ambient=rb.Color3.fromRGB(143,148,163)
 light.ColorShift_Top=rb.Color3.fromRGB(255,248,233)
 light.Brightness=1.85
 light.OutdoorAmbient=rb.Color3.fromRGB(168,176,193)
-fs.writeFile("SCPPhoto_Cinematic.rbxl",rb.serializePlace(dm))
-assert(rb.deserializePlace(fs.readFile("SCPPhoto_Cinematic.rbxl")).Workspace.Patrol.Pens.Pen6)
+local output=if trio then "SCPPhoto_Trio.rbxl" else "SCPPhoto_Cinematic.rbxl"
+fs.writeFile(output,rb.serializePlace(dm))
+assert(rb.deserializePlace(fs.readFile(output)).Workspace.Patrol.Pens.Pen6)

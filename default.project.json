@@ -12,6 +12,7 @@
         "$ignoreUnknownInstances": true
       },
       "Evasion": { "$path": "src/Evasion.luau" },
+      "SmallRig": { "$path": "src/SmallRig.luau" },
       "Walk096": { "$path": "src/Walk096.luau" },
       "Walk049": { "$path": "src/Walk049.luau" },
       "Action": {
