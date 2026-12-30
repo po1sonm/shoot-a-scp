@@ -89,7 +89,9 @@ function T.dial(exposure,i,u)
     local first=exposure.steps[i-1].oneIn
     -- Continuous travel, with the highest velocity near each practical impact.
     local peak=T.beats[i]/T.durations[i]
-    local f=.38*u+.62*T.ease((u-peak+.24)/.48)
+    -- Keep the whole pulse inside the interval even for the late fourth lock.
+    local radius=math.min(.24,peak,1-peak)
+    local f=.38*u+.62*T.ease((u-peak+radius)/(2*radius))
     return math.clamp(first*(last/first)^f,first,last)
 end
 return T

@@ -130,9 +130,9 @@ def bake(g):
         key(pet,f,location=camera.matrix_world@V((px*d*vp,py*d*vp,-d)),
             rotation_euler=direction.to_euler(),scale=size((38+18*dev)*grow*d*vp/(1-data['depth'])))
         key(info,f,scale=size(1 if t>=c['reveal'] else 0))
-        key(tabs,f,location=(0,335+min(57,max(0,extent+dy-280)),0),scale=size(smooth((t-c['transfer'])/.16)))
         # Allow corners to clear the title on oblique poses, as in CaptureUI.
         extent=grow*((212+17)*abs(cos(angle))+(176+17)*abs(sin(angle)))
+        key(tabs,f,location=(0,335+min(57,max(0,extent+dy-280)),0),scale=size(smooth((t-c['transfer'])/.16)))
         key(badge,f,location=(0,-272-min(108,max(0,extent-dy-228))-data.get("titleDrop",0),0),scale=size(data.get('pop',0)),
             rotation_euler=(0,0,-radians(data.get('titleAngle',0))))
         val=data['counter']
