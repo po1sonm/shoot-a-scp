@@ -206,6 +206,13 @@ def circle(name,n,thickness):
         col='98FFFF' if i%3 or n<24 else 'FFF2B2'
         box(obj,(cos(a),0,sin(a)),(5.95/n,thickness,thickness),col,0).rotation_euler.y=-a+pi/2
     return obj
+spiral=[box(None,(0,0,0),(.05,.05,1),'D7FBFF' if i<8 else '519FFF',0) for i in range(16)]
+gate=node('Emulsion gate')
+for i in [-1,1]:
+    box(gate,(i*.525,0,0),(.046,1,.022),'FFF9E5',0)
+    box(gate,(0,i*.5,0),(1.05,.046,.022),'FFF9E5',0)
+    for k in range(6):
+        box(gate,(i*.59,(k-2.5)*.164,0),(.032,.071,.025),'90DAFF',0)
 wave=circle('Contact',24,.028)
 rim=circle('Wavefront',14,.082)
 streaks=[box(None,(0,0,0),(.036,.036,1),'98FFFF',0) for i in range(18)]
@@ -257,8 +264,8 @@ for f in range(1,s.frame_end+1):
     peak=sin(pi*smooth((t-.43)/1.02))
     a=(2.08-.29*smooth((t-.4)/1.08))*(1-orbit)+1.04*orbit
     radius=5.65+.49*peak+1.1*orbit-.6*sin(orbit*pi)
-    eye=anchor+(side*sin(a)-forward*cos(a))*radius+up*(.56-.72*peak+.70*orbit)+forward*orbit*.68
-    close=anchor+forward*.15+up*(.17+.96*peak)
+    eye=anchor+(side*sin(a)-forward*cos(a))*radius+up*(.56-.93*peak+.70*orbit)+forward*orbit*.68
+    close=anchor+forward*.15+up*(.17+1.23*peak)
     push=flight*smooth((u-.23)/.72)
     settle=smooth(arrival/c['hold'])
     stop=center-forward*span*(2.09-.16*settle)+up*span*.21+side*span*(.49-.20*settle)
@@ -271,10 +278,11 @@ for f in range(1,s.frame_end+1):
     cam=V((3,-5,5.4)).lerp(cam,intro)+lift
     look=forward.lerp(look,intro).normalized()
     beat=max(0,arrival)
-    recoil=sin(beat*21)*math.exp(-beat*8)*(1-smooth(beat/.45))
+    recoil=sin(beat*18.6)*math.exp(-beat*6.2)*(1-smooth(beat/.43))
+    brace=smooth(beat/.105)*(1-smooth((beat-.26)/.17))
     bump=sin(beat*61)*math.exp(-beat*11)*.034
-    view=look.to_track_quat('-Z','Y').to_matrix()@rz(bump)
-    fov=math.radians(68+(47+1.6*peak-2.2*recoil+8*orbit-15*push+4*sin(push*pi)-68)*intro)
+    view=look.to_track_quat('-Z','Y').to_matrix()@rz(bump+.055*peak*sin(5.1*t))
+    fov=math.radians(68+(47-1.6*peak-2.2*recoil+8*orbit-15*push+4*sin(push*pi)-68)*intro)
     depth=2*math.tan(fov*.5)
     key(camera.data,f,lens=36*.5625/depth)
     key(camera,f,location=cam,rotation_euler=view.to_euler('XYZ',camera.rotation_euler))
@@ -283,10 +291,11 @@ for f in range(1,s.frame_end+1):
     dt=t-c['last']
     fade=smooth((t-c['roll'])/.16)*(1-smooth((dt-.42)/.26))
     spin=(1-rolltime)**1.8
-    bounce=sin(dt*27)*math.exp(-dt*12) if dt>=0 else 0
-    rise=-1.7*(1-rolltime)**3+sin(rolltime*pi)*.97+.15*bounce
-    z=-6*(1-smooth(rolltime*3))+bounce*.62+sin(rolltime*pi)*1.12
-    key(die,f,location=(0,rise*36,0),rotation_euler=(.14+spin*pi*3.5,-.16-spin*pi*4.25+(pi if packet else 0),-spin*2-bounce*.13),scale=size(fade*36*22/(22-z)))
+    hop,settle_die=unit(dt/.19),unit((dt-.19)/.115)
+    bounce=4*hop*(1-hop)+.78*settle_die*(1-settle_die)
+    rise=-1.7*(1-rolltime)**3+sin(rolltime*pi)*.97+.24*bounce
+    z=-6*(1-smooth(rolltime*3))+bounce*.36+sin(rolltime*pi)*1.12
+    key(die,f,location=(0,rise*36,0),rotation_euler=(.14+spin*pi*3.5,-.16-spin*pi*4.25+(pi if packet else 0),-spin*2-bounce*.095),scale=size(fade*36*22/(22-z)))
     key(luck,f,location=(0,195,0),scale=size(fade*(1-smooth((dt+.09)/.09))))
     key(result,f,location=(0,195,0),scale=size(fade*smooth(dt/.12)*(1+.14*sin(pi*smooth(dt/.25)))))
     fold=smooth((t-c['film'])/c['collapse'])
@@ -299,6 +308,21 @@ for f in range(1,s.frame_end+1):
     axis=(center-origin).to_track_quat('Z','Y')
     width=min(1.65,max(1,.94+(cam-tip).length*.012))*(.8+.2*power)
     length=max(.0001,(tip-origin).length)
+    for index,obj in enumerate(spiral):
+        def point(k):
+            a=flight*11-k*.47+(pi if index>=8 else 0)
+            r=min(1,length*.13)*width*(.75+.17*sin(k*.8))
+            return origin+axis@V((sin(a)*r,cos(a)*r,length-min(length,14)*k/8))
+        lane=index%8
+        lo,hi=point(lane),point(lane+1)
+        w=power*(1-lane/8)
+        key(obj,f,location=(lo+hi)/2,rotation_euler=(hi-lo).to_track_quat('Z','Y').to_euler(),
+            scale=(w,w,(hi-lo).length) if w else size(0))
+    h=span*(.88*(1-.80*fold+.046*sin(2*pi*fold))+.38*fold)
+    gates=smooth(fold/.46)*(1-smooth((fold-.82)/.18))
+    key(gate,f,location=center+lift+view@V((0,0,-.55*h)),
+        rotation_euler=(view@rx(.58*(1-fold))@ry(-.52*(1-fold))@rz(-.21*(1-fold))).to_euler(),
+        scale=(gates*h,h,h) if gates else size(0))
     for rod,w,opacity,fac in beam:
         key(rod,f,location=(origin+tip)/2,rotation_euler=axis.to_euler(),scale=(width*w,width*w,length) if power else size(0))
         alpha(fac,f,power*opacity)
@@ -342,7 +366,7 @@ for f in range(1,s.frame_end+1):
     plateoffset=V((0,45*show*projection,0))
     position=center+lift+view@plateoffset-side*(.38*(1-smooth(u)))
     shrink=1-.80*fold+.20*show
-    key(pet,f,location=position+forward*span*.19*recoil+up*span*.058*abs(recoil),rotation_euler=(-.36*recoil,.16*sin(pi*fold)+.16*recoil,.48-.79*fold+.16*show),scale=size(shrink))
+    key(pet,f,location=position+forward*span*.24*recoil+up*span*(.081*abs(recoil)-.055*brace),rotation_euler=(-.48*recoil+.095*brace,.16*sin(pi*fold)+.16*recoil,.48-.79*fold+.16*show),scale=size(shrink))
     lineSize=span*(1-.8*fold)
     key(scan,f,location=center+lift+view@V((0,(.5-fold)*lineSize,lineSize*.56)),rotation_euler=view.to_euler(),
         scale=(lineSize*1.12,sin(fold*pi),sin(fold*pi)))

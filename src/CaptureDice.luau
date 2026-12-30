@@ -75,16 +75,19 @@ return function(parent,item,clock,play,C)
             local across=math.min(cols,#dice-row*cols)
             local x=((i-1)%cols-(across-1)*.5)*3.48
             local y=#dice>4 and (1-2*row)*1.73 or 0
-            local bounce=dt>=0 and math.sin(dt*27)*math.exp(-dt*12) or 0
-            local z=-6*(1-T.ease(u*3))+bounce*.62+math.sin(u*math.pi)*1.12
+            -- Two progressively lighter contacts, then a completely still up-face.
+            local hop=T.unit(dt/.19)
+            local settle=T.unit((dt-.19)/.115)
+            local bounce=4*hop*(1-hop)+.78*settle*(1-settle)
+            local z=-6*(1-T.ease(u*3))+bounce*.36+math.sin(u*math.pi)*1.12
             local sign=i%2==0 and 1 or -1
-            local lift=-1.7*(1-u)^3+math.sin(u*math.pi)*.97+bounce*.15
+            local lift=-1.7*(1-u)^3+math.sin(u*math.pi)*.97+bounce*.24
             m:PivotTo(CF(x,y+lift,z)*
-                CFrame.Angles(.14+spin*math.pi*3.5,sign*(.16+spin*math.pi*4.25),sign*(spin*2+bounce*.13))*
+                CFrame.Angles(.14+spin*math.pi*3.5,sign*(.16+spin*math.pi*4.25),sign*(spin*2+bounce*.095))*
                 landing[i])
             if dt>=0 and stopped<i then
                 stopped=i
-                if dt<.14 then play("stop",1/math.sqrt(#dice)) end
+                if dt<.14 then play("stop",1/math.sqrt(#dice),.94+.026*(i%5)) end
             end
         end
     end

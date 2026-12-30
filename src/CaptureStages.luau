@@ -6,12 +6,12 @@ local T=require(script.Parent.CaptureTiming)
 local U,H=UDim2.fromOffset,Color3.fromHex
 local pi,sin,cos=math.pi,math.sin,math.cos
 local ranks={
-    {"NORMAL","BDDFFF",1,0},
-    {"SUPER RARE","86EF54",1.022,.18,"spring"},
-    {"EPIC","C388FF",1.047,.25,"epic"},
-    {"METALLIC FRAME","9BDEFF",1.045,.91,"alloy"},
-    {"GOLDEN FRAME","FFC53A",1.058,.84,"crown"},
-    {"BLACK GALACTIC FRAME","E895FF",1.041,1.87,"eclipse"},
+    {"NORMAL","BDDFFF",1},
+    {"SUPER RARE","86EF54",1.022,"spring"},
+    {"EPIC","C388FF",1.047,"epic"},
+    {"METALLIC FRAME","9BDEFF",1.045,"alloy"},
+    {"GOLDEN FRAME","FFC53A",1.058,"crown"},
+    {"BLACK GALACTIC FRAME","E895FF",1.041,"eclipse"},
 }
 local function tile(K,parent,c)
     local p=K.new(parent,"Frame",0,0,1,1)
@@ -120,7 +120,7 @@ return function(K,back,card,clock,options,play)
         local rank=ranks[stage]
         local prev=ranks[math.max(1,stage-1)]
         local age=t-clock.start[stage]
-        local peak=rank[4]
+        local peak=T.beats[stage]
         local since=age-peak
         local tone=H(rank[2])
         local result={size=rank[3],angle=0,x=0,y=0,depth=0,shade=0,flare=0}
@@ -203,7 +203,7 @@ return function(K,back,card,clock,options,play)
         end
         if sounded<stage and since>=0 then
             sounded=stage
-            if since<.13 then play(rank[5]) end
+            if since<.13 then play(rank[4]) end
         end
         result.title=since>=0 and rank[1] or prev[1]
         local intro=T.ease((since+.085)/.15)

@@ -44,7 +44,7 @@ local inks={"A5DFFF","8EFC62","BC89FF","90DFFF","FFC62E","FA67FF"}
 local function display(n,rolling)
     local decimals=n<10 and 4 or n<100 and 3 or n<1000 and 2 or 1
     local factor=10^decimals
-    local floor=math.floor(n*factor+(rolling and 0 or 1e-7))/factor
+    local floor=math.floor(n*factor)/factor
     local s=string.format("%."..decimals.."f",floor):gsub("0+$",""):gsub("%.$","")
     return "[1 in "..((not rolling and math.abs(n-floor)>1e-9) and "≈" or "")..s.."]"
 end
@@ -113,6 +113,21 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.36,1),
         NumberSequenceKeypoint.new(.49,.65),NumberSequenceKeypoint.new(.52,.9),
         NumberSequenceKeypoint.new(.59,1),NumberSequenceKeypoint.new(1,1)})
+    -- Developing ridge in the emulsion. Only the margins and a thin
+    -- travelling line sit above the portrait; keep all statistics separate.
+    local seam=K.new(plate,"Frame",0,0,322,3)
+    seam.BackgroundColor3=H("FFFDE3")
+    local border=K.new(paper,"Frame",0,0,0,0)
+    for i=1,7 do
+        local perforation=K.new(border,"Frame",18+(i-1)*8,405,5,3)
+        perforation.BackgroundColor3=H("989AB4")
+        perforation.BackgroundTransparency=.24
+    end
+    for i,c in ipairs({"53BBD7","7198F5","E47D9E","F3B83B"}) do
+        local patch=K.new(border,"Frame",290+(i-1)*11,405,8,3)
+        patch.BackgroundColor3=H(c)
+        patch.BackgroundTransparency=.15
+    end
     local identity=K.new(paper,"Frame",0,0,352,424)
     local stamp=K.panel(identity,31,273,121,26,"353554","24213C",6,false,true)
     K.label(stamp,4,1,113,24,info.key,15).UIStroke.Thickness=1
@@ -177,7 +192,13 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local develop=T.ease((t-clock.transfer)/T.develop)
         local w=T.unit((t-clock.printAt)/T.wobble)
         local kick=math.sin(math.pi*w)*math.exp(-2*w)
-        local size=.53+.47*develop+.17*kick
+        local size=.53+.47*develop+.19*kick
+        seam.Visible=develop>0 and develop<1
+        seam.Position=U(1,304*develop)
+        seam.BackgroundTransparency=1-(options.flash and .63 or .19)*math.sin(math.pi*develop)
+        border.Visible=develop>.82
+        shadow.Position=U(-3*kick,8+9*kick)
+        for i,b in ipairs(shadows) do b.Position=U(-i*3-5*kick,11-i+18*kick) end
         growth.Scale=size*fx.size
         card.Position=U(fx.x,43.5*.53*(1-develop)-6*develop-16*kick+fx.y)
         card.Rotation=fx.angle-12*(1-fold)-6*math.sin(develop*math.pi)+11*math.sin(2*math.pi*w)*(1-w)^2
