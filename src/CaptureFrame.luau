@@ -40,6 +40,8 @@ local function rails(parent,max)
             rail.fins={part(),part(),part()}
             rail.gild={}
             rail.burnish=part()
+            rail.burnish.Material=Enum.Material.Neon
+            rail.jewel={part(),part(),part()}
             for j in ipairs(profile) do rail.gild[j]=part() end
         end
         rails[i]=rail
@@ -124,6 +126,8 @@ local function rails(parent,max)
                     local hinge=endPoint*F(-12-span*.5,5+j*3,1)
                         *CFrame.Angles(0,0,(.59-j*.07+void*(.55+.103*sin(t*3+i+j)))*open)
                     shape(fin,hinge,span,6-j*.72,5,color(j+2),open)
+                    local stone=hinge*F(-span*.5,0,2)*CFrame.Angles(.4+open,.6*open,pi/4)
+                    shape(r.jewel[j],stone,8,8,7,color(j==2 and 5 or 7),open)
                 end
             end
             local glint=origin*F(length*shine,0,8)*CFrame.Angles(0,0,.37)

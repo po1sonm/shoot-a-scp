@@ -152,6 +152,13 @@ return function(clock,options,play)
             result.angle=13*sin(2*pi*u)*sin(pi*u)-9*tension+9*crown
             result.parallax=-.19*tension+.13*crown
             result.depth=-.14*tension+.07*crown
+            result.lift=.44*tension+1.91*crown
+            result.yaw=-.48*tension+.31*crown
+            result.pitch=.13*tension-.23*crown
+            result.orbit=.34*tension-.21*crown
+            result.crane=1.35*tension-1.42*crown
+            result.pullback=1.58*tension+.78*crown
+            result.bank=options.shake and -.041*hit or 0
             result.y=31*tension-32*crown
             result.x=17*sin(pi*2*u)*tension+(options.shake and 10*hit or 0)
             sparkle=sin(pi*T.unit((u-.53)/.30))^2

@@ -122,6 +122,46 @@ local function foundry(draw,p,intensity)
     debris(draw,p.age-.91,16,4.7,Vector3.zero,"B5C9D8")
 end
 
+local function solar(draw,p,intensity)
+    local f=p.u
+    local center=p.cf.Position
+    for side=-1,1,2 do
+        -- Arc from a ground seal into each hinge; the front climbs the rail.
+        local u=T.unit(f/.65)
+        local endPoint=p.cf:PointToWorldSpace(V(side*1.82,(2*u-1)*2.12,.154)*p.size3)
+        local base=V(side*4.74,.07,-.37)
+        local function path(j)
+            local w=T.unit(j/12)
+            local angle=pi*w
+            return base:Lerp(endPoint,w)+V(side*.62*sin(angle),3.12*sin(angle),
+                .79*sin(2*angle)*sin(angle))
+        end
+        local glow=sin(pi*u^.81)*intensity
+        draw.ring("Seal",F(base)*A(0,side*p.t*2.7,0),.36+1.24*glow,.064,"FFCC46",glow,12,.76)
+        for j=1,12 do
+            local peak=math.exp(-.32*(j-12*u)^2)
+            draw.line("MoltenArc",path(j-1),path(j),.073+.124*peak,
+                peak>.4 and "FFFFD6" or "FF9F24",glow*(.48+.52*peak),neon)
+        end
+        for j=1,8 do
+            local k=(j-4.5)/4
+            local b=T.ease((f-.31-.12*math.abs(k))/.256)
+            local shut=T.ease((f-.71-.061*math.abs(k))/.22)
+            local length=(2.65+1.86*(j%2))*b*(1-.82*shut)
+            local a=side*k*(.19+.78*b)
+            local anchor=F(center+V(side*1,.26,-1.34))*A(0,side*(.57-.4*b+.16*k),a)
+            local cf=anchor*F(side*(1+length*.5),0,0)
+            local v=b*(1-shut)
+            draw.box("SunBlade",cf,length,.23,.17,"E18B1D",v,Enum.Material.Metal)
+            draw.box("Radiance",cf*F(0,.082,.09),length,.048,.045,"FFF2AC",v*intensity,neon)
+            draw.box("CrownTip",cf*F(side*length*.5,0,0)*A(f*6,0,pi/4),
+                .36,.36,.25,"FFCC36",v,Enum.Material.Metal)
+        end
+    end
+    local u=T.unit((p.age-.83)/.47)
+    draw.ring("Crown",F(0,.074,0),1.4+7.86*(1-(1-u)^3),.12,"FFE578",sin(pi*u^.61)*intensity,28)
+end
+
 return function(draw,p,options)
     local age=p.t-p.clock.printAt
     local center=p.cf.Position
@@ -144,6 +184,7 @@ return function(draw,p,options)
     local intensity=options.flash and 1 or .42
     p.power=.42+p.light*1.76
     p.dark=0
+    if i==5 then solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end
     if i==4 then foundry(draw,p,intensity) end
     if i==3 then spectrum(draw,p,intensity) end
     if i==2 then spring(draw,p,intensity) end
