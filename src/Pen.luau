@@ -5,11 +5,24 @@ function P.inside(x,z,r,w,h)
     return type(x)=="number" and type(z)=="number"
         and math.abs(x)+r+P.margin<=w/2 and math.abs(z)+r+P.margin<=h/2
 end
+function P.contains(pos,size)
+    return math.abs(pos.X)<=size.X*.5 and math.abs(pos.Z)<=size.Z*.5
+        and pos.Y>=size.Y*.5 and pos.Y<=9
+end
 function P.clear(x,z,r,others,ignore)
     for id,b in others do
         if id~=ignore and square(x-b.x,z-b.z)<(r+b.r+P.gap)^2 then return false end
     end
     return true
+end
+-- Uniform candidates across the usable pad. Bounded even when crowded.
+function P.pick(w,h,r,items,people,random)
+    local rx,rz=w*.5-r-P.margin,h*.5-r-P.margin
+    if rx<=0 or rz<=0 then return end
+    for _=1,64 do
+        local x,z=(2*random()-1)*rx,(2*random()-1)*rz
+        if P.clear(x,z,r,items) and P.clear(x,z,r,people) then return {x=x,z=z} end
+    end
 end
 -- Stable fallback only for legacy/invalid saves. Players are never snapped to it.
 function P.restore(pos,r,w,h,others)

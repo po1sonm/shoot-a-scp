@@ -684,7 +684,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         elseif op=="take" or op=="dummy" or op=="capacity" then garden(pl,p)
         elseif op=="camera" then equip(pl.Character,p) if atDeck(root.Position) then lift(pl.Character,true) end end
     end
-    state(pl,msg,item,ok and op=="carry" and "StartPlace" or nil)
+    state(pl,msg,item)
 end)
 local poses={}
 local function pose(pl)

@@ -314,8 +314,7 @@ local function garden()
             label(b,90,10,104,43,C.species[v.kind].name,18)
             label(b,90,55,104,42,C.rateText(C.rate10(v)/10).."/с",19,"8FFF56")
             QualityUI.instance(K,b,v.quality,C.bonusText(v))
-            button(b,7,119,184,27,"blue","Переставить",function() placement.start(v,true) end,16)
-            button(b,7,150,184,26,"red","Забрать",function() send("take",v.id) end,16)
+            button(b,7,124,184,46,"red","Забрать",function() send("take",v.id) end,16)
         else
             local locked=i>m[1]
             local b=box(win,x,y,198,181,"524F63","262435")
@@ -332,7 +331,7 @@ local function garden()
     button(win,611,544,228,60,"blue","К загону",function() close() send("home") end)
 end
 function open(name,offer)
-    if not p or sight.active or sight.busy or page=="Размещение" then return end
+    if not p or sight.active or sight.busy then return end
     if win then win:Destroy() end
     hud(false) cash.Visible=false page=name
     receiveWheel=nil
@@ -420,9 +419,7 @@ local function bar()
     end
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
-placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close,function()
-    close() hud(false) page="Размещение"
-end,notice)
+placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
 for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"sound","Звук"}}) do
     local key=setting[1]
     local function title(change)
@@ -451,8 +448,7 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
             msg="Манекен • "..C.effects[C.effect(p)]
         end
         if not item then bar() end
-        if menu=="StartPlace" then placement.start(C.carried(p),false) menu=nil msg=nil
-        elseif menu=="Placed" or menu=="RetryPlace" then placement.reply(menu=="Placed") menu=nil end
+        if menu=="Placed" or menu=="RetryPlace" then placement.reply() menu=nil end
         if menu=="PracticeXP" then sight.trained() menu=nil end
         if item then
             selected=item.kind zone=C.species[item.kind].zone

@@ -41,12 +41,12 @@ assert(G.act(100,"carry",9) and not place(9,0,0))
 assert(G.act(100,"stash",9))
 assert(not place(1,9,4,true))
 local rev=p.penRevision
-assert(place(1,-10.25,-8.25,true) and not place(1,-5,-9,true,rev))
+assert(not place(1,-10.25,-8.25,true) and not place(1,-5,-9,true,rev))
 assert(C.income(p)==1000)
 local saved=copy(G.leave(100))
 saved.pen[1].photoMultiplier=500
 p=G.join(100,saved)
-assert(p.pen[1].position.x==-10.25 and p.pen[1].photoMultiplier==1)
+assert(p.pen[1].position.x==-9 and p.pen[1].photoMultiplier==1)
 assert(C.income(p)==1000 and p.bestShots["1"].score==98)
 assert(G.act(100,"take",4) and not G.act(100,"take",4))
 assert(C.income(p)==840 and #p.pen==7 and #p.bag==2)
@@ -72,6 +72,19 @@ for i=1,10 do G.tick(fractional) fractional=copy(fractional) end
 assert(fractional.cash=="10000000000000011" and fractional.incomeRemainder==0)
 
 math.randomseed(893)
+local size={X=30,Y=.12,Z=26}
+assert(P.contains({X=0,Y=3,Z=0},size))
+assert(not P.contains({X=0,Y=3,Z=-14},size))
+local people={{x=0,z=0,r=2.3}}
+assert(not P.pick(30,26,2,{},people,function() return .5 end))
+for trial=1,500 do
+    local others={}
+    for i=1,8 do
+        local pt=assert(P.pick(30,26,2.15,others,people,math.random))
+        assert(P.inside(pt.x,pt.z,2.15,30,26) and P.clear(pt.x,pt.z,2.15,others) and P.clear(pt.x,pt.z,2.15,people))
+        pt.r=2.15 others[i]=pt
+    end
+end
 local minTravel=math.huge
 for yard=1,6 do
     local pets={}
@@ -100,4 +113,4 @@ for yard=1,6 do
     for _,b in pets do minTravel=math.min(minTravel,b.dist) end
 end
 assert(minTravel>30,"stuck walker")
-print("PASS: 8/9, replay, ownership, move, take, $1000, tenths, 104 legacy, 6x8 paths; minimum travel",minTravel)
+print("PASS: 8/9, replay, ownership, automatic positions, take, $1000, tenths, 104 legacy, 6x8 paths; minimum travel",minTravel)

@@ -238,23 +238,20 @@ return function(C,roll)
         if not p or not near or seat~=p.seat or G.pending[uid] or G.training[uid] then return false,"Подойди к своему загону" end
         if type(point)~="table" or point.revision~=p.penRevision or type(id)~="number" or id%1~=0
             or not layout or not Pen.inside(point.x,point.z,layout.r,layout.w,layout.h) then return false,"Выбери место внутри загона" end
-        local moving=point.move==true
-        if moving and p.hand or not moving and p.hand~=id then return false,"Проверь выбранного SCP" end
-        if not moving and #p.pen>=C.pens[p.capacity][1] then return false,"Загон заполнен • забери одного SCP" end
+        if p.hand~=id or point.move then return false,"Проверь выбранного SCP" end
+        if #p.pen>=C.pens[p.capacity][1] then return false,"Загон заполнен • забери одного SCP" end
         if not Pen.clear(point.x,point.z,layout.r,layout.others,id) then return false,"Место занято" end
-        for i,v in (if moving then p.pen else p.bag) do
+        for i,v in p.bag do
             if v.id==id then
-                if not moving then
-                    table.remove(p.bag,i)
-                    p.hand=nil
-                    table.insert(p.pen,v)
-                end
+                table.remove(p.bag,i)
+                p.hand=nil
+                table.insert(p.pen,v)
                 for _,item in p.pen do
                     local b=if item==v then point else layout.others[item.id]
                     if b then item.position={x=b.x,z=b.z} end
                 end
                 p.penRevision+=1
-                return true,if moving then "Перемещено" else "В загоне • +"..C.rateText(C.rate10(v)/10).."/с",v
+                return true,"В загоне • +"..C.rateText(C.rate10(v)/10).."/с",v
             end
         end
         return false,"Питомец недоступен"

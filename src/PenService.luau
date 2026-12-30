@@ -70,37 +70,43 @@ return function(C,G,A,tag)
         end
     end
     function S.clear(p) plots[p]=nil end
-    function S.place(uid,p,id,point,root)
+    function S.place(uid,p,id,request,root)
         local plot=plots[p]
-        if not plot or type(point)~="table" or point.seat~=p.seat or type(id)~="number" or id%1~=0
-            or point.revision~=p.penRevision then return false,"Проверь свой загон" end
-        local pad=plot.pad
-        local pos=pad.CFrame:PointToObjectSpace(root.Position)
-        -- Reach includes the return spot after a photograph and both entrance signs.
-        if math.abs(pos.X)>pad.Size.X/2+.5 or pos.Z< -24.5 or pos.Z>pad.Size.Z/2+.5 or math.abs(pos.Y)>9 then
-            return false,"Подойди к своему загону"
+        if not plot or type(request)~="table" or request.seat~=p.seat
+            or request.revision~=p.penRevision or p.hand~=id or type(id)~="number" then
+            return false,"Проверь свой загон и SCP в руках"
         end
-        local b=plot.items[id]
-        local r
-        if b and point.move==true then r=b.r
-        elseif not b and p.hand==id and not point.move then
-            local v=C.carried(p)
-            if not v then return false,"Нет SCP в руках" end
-            local m=A.creature(v.kind,v.mut)
-            r=P.fit(m,v) m:Destroy()
-        else return false,"Проверь выбранного SCP" end
+        for key in request do
+            if key~="seat" and key~="revision" then return false,"Неверное действие" end
+        end
+        local pad=plot.pad
+        if not P.contains(pad.CFrame:PointToObjectSpace(root.Position),pad.Size) then
+            return false,"Войди в свой загон"
+        end
+        local cap=C.pens[p.capacity][1]
+        if #p.pen>=cap then return false,"Загон заполнен: "..cap.."/"..cap end
+        local v=C.carried(p)
+        if not v or plot.items[id] then return false,"Проверь SCP в руках" end
+        local people={}
+        for _,pl in game.Players:GetPlayers() do
+            local hrp=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local pos=pad.CFrame:PointToObjectSpace(hrp.Position)
+                table.insert(people,{x=pos.X,z=pos.Z,r=math.max(2.3,hrp.Size.X)})
+            end
+        end
+        local model=A.creature(v.kind,v.mut)
+        local r=P.fit(model,v)
+        model:Destroy()
         local now=workspace:GetServerTimeNow()
         snapshot(plot,now)
+        local point=P.pick(pad.Size.X,pad.Size.Z,r,plot.items,people,roll)
+        if not point then return false,"Нет свободной точки. Сделай шаг и повтори" end
+        point.revision=request.revision
         local ok,msg=G.place(uid,p.seat,id,point,true,{w=pad.Size.X,h=pad.Size.Z,r=r,others=plot.items})
         if not ok then return false,msg end
-        -- A currently free point may cross a future route. Stop only that route,
-        -- at the sampled position, and let its owner pick another path.
         for _,other in plot.items do
-            if other==b then
-                other.x,other.z=point.x,point.z
-                other.model:PivotTo(other.model:GetAttribute("PenOrigin")*CFrame.new(point.x,0,point.z)*CFrame.Angles(0,other.yaw,0))
-            end
-            if other==b or P.blocked(point.x,point.z,r,other) then
+            if P.blocked(point.x,point.z,r,other) then
                 publish(other,P.rest(other.x,other.z,other.yaw,other.phase,now))
             end
         end

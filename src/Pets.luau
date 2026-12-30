@@ -89,11 +89,7 @@ return function(K,C,card,send,notice,open)
             label(a,421,6,174,44,d.inPen and "В загоне" or p.hand==it.id and "В руках" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
             label(a,618,6,178,44,C.money(it.price),27,"8EFF5E")
             button(a,359,62,52,46,it.favorite and "gold" or "gray","★",function() send("favorite",it.id) end,22)
-            button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or p.hand==it.id and "Убрать" or "Разместить",function()
-                if not d.inPen and p.hand~=it.id and #p.pen>=C.pens[p.capacity][1] then
-                    notice(#p.pen==8 and "8/8 — загон заполнен • забери одного SCP" or "Загон полон • освободи место или расширь загон")
-                    return
-                end
+            button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or p.hand==it.id and "Убрать" or "В руки",function()
                 send(d.inPen and "take" or p.hand==it.id and "stash" or "carry",it.id)
             end,20)
             if valid[it.id] then
