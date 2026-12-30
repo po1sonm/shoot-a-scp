@@ -6,7 +6,7 @@ local compiler=require("@lune/luau")
 local Clock=require("../src/LocationClock")
 local C=require("../src/Catalog")
 local nodes,callbacks={},{}
-local now,event,inside=0,nil,false
+local now,event=0,nil
 local function signal(key)
     return {Connect=function(_,cb)
         callbacks[key]=cb
@@ -39,14 +39,20 @@ local function node(kind,parent)
     return obj
 end
 local panel={Visible=true}
-local gui={Enabled=true,FindFirstChild=function()return panel end,GetAttribute=function()return true end}
-local pl={WaitForChild=function() return {FindFirstChild=function()return gui end} end,
+local flags={AnomalyFlash=true,AnomalySound=true}
+local gui={Enabled=true,FindFirstChild=function()return panel end,GetAttribute=function(_,k)return flags[k] end}
+local scope={Enabled=true}
+local viewing={SCPPhoto=gui,Viewfinder=scope}
+function viewing:FindFirstChild(k) return self[k] end
+local pl={WaitForChild=function()return viewing end,FindFirstChildOfClass=function()return viewing end,
+    Character={FindFirstChildOfClass=function()return {Health=100} end},
     GetAttribute=function()return false end,CharacterRemoving=signal("death")}
-local R={Catalog=C,LocationClock=Clock,AnomalyFeed={
-    current=function()return event end,inside=function()return inside end}}
+local R={Catalog=C,LocationClock=Clock}
+local serde=require("@lune/serde")
+function R:GetAttribute() return event and serde.encode("json",event) end
 function R:WaitForChild(name) return self[name] end
 local input={TouchEnabled=false}
-local services={Players={LocalPlayer=pl},RunService={RenderStepped=signal("tick")},
+local services={HttpService={JSONDecode=function(_,s)return serde.decode("json",s) end},Players={LocalPlayer=pl},RunService={RenderStepped=signal("tick")},
     ReplicatedStorage=R,UserInputService=input}
 local world={CurrentCamera={CFrame=rb.CFrame.new(0,14,-251)},GetServerTimeNow=function()return now end}
 local err
@@ -58,6 +64,7 @@ local function run(name)
         "NumberSequenceKeypoint","ColorSequence"} do env[k]=rb[k] end
     return compiler.load(fs.readFile("src/"..name..".luau"),{environment=env,injectGlobals=true})()
 end
+R.AnomalyFeed=run("AnomalyFeed")
 R.LocationAudio=run("LocationAudio")
 R.LocationArt=run("LocationArt")
 run("LocationFX.client")
@@ -80,13 +87,25 @@ end
 for i,kind in {"fog","magnetic_storm","scp_surge"} do
     input.TouchEnabled=i==2
     event={eventId=i,location=2,type=kind,phase="warning",startsAt=0,endsAt=8,activeEndsAt=68}
-    inside=false step(0) clean()
-    inside=true step(.2) assert(not alive("Part"))
+    world.CurrentCamera.CFrame=rb.CFrame.new(0,14,-215.99)
+    step(0) clean()
+    world.CurrentCamera.CFrame=rb.CFrame.new(0,14,-216)
+    step(.2) assert(not alive("Part"))
     event.phase="active" event.startsAt=8 event.endsAt=68
-    step(8.1) step(11) step(12.6)
+    step(8.1) step(8.85) step(11) step(12.6)
     assert(alive("Part") and alive("ColorCorrectionEffect"))
-    inside=false step(13) clean()
-    inside=true step(29) step(31)
+    flags.AnomalySound=false flags.AnomalyFlash=false step(12.8)
+    for _,p in nodes do
+        if p.ClassName=="Sound" then assert(not p.IsPlaying) end
+        if p.ClassName=="Part" then assert(not p.CanQuery and not p.CanCollide and not p.CanTouch) end
+    end
+    flags.AnomalySound=true flags.AnomalyFlash=true
+    world.CurrentCamera.CFrame=rb.CFrame.new(26,14,-215)
+    step(13) clean()
+    world.CurrentCamera.CFrame=rb.CFrame.new(26,14,-264)
+    step(20) viewing.Exposure={} step(21) clean() viewing.Exposure=nil
+    step(22) scope.Enabled=false step(23) clean() scope.Enabled=true
+    step(29) step(31)
     callbacks.death() clean()
     step(45) step(49)
     world.CurrentCamera={CFrame=rb.CFrame.new(0,14,-270)}

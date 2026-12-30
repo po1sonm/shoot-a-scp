@@ -2,6 +2,13 @@
 local Art={}
 local H,V,F=Color3.fromHex,Vector3.new,CFrame.new
 local pi,sin,cos=math.pi,math.sin,math.cos
+-- The viewfinder moves up to 26 studs sideways. Thin out bright foreground
+-- details along its actual optical axis rather than along the middle of the map.
+local function peripheral(eye,x,z)
+    local depth=eye.Z-z
+    if depth<=0 then return 0 end
+    return math.clamp((math.abs(x-eye.X)/depth-.102)/.15,0,1)
+end
 local function block(root,color,material)
     local p=Instance.new("Part")
     p.Name="Field"
@@ -40,7 +47,7 @@ function Art.fog(root,cc,z0,z1,lite)
     for i=1,count do
         local part=block(root,"FFFFFF")
         part.Size=V(22,4,10)
-        part.CFrame=F(i%2==0 and 24 or -24,7,z0+(i-.5)*(z1-z0)/count)
+        part.CFrame=F(i%2==0 and 31 or -31,7,z0+(i-.5)*(z1-z0)/count)
         local cloud=Instance.new("ParticleEmitter")
         cloud.Texture="rbxasset://textures/particles/smoke_main.dds"
         cloud.Color=ColorSequence.new(H("C7E6FB"),H("739BC2"))
@@ -78,8 +85,10 @@ function Art.fog(root,cc,z0,z1,lite)
         cc.Saturation=-.26*s.gain
         cc.Brightness=-.048*s.gain
         for _,bank in ipairs(banks) do
-            bank[1].Rate=s.gain*(lite and 1.3 or 2.15)
-            bank[2].Rate=s.gain*(lite and 1 or 3.8)
+            local p=bank[1].Parent.CFrame.Position
+            local edge=peripheral(eye,p.X,p.Z)
+            bank[1].Rate=s.gain*(lite and 1.3 or 2.15)*(.46+.54*edge)
+            bank[2].Rate=s.gain*(lite and 1 or 3.8)*edge
         end
         for i,parts in ipairs(shadows) do
             local z=z1-((i-.5)/#shadows)*(z1-z0)
@@ -89,7 +98,7 @@ function Art.fog(root,cc,z0,z1,lite)
             local x=(i%2==0 and 1 or -1)*(24+6*drift)
             for _,part in ipairs(parts) do
                 part[1].CFrame=F(x+part[2],part[3]+.24*drift,z)
-                part[1].Transparency=1-s.gain*a*(.19+.076*drift)
+                part[1].Transparency=1-s.gain*a*(.19+.076*drift)*peripheral(eye,x,z)
             end
         end
     end
@@ -110,7 +119,6 @@ function Art.magnetic_storm(root,cc,z0,z1,lite)
         local strength=g*s.bolt*(flash and 1 or .24)
         cc.TintColor=H("FFFFFF"):Lerp(H("B9C2FF"),g*.45)
         cc.Brightness=flash and strength*.043 or 0
-        arc.Brightness=flash and strength*1.1 or 0
         if previous~=s.cycle then
             previous=s.cycle
             side=s.cycle%2==0 and 1 or -1
@@ -118,6 +126,8 @@ function Art.magnetic_storm(root,cc,z0,z1,lite)
             seed=s.cycle*17.371
             start=V(side*37,32,z)
         end
+        strength*=peripheral(eye,side*25,z)
+        arc.Brightness=flash and strength*1.1 or 0
         local a=start
         for i,pair in ipairs(strokes) do
             local u=i/nodes
@@ -139,6 +149,8 @@ function Art.scp_surge(root,cc,z0,z1,lite)
         bars[i]={block(root,"FFDA7C"),block(root,"FF4E29")}
         shards[i]=block(root,i%2==0 and "FF6852" or "FFCA49")
     end
+    local ignition={}
+    for i=1,n do ignition[i]=block(root,"FFE8AC") end
     local lamps={lamp(bars[2][1],"FF713D",18),lamp(bars[n-1][1],"FF9E45",18)}
     return function(s,eye,flash)
         local charge=s.pulse*(flash and 1 or .32)
@@ -158,6 +170,19 @@ function Art.scp_surge(root,cc,z0,z1,lite)
             local a,b=point(i-1),point(i)
             segment(pair[1],a,b,.22,opacity*.94)
             segment(pair[2],a-V(0,0,1),b-V(0,0,1),.66,opacity*.34)
+            local radius=5+launch*48
+            local x0=-radius+2*radius*(i-1)/n
+            local x1=-radius+2*radius*i/n
+            local function front(x)
+                return V(math.clamp(eye.X+x,-45,45),.84,math.clamp(eye.Z-11-
+                    math.sqrt(math.max(0,radius^2-x^2)),z0+2,z1-2))
+            end
+            if launch<1 then
+                local from,to=front(x0),front(x1)
+                if (to-from).Magnitude>.06 then
+                    segment(ignition[i],from,to,.42,s.gain*math.sin(pi*launch)^2)
+                else ignition[i].Transparency=1 end
+            else ignition[i].Transparency=1 end
             local shard=shards[i]
             local k=(s.age*.32+i*.619)%1
             local x=(i%2==0 and 1 or -1)*(25+14*math.abs(sin(i*17)))
@@ -165,7 +190,7 @@ function Art.scp_surge(root,cc,z0,z1,lite)
             local size=.23+.27*k
             shard.Size=V(size,size*(1.8+3*(1-launch)),size)
             shard.CFrame=F(x,1+13*k,pz)*CFrame.Angles(k*3,i,pi/4)
-            shard.Transparency=1-energy*math.sin(pi*k)
+            shard.Transparency=1-energy*math.sin(pi*k)*peripheral(eye,x,pz)
         end
     end
 end

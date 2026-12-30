@@ -12,8 +12,9 @@ local Art=require(R:WaitForChild("LocationArt"))
 local H=Color3.fromHex
 local colors={fog="85EBFF",magnetic_storm="CC9CFF",scp_surge="FF945D"}
 local status={warning="ПРЕДУПРЕЖДЕНИЕ",start="ПРОРЫВ ПЕРИМЕТРА",active="НАБЛЮДЕНИЕ",ending="СТАБИЛИЗАЦИЯ"}
+local settings=UserSettings():GetService("UserGameSettings")
 local function reduced()
-    local pref=UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+    local pref=settings.SavedQualityLevel.Value
     return input.TouchEnabled or (pref>0 and pref<=4) or pl:GetAttribute("ReducedAnomalies")==true
 end
 local function frame(parent,color,x,y,w,h)
@@ -102,6 +103,7 @@ local elapsed=0
 local function update(dt)
     now=workspace:GetServerTimeNow()
     current=Feed.current(now)
+    if not current then own(nil) return end
     local gui=playerGui:FindFirstChild("SCPPhoto")
     panel=gui and gui:FindFirstChild("AnomalyPanel")
     local camera=workspace.CurrentCamera
