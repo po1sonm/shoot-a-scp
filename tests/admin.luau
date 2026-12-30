@@ -80,6 +80,15 @@ check(snap.players[1].owned==nil and snap.players[1].bag~=nil,"limited snapshot"
 check(not call(authorized,{op="notACommand"}).ok,"unknown request denied")
 check(call(authorized,{op="snapshot"}).ok,"eighth request allowed")
 check(not call(authorized,{op="snapshot"}).ok,"rate limit")
+-- Exercise the exact client parser, not a reimplemented lookalike.
+local client=fs.readFile("src/Admin.client.luau")
+local a=assert(client:find("local function parseAmount",1,true))
+local b=assert(client:find("local function actionSpec",a,true))
+local parse=compiler.load(client:sub(a,b-1).."\nreturn parseAmount")()
+check(parse("1000")==1000,"client cash input")
+check(parse("1 000")==1000,"client spaced input")
+check(parse(" 650 ")==650,"client XP input")
+for _,bad in {"","0","-1","1.5","1e3","abc","1000000001"} do check(parse(bad)==nil,"client rejects "..bad) end
 for _,path in {"src/AdminCore.luau","src/AdminService.luau","src/Admin.client.luau","src/Server.server.luau"} do
     check(compiler.compile(fs.readFile(path))~=nil,"compiles "..path)
 end

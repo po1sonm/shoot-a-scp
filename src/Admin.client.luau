@@ -123,18 +123,28 @@ local function refresh(quiet)
         if not quiet and active then render() end
     else say(result.message,false) end
 end
+local function parseAmount(raw)
+    if type(raw)~="string" then return nil end
+    local digits=raw:gsub("%s","")
+    if not digits:match("^%d+$") then return nil end
+    local n=tonumber(digits)
+    if not n or n<1 or n>1000000000 or n%1~=0 then return nil end
+    return n
+end
 local function actionSpec()
     if action=="spawn" then return {op=action,kind=speciesID} end
     if not getPlayer() then return nil end
     local raw={op=action,target=selected}
-    if action=="cash" or action=="xp" then raw.amount=tonumber(amount:gsub("%s",""))
+    if action=="cash" or action=="xp" then
+        raw.amount=parseAmount(amount)
+        if not raw.amount then return nil,"Введите целую положительную сумму" end
     elseif action=="grant" then raw.kind=speciesID raw.tier=tier end
     return raw
 end
 local function confirm()
     if working or modal then return end
-    local spec=actionSpec()
-    if not spec then say("Выбери игрока",false) return end
+    local spec,err=actionSpec()
+    if not spec then say(err or "Выбери игрока",false) return end
     working=true
     local r=request({op="prepare",action=spec})
     working=false
@@ -302,7 +312,8 @@ local function mainPage()
     local form=frame(body,414,y,532,195,p.card,10,p.border)
     txt(form,14,9,504,31,names[action] or "Действие",17,p.cardtext,true)
     if action=="cash" or action=="xp" then
-        input(form,14,52,307,40,amount,"Сумма",function(vv) amount=vv end)
+        local amountBox=input(form,14,52,307,40,amount,"Сумма",function(vv) amount=vv end)
+        amountBox:GetPropertyChangedSignal("Text"):Connect(function() amount=amountBox.Text end)
         button(form,333,52,185,40,"Применить",p.accent,p.accenttext,confirm)
         txt(form,14,102,504,30,"Сумма проверяется сервером. Необходимо подтверждение.",12,p.cardsoft)
     elseif action=="grant" then
