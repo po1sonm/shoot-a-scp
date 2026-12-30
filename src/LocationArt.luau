@@ -172,40 +172,127 @@ function Art.fog(root,cc,z0,z1,lite)
     end
 end
 
-function Art.magnetic_storm(root,cc,z0,z1,lite)
-    local strokes={}
-    local nodes=lite and 7 or 12
-    for i=1,nodes do
-        strokes[i]={block(root,"BCF6FF"),block(root,i%2==0 and "7952FF" or "456EFF")}
+-- A stepped leader, return stroke and an expanding magnetic ground contour.
+-- Strike paths are fixed in the world for the full beat. Walking past one never
+-- scrolls the strike in front of the crosshair.
+local function leader(root,lite,echo)
+    local path,trail,forks,loops,orbit={},{},{},{},{}
+    local n=lite and 8 or 14
+    local count=lite and 10 or 18
+    for i=1,n do
+        trail[i]={block(root,"E2FFFF"),block(root,i%3==0 and "4B8CFF" or "8651FF")}
+        if i%3==1 and i<n-1 then
+            forks[i]={block(root,"BCEDFF"),block(root,"7364FF"),block(root,"78C5FF")}
+        end
     end
-    local branches={}
-    for i=1,(lite and 2 or 5) do branches[i]=block(root,"90ACFF") end
-    local arc=lamp(strokes[nodes][2],"8091FF",16)
-    local previous,start,side,z,seed
-    return function(s,eye,flash)
-        local g=s.gain
-        local strength=g*s.bolt*(flash and 1 or .24)
-        cc.TintColor=H("FFFFFF"):Lerp(H("B9C2FF"),g*.45)
-        cc.Brightness=flash and strength*.043 or 0
+    for i=1,count do loops[i]=block(root,i%4==0 and "F0C0FF" or "71BBFF") end
+    for i=1,(lite and 4 or 9) do orbit[i]=block(root,i%2==0 and "89E9FF" or "B18AFF") end
+    local glow=lamp(trail[n][2],"846AFF",27)
+    local origin=lamp(orbit[1],"5E9AFF",20)
+    local previous,side,center
+    return function(s,eye,flash,z0,z1)
         if previous~=s.cycle then
             previous=s.cycle
-            side=s.cycle%2==0 and 1 or -1
-            z=math.clamp(eye.Z-32-(s.cycle%4)*8,z0+8,z1-8)
-            seed=s.cycle*17.371
-            start=V(side*37,32,z)
-        end
-        strength*=peripheral(eye,side*25,z)
-        arc.Brightness=flash and strength*1.1 or 0
-        local a=start
-        for i,pair in ipairs(strokes) do
-            local u=i/nodes
-            local b=V(side*(36-u*9)+sin(i*2.41+seed)*3,32-30*u,z+3.6*cos(i*2.19+seed))
-            segment(pair[1],a,b,.21,.91*strength)
-            segment(pair[2],a,b,.74,.24*strength)
-            if i%2==0 and branches[i/2] then
-                segment(branches[i/2],a,a+V(-side*(2+i*.29),-4,2),.11,.54*strength)
+            side=(s.cycle%2==0 and 1 or -1)*(echo and -1 or 1)
+            local z=math.clamp(eye.Z-(echo and 82 or 46)-(s.cycle%3)*6,z0+12,z1-12)
+            local x=side*28
+            if math.abs(x-eye.X)<(eye.Z-z)*.31 then
+                if echo then x=side*36 else side=-side x=side*24 end
             end
-            a=b
+            center=V(x,.65,z)
+            local seed=s.cycle*7.183+side
+            for i=0,n do
+                local u=i/n
+                local jitter=math.max(0,sin(pi*u))^.49
+                path[i]=center+V(side*8*(1-u)+3.5*jitter*sin(2.51*i+seed),
+                    (1-u)*30,3.8*jitter*cos(2.22*i+seed))
+            end
+        end
+        local dist=eye.Z-center.Z
+        local edge=peripheral(eye,center.X,center.Z)*clamp01((dist-5)/18)
+        local g=s.gain*edge*(echo and .62 or 1)
+        local spark=g*s.bolt*(flash and 1 or .24)
+        local strike=s.front*n
+        local function weight(p)
+            return peripheral(eye,p.X,p.Z)
+        end
+        for i,pair in ipairs(trail) do
+            local a,b=path[i-1],path[i]
+            local h=clamp01(strike-i+1)
+            local endPoint=a:Lerp(b,h)
+            local v=math.min(weight(a),weight(b))*spark*h
+            segment(pair[1],a,endPoint,.18+.21*s.bolt,v)
+            segment(pair[2],a,endPoint,.75+.67*s.bolt,.34*v)
+            local fork=forks[i]
+            if fork then
+                local direction=(i%2==0 and 1 or -1)*side
+                local k=a+V(direction*3,-1.7,-2.3)
+                local m=k+V(direction*1.1,-3,1)
+                local tip=m+V(3*direction,-1.6,2.4)
+                local f=v*clamp01(strike-i)*math.min(weight(k),weight(tip))
+                segment(fork[1],a,k,.18,.83*f)
+                segment(fork[2],k,m,.16,.76*f)
+                segment(fork[3],m,tip,.11,.68*f)
+            end
+        end
+        glow.Brightness=flash and spark*3.2*s.front or 0
+        origin.Brightness=flash and g*s.charge*1.9 or 0
+        local radius=1+9*s.shock
+        local prev=center+V(radius,0,0)
+        for i,p in ipairs(loops) do
+            local u=2*pi*i/count
+            local nextPoint=center+V(radius*cos(u),.3*sin(4*u)*s.ring,radius*sin(u))
+            segment(p,prev,nextPoint,.27-.16*s.shock,g*s.ring*weight(nextPoint)*.9)
+            prev=nextPoint
+        end
+        for i,p in ipairs(orbit) do
+            local angle=i*2*pi/#orbit+s.age*3.1
+            local r=1.6+4.3*(1-s.charge)
+            local loc=path[0]+V(r*cos(angle),1.25*sin(angle*2)-4,r*sin(angle))
+            local d=V(-sin(angle),.33,cos(angle))
+            segment(p,loc,loc+d*(.5+1.6*s.charge),.24,g*s.charge*weight(loc))
+        end
+    end
+end
+
+function Art.magnetic_storm(root,cc,z0,z1,lite)
+    local primary=leader(root,lite,false)
+    local echo=not lite and leader(root,false,true)
+    local field={}
+    local n=lite and 11 or 22
+    for _,side in ipairs({-1,1}) do
+        local line={}
+        for i=1,n do
+            line[i]={block(root,"75DFFF"),block(root,"8754FF")}
+        end
+        field[side]=line
+    end
+    return function(s,eye,flash)
+        local g=s.gain
+        local pulse=flash and .054*s.bolt or 0
+        contrast(cc,g,"ADBAFF",-.043+pulse,.12,.064)
+        primary(s,eye,flash,z0,z1)
+        if echo then echo(s,eye,flash,z0,z1) end
+        -- Counterpropagating flux bands remain visible between discharges.
+        for side,line in pairs(field) do
+            local last,other
+            for i=0,n do
+                local z=z0+2+(z1-z0-4)*i/n
+                local u=z*.096+side*s.age*2.85
+                local envelope=(.5+.5*cos(u*.57))^2
+                local x=side*(36+2.35*sin(u-.67)+4*s.release)
+                local y=2.2+3.3*(1+sin(u))+2*envelope+6*s.release
+                local point=V(x,y,z)
+                if last then
+                    local edge=math.min(peripheral(eye,x,z),peripheral(eye,last.X,last.Z))
+                    local a=g*edge*(.13+.48*envelope+.33*s.charge)
+                    local offset=V(side*1.15,1.4*cos(u)+.85,0)
+                    segment(line[i][1],last,point,.18+.22*envelope,a)
+                    segment(line[i][2],other,point+offset,.53+.47*envelope,.69*a)
+                end
+                last=point
+                other=point+V(side*1.15,1.4*cos(u)+.85,0)
+            end
         end
     end
 end

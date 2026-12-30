@@ -27,12 +27,20 @@ function Clock.sample(e,now,entered,lite)
     local release=if ending then smooth(t/(e.endsAt-e.startsAt)) else 0
     local rise=if ending then 1 else smooth(t/attack)
     local drift=age*.82+.39*math.sin(age*.31)
-    local cycle=math.floor(age/4.8)
-    local arc=(age%4.8)-1.36
-    local discharge=ending and 0 or smooth(arc/.26)*(1-smooth((arc-.26)/.72))
+    -- Align the first flash to the active snapshot, never to the moment the user entered.
+    -- Suppress a partial last strike if it would be cut short by the deadline.
+    local cycle=math.floor(t/4.8)
+    local beat=t%4.8
+    local ready=if e.phase=="active" then smooth((left+beat-3.35)/.8) else 0
+    local charge=ready*smooth(beat/1.53)*(1-smooth((beat-1.53)/.41))
+    local progress=smooth((beat-1.24)/.36)
+    local discharge=ready*smooth((beat-1.24)/.36)*(1-smooth((beat-1.60)/.93))
+    local shock=smooth((beat-1.60)/1.70)
     local crest=(age%6.2)/6.2
     local pulse=.5-.5*math.cos(age*math.pi*2/3.1)
     return {gain=gain,elapsed=t,age=age,cycle=cycle,bolt=discharge,wave=crest,
+        charge=charge,front=progress,shock=shock,ring=ready*math.sin(math.pi*shock),
+        beat=beat,
         pulse=pulse,rise=rise,release=release,wind=.5+.5*math.sin(drift),
         mode=if warning then "warning" elseif ending then "ending"
             elseif t<attack then "start" else "active"}

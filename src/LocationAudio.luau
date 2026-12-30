@@ -54,27 +54,58 @@ function layers.fog(channel,lite)
         volume(call,g*(.006+.062*breath)*(1-s.release),.43+.036*sin(t*.44)-.09*s.release)
     end
 end
-function layers.magnetic_storm(channel,lite)
-    local air=channel("Pressure","action_falling.ogg",1.62,true)
-    local layer
-    eq(air,-28,-4,-7)
-    local mod=Instance.new("TremoloSoundEffect")
-    mod.Frequency=11
-    mod.Depth=.62
-    mod.Duty=.41
-    mod.Parent=air
-    if not lite then
-        layer=channel("Corona","action_falling.ogg",.82,true)
-        eq(layer,-12,-3,-21)
-        local grit=Instance.new("DistortionSoundEffect")
-        grit.Level=.29
-        grit.Parent=layer
-    end
-    return function(s)
-        volume(air,s.gain*(.097+.12*s.bolt),1.42+.37*s.bolt)
-        volume(layer,s.gain*.13*s.bolt)
+-- Schedule only an onset crossed during continuous playback. Do not replay old
+-- thunder after late join, unmute or a missed active phase.
+local function accent(sound,period)
+    local previous
+    return function(s,clock,gain,rate)
+        local k=math.floor(clock/period)
+        if previous and k>previous and clock%period<.19 and s.gain>.08 and gain>0 then
+            sound:Stop()
+            sound.PlaybackSpeed=rate
+            sound.Volume=gain*s.gain
+            sound:Play()
+        end
+        previous=k
     end
 end
+function layers.magnetic_storm(channel,lite)
+    local air=channel("RadioWind","action_falling.ogg",1.58,true)
+    eq(air,-24,0,3)
+    local mod=Instance.new("TremoloSoundEffect")
+    mod.Frequency=11
+    mod.Depth=.66
+    mod.Duty=.41
+    mod.Parent=air
+    local coil=tone(channel,"Coil")
+    local crack=channel("StaticSnap","impact_water.mp3",2.4,false)
+    eq(crack,-26,1,-7)
+    space(crack,1.4,-9)
+    local strike=accent(crack,4.8)
+    local thunder,tail
+    if not lite then
+        local grit=Instance.new("DistortionSoundEffect")
+        grit.Level=.18
+        grit.Parent=air
+        -- Only the low rolling decay. Exclude the dry attack.
+        tail=channel("InductionTail","impact_explosion_03.mp3",.76,false)
+        tail.PlaybackRegionsEnabled=true
+        tail.PlaybackRegion=NumberRange.new(1.05,2.52)
+        eq(tail,1,-13,-32)
+        space(tail,1.85,-10)
+        thunder=accent(tail,4.8)
+    end
+    return function(s)
+        local g=s.gain
+        mod.Frequency=8+12*s.charge+7*s.ring
+        volume(air,g*(.73+.33*s.wind+.69*s.bolt+.23*s.ring),1.31+.64*s.bolt-.49*s.release)
+        volume(coil,g*(.012+.081*s.charge^2+.023*s.ring),
+            (.54+.73*s.charge-.22*s.release)*(1+.012*sin(27*s.age)))
+        strike(s,s.elapsed-1.6,.118*s.bolt,2.38+.12*sin(s.cycle))
+        if thunder then thunder(s,s.elapsed-1.72,.13*s.bolt,.68+.072*sin(s.cycle*3.5)) end
+    end
+end
+
 function layers.scp_surge(channel,lite)
     local air=channel("Pressure","action_falling.ogg",.39,true)
     local layer

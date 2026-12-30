@@ -43,14 +43,6 @@ local function dispatch(panel,e,lite)
     local diamond=frame(strip,"FFFFFF",12,9,8,8)
     diamond.Rotation=45
     local sweep=frame(strip,colors[e.type],0,24,37,2)
-    local noise={}
-    if e.type=="magnetic_storm" then
-        for i=1,(lite and 2 or 6) do
-            local line=frame(strip,i%2==0 and "A779FF" or "79E3FF",0,0,1,1)
-            line.BackgroundTransparency=1
-            noise[i]=line
-        end
-    end
     local phase
     return strip,function(s,flash)
         if phase~=s.mode then
@@ -62,16 +54,39 @@ local function dispatch(panel,e,lite)
             edge.BackgroundColor3=c
             sweep.BackgroundColor3=c
         end
-        for i,p in ipairs(noise) do
-            local wave=math.sin(s.age*9+i)
-            local x=19+((i*103+s.cycle*27)%207)
-            p.Position=UDim2.fromOffset(x+math.round(5*wave),29+i*3)
-            p.Size=UDim2.fromOffset(49+20*wave,2)
-            p.BackgroundTransparency=1-s.gain*s.bolt*(flash and .56 or .13)
-        end
         sweep.Position=UDim2.fromOffset(4+math.floor((s.age*.24%1)*325),24)
         diamond.BackgroundTransparency=flash and .37*s.pulse or 0
         strip.Position=UDim2.fromOffset(0,86+math.floor(8*math.max(0,1-s.elapsed/.45)^2))
+    end
+end
+-- RGB separation is confined to the outer 16% on each side. The existing
+-- AnomalyHUD signal lines and focus reticle are left in place.
+local function edgeSignal(scope,lite)
+    local band=frame(scope,"FFFFFF",0,0,0,0)
+    band.Name="FieldPhaseShift"
+    band.BackgroundTransparency=1
+    band.Size=UDim2.fromScale(1,1)
+    local lines={}
+    for i=1,(lite and 2 or 5) do
+        for side=0,1 do
+            for channel=0,1 do
+                local line=frame(band,channel==0 and "60ECFF" or "C67CFF",0,0,0,0)
+                line.AnchorPoint=Vector2.new(side,0)
+                line.BackgroundTransparency=1
+                table.insert(lines,{p=line,i=i,side=side,ch=channel})
+            end
+        end
+    end
+    return band,function(s,flash)
+        local g=s.gain*(flash and 1 or .18)
+        for _,d in ipairs(lines) do
+            local u=(s.age*.29+d.i*.28+d.side*.42)%1
+            local drift=math.sin(13*s.age+d.i*4.2+d.side)
+            local length=.027+(.08+.032*drift)*s.bolt+.013*d.ch
+            d.p.Position=UDim2.new(d.side,0,.2+.65*u,math.round(3*drift)+3*d.ch)
+            d.p.Size=UDim2.new(length,0,0,d.i%2==0 and 5 or 2)
+            d.p.BackgroundTransparency=1-g*(.18*s.charge+.49*s.bolt+.14*s.ring)*math.sin(u*math.pi)
+        end
     end
 end
 local warned,started
@@ -84,6 +99,7 @@ local function create(camera)
     local self={root=root,entered=now,panel=panel,lite=reduced()}
     function self:close()
         if self.cc then self.cc:Destroy() end
+        if self.band then self.band:Destroy() end
         if self.strip then self.strip:Destroy() end
         for _,obj in ipairs(root:GetDescendants()) do
             if obj:IsA("Sound") then obj:Stop()
@@ -94,6 +110,9 @@ local function create(camera)
     local ok,err=pcall(function()
         self.mix=Audio.mount(root,e.type,self.lite)
         self.strip,self.paint=dispatch(panel,e,self.lite)
+        if e.type=="magnetic_storm" then
+            self.band,self.signal=edgeSignal(playerGui:FindFirstChild("Viewfinder"),self.lite)
+        end
     end)
     if not ok then self:close() error(err) end
     return self
@@ -129,6 +148,7 @@ local function update(dt)
     elapsed=0
     live.mode=s.mode
     live.paint(s,flash)
+    if live.signal then live.signal(s,flash) end
     if s.mode=="warning" then return end
     if not live.draw then
         live.cc=Instance.new("ColorCorrectionEffect")

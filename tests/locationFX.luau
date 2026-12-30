@@ -32,7 +32,7 @@ local function node(kind,parent)
         for _,n in ipairs(self:GetDescendants()) do n.dead=true end
         self.dead=true
     end
-    function obj:Play() self.IsPlaying=true end
+    function obj:Play() self.IsPlaying=true self.plays=(self.plays or 0)+1 end
     function obj:Stop() self.IsPlaying=false end
     function obj:Clear() self.cleared=true end
     table.insert(nodes,obj)
@@ -98,7 +98,21 @@ for i,kind in {"fog","magnetic_storm","scp_surge"} do
     world.CurrentCamera.CFrame=rb.CFrame.new(0,14,-216)
     step(.2) assert(not alive("Part"))
     event.phase="active" event.startsAt=8 event.endsAt=68
-    step(8.1) step(8.85) step(11) step(12.6)
+    step(8.1) step(8.85)
+    if kind=="magnetic_storm" then
+        step(9.43) step(9.61) step(9.75)
+        local lit,snaps,edge=0,0,false
+        for _,p in nodes do
+            if p.ClassName=="PointLight" and p.Brightness>0 then lit+=1 end
+            if p.Name=="StaticSnap" then snaps+=p.plays or 0 end
+            if p.Parent and p.Parent.Name=="FieldPhaseShift" then
+                assert(p.Size.X.Scale<=.16)
+                edge=true
+            end
+        end
+        assert(lit>=1 and snaps==1 and edge)
+    end
+    step(11) step(12.6)
     assert(alive("Part") and alive("ColorCorrectionEffect"))
     if kind=="fog" then
         local low,high,lit,voices=0,0,0,0
@@ -121,7 +135,16 @@ for i,kind in {"fog","magnetic_storm","scp_surge"} do
     world.CurrentCamera.CFrame=rb.CFrame.new(26,14,-264)
     step(20) viewing.Exposure={} step(21) clean() viewing.Exposure=nil
     step(22) scope.Enabled=false step(23) clean() scope.Enabled=true
+    input.TouchEnabled=false
     step(29) step(31)
+    if kind=="magnetic_storm" then
+        step(33.61) step(33.75) step(34.15)
+        local seen=false
+        for _,p in nodes do
+            if p.Name=="InductionTail" then seen=p.plays==1 end
+        end
+        assert(seen)
+    end
     callbacks.death() clean()
     step(45) step(49)
     world.CurrentCamera={CFrame=rb.CFrame.new(0,14,-270)}
