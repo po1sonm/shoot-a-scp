@@ -9,6 +9,7 @@ local C=require("../src/Catalog")
 local T=require("../src/CaptureTiming")
 local F,V=rb.CFrame,rb.Vector3
 local world={}
+local seen={}
 local function create(class,parent)
     local p={ClassName=class,Parent=parent}
     if class=="Part" then table.insert(world,p) end
@@ -51,6 +52,7 @@ local function make(tier,reduced)
             assert(part.Anchored and not part.CanQuery and not part.CanTouch and not part.CanCollide)
             assert(part.Parent==rig and part.Transparency>=0 and part.Transparency<=1)
             if part.Transparency<1 then
+                seen[part.Name]=true
                 assert(part.Size.X>0 and part.Size.Y>0 and part.Size.Z>0)
                 assert(part.CFrame.Position.Magnitude<120)
             end
@@ -65,12 +67,14 @@ for tier=1,6 do
     local pose,c,events=make(tier,true)
     local still=pose(c.reveal+.16)
     assert(#events==0 and still.gap<.001,"skip")
+    seen={}
     local draw,clock,cues=make(tier)
     local landed=draw(clock.printAt)
     assert(landed.gap==0 and draw(clock.printAt+.15).gap>.18)
     for i=2,tier do
         for j=0,30 do draw(clock.start[i]+T.durations[i]*j/30) end
     end
+    assert((seen.Octave==true)==(tier>=2))
     local final=draw(clock.reveal+.16)
     assert((still.cf.Position-final.cf.Position).Magnitude<.001)
     assert(math.abs(still.size3-final.size3)<.001 and still.title==final.title)

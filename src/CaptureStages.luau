@@ -88,6 +88,13 @@ return function(clock,options,play)
             result.y=20*wind-34*launch+7*rock
             result.x=8*wind-7*launch+(options.shake and 6*hit or 0)
             result.depth=-.065*wind+.047*launch
+            result.lift=.13*wind+1.43*sin(pi*T.unit((age-.141)/.435))^1.4+.22*rock
+            result.yaw=.46*wind-.26*launch+.16*rock
+            result.pitch=.13*wind-.16*launch
+            result.orbit=.26*sin(pi*u)^2
+            result.crane=-.92*launch
+            result.bank=options.shake and -.025*hit or 0
+            result.pullback=.83*wind+.26*rock
             sparkle=sin(pi*T.unit((age-.151)/.253))^2
         elseif stage==3 then
             local inhale=T.ease(u/.165)*(1-T.ease((u-.165)/.129))
