@@ -22,7 +22,7 @@ local templates={}
 if imported then files.bank="" end
 for key,file in pairs(files) do
     local template=Instance.new("Sound")
-    template.SoundId=imported and ("rbxassetid://"..Audio.assetId) or "rbxasset://sounds/"..file
+    template.SoundId=key=="bank" and ("rbxassetid://"..Audio.assetId) or "rbxasset://sounds/"..file
     templates[key]=template
 end
 task.spawn(function()
@@ -30,11 +30,57 @@ task.spawn(function()
     for _,v in pairs(templates) do table.insert(list,v) end
     pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
 end)
+-- Extra voices are attached to the same ScreenGui as the lead. No delayed
+-- callbacks: a skip, cancellation or respawn silences the entire chord at once.
+-- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
+local beds={
+    void={{"air",1.65,.84,.32,.61,.26,5,-5,-11}},
+    gravity={{"air",1.69,.42,1.54,.75,.64,4,0,-8},{"roll",1.58,.40,1.93,.23,.06,0,-3,-9}},
+    eclipse={{"tap",.40,.53,.30,.67,.02,5,-2,-7},{"air",1.98,1.54,.32,.80,.02,3,-4,-1},
+        {"click",.65,1.54,.44,.28,.05,-2,0,-3}},
+    forge={{"roll",.71,.56,1.88,.27,.12,0,-6,1},{"air",.82,.81,2.1,.45,.43,-6,2,-3}},
+    crown={{"tap",.31,.71,.44,.69,.03,4,0,-2},{"air",.86,1.6,.68,.43,.01,-5,2,-1},
+        {"click",.28,1.86,1.18,.43,.09,-6,3,-2}},
+    lock={{"click",.12,2.13,1.4,.51,.08,-12,2,1}},
+    alloy={{"tap",.24,.82,.59,.79,.05,4,-3,0},{"click",.34,1.62,1.12,.38,.07,-8,2,1}},
+    epic={{"air",.58,2.1,.60,.63,.055,-5,2,1},{"click",.36,1.31,2.06,.36,.13,-6,1,1}},
+    spring={{"click",.26,.94,1.81,.61,.03,-9,3,2},{"air",.30,1.55,2.1,.42,.02,-12,1,1}},
+    turn={{"air",.58,1.21,2.18,.36,.04,-14,-2,2}},
+    shutter={{"tap",.09,2.25,1.65,.42,.06,-8,3,2}},
+    charge={{"click",.50,.39,1.41,.13,.69,-12,1,1}},
+    beam={{"air",1.14,.60,1.91,.54,.30,-4,1,-5},{"click",.86,1.47,.56,.14,.02,-15,2,-6}},
+    hit={{"tap",.24,.62,.44,.78,.02,3,-4,-6},{"air",.73,.46,1.17,.48,0,2,-7,-12}},
+    fold={{"air",.65,2.13,.53,.44,.03,-9,0,-1}},
+    paper={{"roll",.22,1.94,.72,.44,.03,-6,1,-6},{"click",.13,1.2,.9,.19,.01,-8,1,1}},
+}
+local tweens=game:GetService("TweenService")
+local debris=game:GetService("Debris")
+local function texture(parent,name,layer,gain,pitch)
+    local s=templates[layer[1]]:Clone()
+    s.Name=name.."Detail"
+    local seconds=layer[2]/pitch
+    s.Volume=gain*layer[5]
+    s.PlaybackSpeed=layer[3]*pitch
+    s.Looped=layer[1]=="air" or layer[1]=="roll"
+    local eq=Instance.new("EqualizerSoundEffect")
+    eq.LowGain,eq.MidGain,eq.HighGain=layer[7],layer[8],layer[9]
+    eq.Parent=s
+    s.Parent=parent
+    s:Play()
+    tweens:Create(s,TweenInfo.new(seconds,Enum.EasingStyle.Sine),
+        {Volume=s.Volume*layer[6],PlaybackSpeed=layer[4]*pitch}):Play()
+    debris:AddItem(s,seconds+.01)
+end
 function Audio.play(parent,name,gain,pitch)
     local cue=bank[name]
     local key=cue[4]
     -- On an unavailable or unapproved bank use a resident sound immediately.
     local loaded=imported and templates.bank.IsLoaded
+    if not loaded and beds[name] then
+        for _,layer in ipairs(beds[name]) do
+            texture(parent,name,layer,cue[3]*(gain or 1)*.52,pitch or 1)
+        end
+    end
     local sound=templates[loaded and "bank" or key]:Clone()
     sound.Name=name
     sound.PlaybackSpeed=(pitch or 1)*(loaded and 1 or cue[5])
@@ -51,6 +97,6 @@ function Audio.play(parent,name,gain,pitch)
             {PlaybackSpeed=key=="rise" and 2.45 or .71,Volume=sound.Volume*(key=="rise" and 1.65 or .06)}):Play()
     end
     sound:Play()
-    game:GetService("Debris"):AddItem(sound,duration+.015)
+    debris:AddItem(sound,duration+.015)
 end
 return Audio

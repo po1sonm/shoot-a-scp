@@ -7,13 +7,16 @@ local T = {
     poses = {
         {0,     0,    0,    0,    0,   0,   0},
         {.25, -.04, -.04,  .04,  -4,  -3,  -3},
-        {.42, -.15, -.31,  .16, -24, -10, -16},
+        {.42, -.19, -.34,  .18, -27, -13, -19},
         {.54, -.06,  .15, -.04,   3,  -6,  -8},
-        {.72,  .11, 1.45, -.25,  87,   9,  12},
-        {.92,  .21, 1.94, -.38, 192,  18,  22},
-        {1.12, .13, 1.51, -.26, 292,   9,  11},
+        {.64,  .08, 1.03, -.20,  56,   3,   9},
+        {.76,  .23, 1.79, -.37, 128,  18,  21},
+        {.92,  .31, 2.13, -.49, 190,  26,  27},
+        {1.04, .26, 1.93, -.43, 234,  18,  19},
+        {1.18, .10, 1.21, -.21, 312,   5,   4},
         {1.30,  0,   .12, -.04, 356,  -2,  -3},
-        {1.38,-.03, -.17,  .11, 371,  -4,  -5},
+        {1.38,-.04, -.19,  .12, 372,  -5,  -6},
+        {1.46,-.01, -.02,  .01, 361,  -1,  -1},
         {1.50,  0,    0,    0,  360,   0,   0},
         {1.57,  0,   .06,  .13, 367,   0,   2},
         {1.78,  0,    0,    0,  360,   0,   0},
@@ -51,6 +54,8 @@ function T.pose(t)
 end
 -- From the white print's single wobble to the last earned stage.
 T.durations={0,.74,.92,1.14,1.32,2.52}
+T.locks={.12,.34,.56,.91}
+T.beats={0,.18,.25,.91,.84,1.87}
 function T.timeline(item)
     local n=#item.dice
     local last=T.firstStop+(n-1)*T.stagger
@@ -82,7 +87,11 @@ function T.dial(exposure,i,u)
     local last=exposure.steps[i].oneIn
     if i==1 or u>=1 then return last end
     local first=exposure.steps[i-1].oneIn
-    local f=.34*u+.66*T.ease(1-(1-u)^1.55)
+    -- Continuous travel, with the highest velocity near each practical impact.
+    local peak=T.beats[i]/T.durations[i]
+    -- Keep the whole pulse inside the interval even for the late fourth lock.
+    local radius=math.min(.24,peak,1-peak)
+    local f=.38*u+.62*T.ease((u-peak+radius)/(2*radius))
     return math.clamp(first*(last/first)^f,first,last)
 end
 return T

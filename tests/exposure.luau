@@ -31,6 +31,14 @@ for _,camera in C.cameras do
             near(e.steps[1].oneIn,sum/e.weight)
             local target=sum/e.weight/(1-((band[1]-1)/1000)^n)
             near(e.steps[tier].oneIn,target)
+            -- A late impact must still reach the end of its velocity curve.
+            -- Test both sides of every boundary, not just the final snap.
+            for i=2,tier do
+                local lower,upper=e.steps[i-1].oneIn,e.steps[i].oneIn
+                near(T.dial(e,i,0),lower)
+                near(T.dial(e,i,1-1e-8)/upper,1)
+                near(T.dial(e,i,1),upper)
+            end
             local prev=0
             for i=0,120 do
                 local t=clock.printAt+(clock.reveal-clock.printAt)*i/120

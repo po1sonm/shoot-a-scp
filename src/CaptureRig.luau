@@ -65,11 +65,19 @@ local function optics(rig,subject,center,span,clock,options)
         seal[i]=strip(rig,i%4==0 and "FFF1A3" or "55DBFF")
         dust[i]=strip(rig,i%3==0 and "FFF4AC" or "BAFAFF")
     end
+    -- Film gate. A pair of lit sprocket edges unroll behind the subject,
+    -- folding into a sheet with the actual aspect of the print's picture.
+    local gate,perfs,bands={},{},{}
+    for i=1,4 do gate[i]=strip(rig,"FFF9E5") end
+    for i=1,12 do perfs[i]=strip(rig,"90DAFF") end
+    for i=1,16 do bands[i]=strip(rig,i%2==0 and "E4FCFF" or "52AFFF") end
+    local emulsion=strip(rig,"33577C")
+    emulsion.Material=Enum.Material.SmoothPlastic
     local scan=strip(rig,"CBFFFF")
     local retired=false
     local function extinguish()
         for _,layer in ipairs(rays) do layer[1].Transparency=1 end
-        for _,group in ipairs({rim,streaks,iris,wake}) do
+        for _,group in ipairs({rim,streaks,iris,wake,bands}) do
             for _,part in ipairs(group) do part.Transparency=1 end
         end
     end
@@ -81,7 +89,7 @@ local function optics(rig,subject,center,span,clock,options)
             halo:Destroy()
             glow:Destroy()
             scan.Transparency=1
-            for _,list in ipairs({ring,shock,seal,dust}) do
+            for _,list in ipairs({ring,shock,seal,dust,gate,perfs,{emulsion}}) do
                 for _,b in ipairs(list) do b.Transparency=1 end
             end
             return
@@ -107,6 +115,25 @@ local function optics(rig,subject,center,span,clock,options)
                 p.Size=V(math.max(.01,length),w,w)
                 p.CFrame=axis*CF(0,0,-length*.5)*CFrame.Angles(0,math.pi/2,0)
                 p.Transparency=1-(1-layer[3])*power
+            end
+            -- Two helical wakes attach to the same travelling wavefront. Each
+            -- segment is clipped to the part of the ray already illuminated.
+            for j,b in ipairs(bands) do
+                local lane=(j-1)%8
+                local r=math.min(1,length*.13)*width
+                local function point(k)
+                    local a=flight*11-k*.47+(j>8 and math.pi or 0)
+                    local radius=r*(.75+.17*math.sin(k*.8))
+                    return axis:PointToWorldSpace(V(math.sin(a)*radius,math.cos(a)*radius,
+                        -length+math.min(length,14)*k/8))
+                end
+                local a,c=point(lane),point(lane+1)
+                local d=(a-c).Magnitude
+                b.Transparency=1-.62*power*(1-lane/8)
+                if d>.001 then
+                    b.Size=V(.055*width,.047*width,d+.012)
+                    b.CFrame=CFrame.lookAt((a+c)*.5,c)
+                end
             end
             -- All glints trail the front rim, attached to the illuminated line.
             circle(rim,axis*CF(0,0,-length),width*(.54+.18*flight),.067*width,
@@ -155,6 +182,29 @@ local function optics(rig,subject,center,span,clock,options)
             end
         end
         if fold>0 then
+            local size=1-.80*fold+.046*math.sin(2*math.pi*fold)
+            local h=span*(.88*size+.38*fold)
+            local w=h*322/307
+            local open=T.ease(fold/.46)
+            local ink=open*(1-T.ease((fold-.82)/.18))
+            local film=plane*CFrame.Angles(.58*(1-fold),-.52*(1-fold),-.21*(1-fold))
+                *CF(0,0,-span*(.58*size+.025))
+            emulsion.Size=V(w*math.max(.001,open),h,.022)
+            emulsion.CFrame=film
+            emulsion.Transparency=1-.79*ink
+            for i,b in ipairs(gate) do
+                local sign=i%2==0 and 1 or -1
+                local side=i<=2
+                local edge=h*.046
+                b.Size=side and V(edge,h,.026) or V(w*math.max(.001,open),edge,.026)
+                b.CFrame=film*CF(side and sign*w*.5*open or 0,side and 0 or sign*h*.5,.027)
+                b.Transparency=1-.96*ink
+            end
+            for j,b in ipairs(perfs) do
+                b.Size=V(h*.032,h*.071,.025)
+                b.CFrame=film*CF((j>6 and 1 or -1)*w*.563*open,h*((j-1)%6-2.5)*.164,.036)
+                b.Transparency=1-ink*T.ease((fold-((j-1)%6)*.06)/.21)
+            end
             local scale=span*(1-.80*fold)
             scan.Size=V(scale*1.12,.026+span*.012,.045)
             scan.CFrame=plane*CF(0,(.5-fold)*scale,scale*.56)
@@ -250,7 +300,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
     local function draw(t)
         local strike=T.unit((t-T.shutter)/.18)
         local beat=math.max(0,t-clock.hit)
-        local recoil=math.sin(beat*21)*math.exp(-beat*8)*(1-T.ease(beat/.45))
+        local recoil=math.sin(beat*18.6)*math.exp(-beat*6.2)*(1-T.ease(beat/.43))
+        local brace=T.ease(beat/.105)*(1-T.ease((beat-.26)/.17))
         local bump=options.shake and math.sin(beat*61)*math.exp(-beat*11)*.034 or 0
         local shake=options.shake and math.sin(strike*math.pi*3)*(1-strike)*.036+bump or 0
         local anchor=torso.Position+V(0,.58,0)+direction*1.35
@@ -291,8 +342,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local a=closeAngle+(angle-closeAngle)*orbit
         local radius=(4.52+.38*peak+.84*orbit-.50*math.sin(orbit*math.pi))*narrow
         local eye=anchor+(side*math.sin(a)-direction*math.cos(a))*radius
-            +up*(.56-.72*peak+.70*orbit)+direction*orbit*.68
-        local closeAim=anchor+direction*.15+up*(.17+.96*peak)
+            +up*(.56-.93*peak+.70*orbit)+direction*orbit*.68
+        local closeAim=anchor+direction*.15+up*(.17+1.23*peak)
         -- Bisect the two sight lines. Keep both ends in frame for the launch,
         -- then ease into a tracking shot behind the front of the beam.
         local push=flight*T.ease((u-.23)/.72)
@@ -304,9 +355,18 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         local lead=origin:Lerp(tip,T.ease((u-.21)/.26))
         local aim=(lead+lift-travel).Unit:Lerp((center+lift-travel).Unit,.50+.50*push).Unit
         local look=(closeAim-eye).Unit:Lerp(aim,orbit).Unit
-        local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi))
-        local fov=47+1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
+        local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi)+.055*peak*math.sin(5.1*t))
+        local fov=47-1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
         if options.shake then fov-=2.2*recoil end
+        -- A brief optical push behind the print. No server camera state changes.
+        if options.shake and clock.start[2] then
+            local dt=t-clock.start[2]-T.beats[2]
+            if dt>=0 and dt<.31 then
+                local tap=math.exp(-14*dt)*math.sin(dt*44)*(1-T.ease(dt/.31))
+                view*=CFrame.Angles(.012*tap,0,-.017*tap)
+                fov-=1.7*tap
+            end
+        end
         local intro=T.ease(t/.39)
         if entry and intro<1 then
             view=entry.cf:Lerp(view,intro)
@@ -323,8 +383,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
             subject:PivotTo(impact-V(step*remaining,0,0))
             if walk then walk(contactDistance-remaining) end
         elseif t<clock.film then
-            local kick=CF(center+direction*span*.19*recoil+up*span*.058*math.abs(recoil))
-                *CFrame.fromAxisAngle(right,-.36*recoil)*CFrame.fromAxisAngle(direction,.16*recoil)
+            local kick=CF(center+direction*span*.24*recoil+up*span*(.081*math.abs(recoil)-.055*brace))
+                *CFrame.fromAxisAngle(right,-.48*recoil+.095*brace)*CFrame.fromAxisAngle(direction,.16*recoil)
             subject:PivotTo(kick*impact.Rotation*CF(-offset.Position))
             if walk then walk(contactDistance) walk=nil end
         else

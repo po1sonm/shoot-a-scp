@@ -1,6 +1,5 @@
 """Mux the animated preview. Set EXPOSURE_DATA and PREVIEW_DIR for the full cut."""
 import subprocess
-import tempfile
 import re
 import shutil
 import wave
@@ -47,13 +46,12 @@ for t,name,*params in events:
 track[-round(sr*.13):]*=np.linspace(1.,0.,round(sr*.13))
 track*=.85*32767/max(abs(track))
 print('Mixed',len(events),'cues for',frames,'frames')
-with tempfile.TemporaryDirectory() as tmp:
-    path=Path(tmp)/'mix.wav'
-    with wave.open(str(path),'wb') as wav:
-        wav.setparams((1,2,sr,0,'NONE','NONE'))
-        wav.writeframes(np.int16(np.clip(track,-32767,32767)).tobytes())
-    subprocess.run([exe,'-y','-loglevel','error','-framerate',str(fps),'-start_number','1',
-                    '-i',Path(os.getenv('PREVIEW_DIR',base/'frames'))/'%04d.png','-i',path,
-                    '-t',str(frames/fps),'-c:v','libx264','-threads','3','-crf','17',
-                    '-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',
-                    base/('Exposure.mp4' if packet else 'Stage1.mp4')],check=True)
+# Stream the sample-accurate mix straight into FFmpeg. This also works when
+# the desktop app's virtual temp directory cannot be reopened by a subprocess.
+pcm=np.clip(track,-32767,32767).astype('<i2').tobytes()
+subprocess.run([exe,'-y','-loglevel','error','-framerate',str(fps),'-start_number','1',
+                '-i',Path(os.getenv('PREVIEW_DIR',base/'frames'))/'%04d.png',
+                '-f','s16le','-ar',str(sr),'-ac','1','-i','pipe:0',
+                '-t',str(frames/fps),'-c:v','libx264','-threads','3','-crf','17',
+                '-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',
+                base/('Exposure.mp4' if packet else 'Stage1.mp4')],input=pcm,check=True)

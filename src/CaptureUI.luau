@@ -26,7 +26,8 @@ local function title(K,p,y,width,height,text,top,bottom,size)
         ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.42,H(top)),
         ColorSequenceKeypoint.new(.46,H(bottom)),ColorSequenceKeypoint.new(1,H(top))})
     local tint
-    return function(value,s,color,shift)
+    return function(value,s,color,shift,angle)
+        pin.Rotation=angle or 0
         if shift then pin.Position=U(0,y+height/2+shift) end
         if color and color~=tint then
             tint=color
@@ -44,7 +45,7 @@ local inks={"A5DFFF","8EFC62","BC89FF","90DFFF","FFC62E","FA67FF"}
 local function display(n,rolling)
     local decimals=n<10 and 4 or n<100 and 3 or n<1000 and 2 or 1
     local factor=10^decimals
-    local floor=math.floor(n*factor+(rolling and 0 or 1e-7))/factor
+    local floor=math.floor(n*factor)/factor
     local s=string.format("%."..decimals.."f",floor):gsub("0+$",""):gsub("%.$","")
     return "[1 in "..((not rolling and math.abs(n-floor)>1e-9) and "≈" or "")..s.."]"
 end
@@ -113,6 +114,21 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.36,1),
         NumberSequenceKeypoint.new(.49,.65),NumberSequenceKeypoint.new(.52,.9),
         NumberSequenceKeypoint.new(.59,1),NumberSequenceKeypoint.new(1,1)})
+    -- Developing ridge in the emulsion. Only the margins and a thin
+    -- travelling line sit above the portrait; keep all statistics separate.
+    local seam=K.new(plate,"Frame",0,0,322,3)
+    seam.BackgroundColor3=H("FFFDE3")
+    local border=K.new(paper,"Frame",0,0,0,0)
+    for i=1,7 do
+        local perforation=K.new(border,"Frame",18+(i-1)*8,405,5,3)
+        perforation.BackgroundColor3=H("989AB4")
+        perforation.BackgroundTransparency=.24
+    end
+    for i,c in ipairs({"53BBD7","7198F5","E47D9E","F3B83B"}) do
+        local patch=K.new(border,"Frame",290+(i-1)*11,405,8,3)
+        patch.BackgroundColor3=H(c)
+        patch.BackgroundTransparency=.15
+    end
     local identity=K.new(paper,"Frame",0,0,352,424)
     local stamp=K.panel(identity,31,273,121,26,"353554","24213C",6,false,true)
     K.label(stamp,4,1,113,24,info.key,15).UIStroke.Thickness=1
@@ -177,7 +193,13 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local develop=T.ease((t-clock.transfer)/T.develop)
         local w=T.unit((t-clock.printAt)/T.wobble)
         local kick=math.sin(math.pi*w)*math.exp(-2*w)
-        local size=.53+.47*develop+.17*kick
+        local size=.53+.47*develop+.19*kick
+        seam.Visible=develop>0 and develop<1
+        seam.Position=U(1,304*develop)
+        seam.BackgroundTransparency=1-(options.flash and .63 or .19)*math.sin(math.pi*develop)
+        border.Visible=develop>.82
+        shadow.Position=U(-3*kick,8+9*kick)
+        for i,b in ipairs(shadows) do b.Position=U(-i*3-5*kick,11-i+18*kick) end
         growth.Scale=size*fx.size
         card.Position=U(fx.x,43.5*.53*(1-develop)-6*develop-16*kick+fx.y)
         card.Rotation=fx.angle-12*(1-fold)-6*math.sin(develop*math.pi)+11*math.sin(2*math.pi*w)*(1-w)^2
@@ -192,8 +214,8 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             (176+trimWidth)*math.abs(math.sin(angle)))
         local y=card.Position.Y.Offset
         local above=math.max(0,half-y-268)
-        local below=math.max(0,half+y-228)
-        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below)
+        local below=math.min(108,math.max(0,half+y-228))
+        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below+(fx.titleDrop or 0),fx.titleAngle)
         for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
         floor.BackgroundTransparency=1-.39*develop
         contact.BackgroundTransparency=1-.28*develop
@@ -220,11 +242,25 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
             center=cf.Position
             zoom=math.max(sz.Y,sz.X+.36*sz.Z,sz.Z)*2.64
         end
-        local portrait=Vector3.new(.47,.27,-1).Unit
+        local parallax=fx.parallax or 0
+        local portrait=Vector3.new(.47+parallax,.27-.34*parallax,-1).Unit
+        preview.LightDirection=Vector3.new(.4+parallax*1.6,-.8,.62)
+        local epic=stage==3 and math.sin(math.pi*phase)^2 or 0
+        local gold=stage==5 and math.sin(math.pi*phase)^2 or 0
+        preview.LightColor=H("FFF3DD"):Lerp(H("DCA5FF"),epic*.72):Lerp(H("FFD172"),gold*.81)
+        if gold>0 then
+            sweep.Offset=Vector2.new(-1.32+2.64*T.ease((phase-.30)/.54),0)
+            sheen.BackgroundTransparency=options.flash and .44 or .9
+        end
         local normal=initial:Lerp(portrait,develop).Unit
         eye.CFrame=CFrame.lookAt(center+normal*(startZoom+(zoom-startZoom)*develop)*(1-fx.depth),center)
-        preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop)
-        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
+        local gravity=fx.eclipse or 0
+        preview.ImageColor3=H("CFCDDA"):Lerp(H("EBE8E1"),develop):Lerp(H("9082C7"),gravity)
+        preview.Ambient=H("CED2EC"):Lerp(H("9DA7F9"),gravity)
+        if stage==6 then
+            preview.LightDirection=Vector3.new(.45+gravity*math.sin(phase*14),-.74,.5)
+        end
+        wash.Color=ColorSequence.new(H("2A2E41"):Lerp(H("C1E7FF"):Lerp(H("BFB5FF"),epic):Lerp(H("8471ED"),gravity),develop),H("191B35"):Lerp(H("A9CAE4"),develop))
         if not developed and show>=0 then
             developed=true
             base.Text=rarity[1]
