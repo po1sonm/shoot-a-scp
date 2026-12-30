@@ -1,3 +1,4 @@
+local place=require("./place")
 local C=require("../src/Catalog")
 local new=require("../src/Game")
 local serde=require("@lune/serde")
@@ -86,7 +87,7 @@ end
 -- Model active play: one timed outing per interval; every third outing
 -- trains for up to 10 seconds. Keep the highest earning pets, sell spares.
 -- No free items, quest bonuses, offline money or balance injection.
-local function session(interval,seed,onlyFirst)
+local function session(interval,seed,onlyFirst,graded)
     math.randomseed(seed)
     local g=new(C,math.random)
     local user=g.join(1)
@@ -113,13 +114,18 @@ local function session(interval,seed,onlyFirst)
             local kind=C.spawnKind(zone,math.random)
             g.live[round]={depth=zone==1 and 27 or 243,kind=kind,size=math.random(85,130)/100,expires=sec+10}
             local item=shot(round,sec)
+            if graded then
+                -- Deterministic mix close to tests/mastery. Don't alter the spawn/dice stream.
+                local roll=(item.id*37)%100
+                item.quality={rank=if roll<40 then "C" elseif roll<72 then "B" elseif roll<97 then "A" else "S"}
+            end
             assert(g.returnPet(1,item.id))
             local slot=#user.pen+1
             if slot>C.pens[user.capacity][1] then
                 local worst=user.pen[1]
-                for _,v in user.pen do if v.rate<worst.rate then worst=v end end
-                if worst.rate<item.rate then
-                    slot=worst.slot
+                for _,v in user.pen do if C.rate10(v)<C.rate10(worst) then worst=v end end
+                if C.rate10(worst)<C.rate10(item) then
+                    slot=1+(worst.position.x+9)/6+4*(worst.position.z+4)/7
                     assert(g.act(1,"take",worst.id,sec+5))
                     assert(g.act(1,"sell",worst.id,sec+6))
                 else
@@ -127,7 +133,7 @@ local function session(interval,seed,onlyFirst)
                     assert(g.act(1,"sell",item.id,sec+6))
                 end
             end
-            if user.hand then assert(g.place(1,1,item.id,slot,true)) end
+            if user.hand then assert(place(g,1,1,item.id,slot,true)) end
         end
         for _=1,interval do g.tick(user) end
         sec+=interval
@@ -144,7 +150,7 @@ local function session(interval,seed,onlyFirst)
             assert(g.act(1,op,id,sec))
             assert(user.cash==before-cost)
             if op=="camera" then
-                table.insert(milestones,("%d:%ds @$%d/s"):format(id,sec,C.income(user)))
+                table.insert(milestones,("%d:%ds @$%.1f/s"):format(id,sec,C.income(user)))
                 if onlyFirst then
                     assert(user.serial>=4 and id==2)
                     return sec
@@ -161,8 +167,9 @@ local function session(interval,seed,onlyFirst)
 end
 for i,interval in {14,24,36} do
     session(interval,4900+i)
+    session(interval,4900+i,false,true)
     local times={}
-    for seed=1,300 do times[seed]=session(interval,seed,true) end
+    for seed=1,300 do times[seed]=session(interval,seed,true,true) end
     table.sort(times)
     print("Saving for Polaris, interval / P10 / median / P90 (s)",interval,times[30],times[150],times[270])
     assert(times[150]>=120 and times[150]<=300)

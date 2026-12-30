@@ -1,4 +1,5 @@
 -- No yielding inside a transaction. Only the server owns live targets and profiles.
+local Pen=if script then require(game.ReplicatedStorage.Pen) else require("./Pen")
 return function(C,roll)
     local G={seats={},profiles={},live={},timers={},focus={},nonce={},training={},pending={}}
     function G.join(uid,saved)
@@ -33,6 +34,19 @@ return function(C,roll)
                 end
                 p.cash=C.balance(p.cash)
                 if type(p.bestShots)~="table" then p.bestShots={} end
+                if p.capacity>#C.pens then
+                    p.legacyCapacity=p.capacity
+                    p.capacity=#C.pens
+                end
+                -- Keep overflow even with a full album. Never sell during migration.
+                while #p.pen>8 do table.insert(p.bag,table.remove(p.pen)) end
+                for _,list in {p.pen,p.bag} do
+                    for _,v in list do
+                        v.photoMultiplier=C.photoBonus(v.quality)
+                        if list==p.bag then v.slot=nil v.position=nil end
+                    end
+                end
+                p.penRevision=p.penRevision or 0
                 if not C.carried(p) then p.hand=nil end
                 p.seat=seat
                 G.nonce[uid]=0
@@ -58,7 +72,11 @@ return function(C,roll)
         p.cash=remaining
         return true
     end
-    function G.tick(p) p.cash=C.adjust(p.cash,C.income(p)) end
+    function G.tick(p)
+        local amount=C.income10(p)+(p.incomeRemainder or 0)
+        p.incomeRemainder=amount%10
+        p.cash=C.adjust(p.cash,math.floor(amount/10))
+    end
     -- No client operation can pass the private proof required to award a photo.
     local proof={}
     function G.cancel(uid) G.focus[uid]=nil end
@@ -192,14 +210,14 @@ return function(C,roll)
             for _,v in p.bag do
                 if v.id==id then
                     p.hand=id G.cancel(uid)
-                    return true,"Найди свободную метку"
+                    return true,"Выбери место в своём загоне"
                 end
             end
         elseif op=="take" then
             if #p.bag>=C.capture.limit then return false,"Альбом полон" end
             for i,v in p.pen do
                 if v.id==id then
-                    table.remove(p.pen,i) v.slot=nil
+                    table.remove(p.pen,i) v.position=nil v.slot=nil p.penRevision+=1
                     table.insert(p.bag,v)
                     return true,"В альбоме"
                 end
@@ -214,15 +232,29 @@ return function(C,roll)
         end
         return false,"Действие недоступно"
     end
-    function G.place(uid,seat,id,slot,near)
+    -- Only Server constructs the layout, including radius, current paths and pad dimensions.
+    function G.place(uid,seat,id,point,near,layout)
         local p=G.profiles[uid]
-        if not p or p.seat~=seat or not near or not p.hand or p.hand~=id or G.pending[uid] then return false,"Подойди к своей метке" end
-        if not C.empty(p,slot) or #p.pen>=C.pens[p.capacity][1] then return false,"Место занято" end
-        for i,v in p.bag do
+        if not p or not near or seat~=p.seat or G.pending[uid] or G.training[uid] then return false,"Подойди к своему загону" end
+        if type(point)~="table" or point.revision~=p.penRevision or type(id)~="number" or id%1~=0
+            or not layout or not Pen.inside(point.x,point.z,layout.r,layout.w,layout.h) then return false,"Выбери место внутри загона" end
+        local moving=point.move==true
+        if moving and p.hand or not moving and p.hand~=id then return false,"Проверь выбранного SCP" end
+        if not moving and #p.pen>=C.pens[p.capacity][1] then return false,"Загон заполнен • забери одного SCP" end
+        if not Pen.clear(point.x,point.z,layout.r,layout.others,id) then return false,"Место занято" end
+        for i,v in (if moving then p.pen else p.bag) do
             if v.id==id then
-                table.remove(p.bag,i) v.slot=slot p.hand=nil
-                table.insert(p.pen,v)
-                return true,"В загоне • +"..C.money(v.rate).."/с"
+                if not moving then
+                    table.remove(p.bag,i)
+                    p.hand=nil
+                    table.insert(p.pen,v)
+                end
+                for _,item in p.pen do
+                    local b=if item==v then point else layout.others[item.id]
+                    if b then item.position={x=b.x,z=b.z} end
+                end
+                p.penRevision+=1
+                return true,if moving then "Перемещено" else "В загоне • +"..C.rateText(C.rate10(v)/10).."/с",v
             end
         end
         return false,"Питомец недоступен"

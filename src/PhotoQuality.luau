@@ -14,12 +14,17 @@ return function(C,cfg)
         local w=cfg.weights
         local c,f,d=points(composition),points(focus),points(distance)
         local score=math.round(w.composition*c+w.focus*f+w.distance*d)
+        -- Cap the displayed score as well, so a failed S cannot outrank a genuine S.
         for _,row in cfg.ranks do
+            if math.min(c,f,d)<row[3] then score=math.min(score,row[1]-1) end
             if score>=row[1] then
                 return {composition=c,focus=f,distance=d,score=score,rank=row[2]}
             end
         end
         error("Missing base rank")
+    end
+    function Q.viewTime(now,ping)
+        return now-math.clamp(ping+cfg.renderLag,0,cfg.maxRewind)
     end
     function Q.distance(p,zone,range)
         local band=cfg.zones[zone]
@@ -68,7 +73,7 @@ return function(C,cfg)
             attempt.quality=q
         end
         local radius=math.sqrt(x*x+y*y)
-        local accuracy=falloff((radius-.06)/cfg.focusRadius)
+        local accuracy=falloff((radius-cfg.aimGrace)/cfg.focusRadius)
         if not visible then composition,accuracy=0,0 end
         if q.last then
             local dt=now-q.last
@@ -76,10 +81,11 @@ return function(C,cfg)
                 -- Integrate in real seconds. A slow frame or short focus has
                 -- fewer samples, never fewer points just for that reason.
                 local drift=math.sqrt((x-q.x)^2+(y-q.y)^2)
-                local smooth=falloff(drift-cfg.smoothGrace-dt*cfg.smoothPerSecond)
+                local smooth=falloff((drift-cfg.smoothGrace-dt*cfg.smoothPerSecond)/cfg.driftBand)
+                local coverage=1-cfg.gapWeight*math.max(0,dt-cfg.sampleGap)/dt
                 q.time+=dt
                 q.area+=dt*(composition+q.composition)*.5
-                q.tracking+=dt*(accuracy+q.accuracy)*.5*(.68+.32*smooth)
+                q.tracking+=dt*(accuracy+q.accuracy)*.5*coverage*(1-cfg.stability*(1-smooth))
             end
         end
         q.x,q.y,q.last,q.composition,q.accuracy=x,y,now,composition,accuracy
@@ -95,6 +101,7 @@ return function(C,cfg)
         local distance=Q.distance(p,C.species[item.kind].zone,range)
         local result=if visible then Q.result(composition*100,focus*100,distance) else Q.result(0,0,0)
         item.quality=result
+        item.photoMultiplier=C.photoBonus(result)
         local key=tostring(item.kind)
         local best=p.bestShots[key]
         local improved=visible and (not best or result.score>best.score)

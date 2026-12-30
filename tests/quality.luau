@@ -6,7 +6,7 @@ local serde=require("@lune/serde")
 local rb=require("@lune/roblox")
 local fs=require("@lune/fs")
 local compiler=require("@lune/luau")
-for _,pair in {{0,"C"},{49,"C"},{50,"B"},{74,"B"},{75,"A"},{89,"A"},{90,"S"},{100,"S"}} do
+for _,pair in {{0,"C"},{59,"C"},{60,"B"},{79,"B"},{80,"A"},{96,"A"},{97,"S"},{100,"S"}} do
     local v=pair[1]
     local r=Q.result(v,v,v)
     assert(r.score==v and r.rank==pair[2])
@@ -14,7 +14,16 @@ end
 for _,v in {math.huge,-math.huge,0/0,-1,101,"90",false} do
     assert(not pcall(Q.result,v,50,100))
 end
-assert(Q.result(100,50,0).score==58 and Q.result(0,100,100).score==60)
+assert(Q.result(100,50,0).score==58 and Q.result(0,100,100).score==59)
+for i=1,3 do
+    local v={100,100,100}
+    v[i]=94
+    assert(Q.result(table.unpack(v)).rank=="A")
+    v[i]=95
+    assert(Q.result(table.unpack(v)).rank=="S")
+    v[i]=0
+    assert(Q.result(table.unpack(v)).rank=="C")
+end
 local p=G.join(1)
 local function capture(x,y,composition,range,n,visible)
     local f={}

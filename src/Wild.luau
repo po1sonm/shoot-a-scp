@@ -90,126 +90,46 @@ return function(K,C,profile,aiming)
         end
     end
     gate(false)
-    -- Separate padded home cells keep even the largest neighbours apart.
+    local Pen=require(game.ReplicatedStorage.Pen)
     local pets={}
     local pens=workspace.Patrol.Pens
-    -- Each rig supplies its own distance sampler and its double-support spacing.
-    local function penWalker(m,rng,home,radius)
-        local factory=m:FindFirstChild("PenWalk")
-        local bind=if factory and factory:IsA("ModuleScript") then require(factory)
-            elseif m:GetAttribute("WalkRig")=="SCP-096" then bindShy
-            elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
-        if not bind then return end
-        if not m.PrimaryPart then return false end
-        local sample,step,speed,offset,turnFeet=bind(m)
-        if not sample then return false end
-        if 2*radius<step then return function() end end
-        local pos=if radius<step then Vector3.new(0,0,step*.5) else Vector3.zero
-        m:PivotTo(home*CFrame.new(pos))
-        local yaw,phase=0,offset
-        local waitTime=rng:NextNumber(.1,1.3)
-        local leg
-        sample(phase)
-        return function(dt)
-            if waitTime>0 then waitTime-=dt return end
-            if not leg then
-                local angle=rng:NextNumber(-math.pi,math.pi)
-                if pos.Magnitude>.01 then
-                    angle=math.atan2(pos.X,pos.Z)+rng:NextNumber(-.75,.75)
-                end
-                local dir=CFrame.Angles(0,angle,0).LookVector
-                local dot=pos:Dot(dir)
-                local room=math.sqrt(math.max(0,radius^2-pos:Dot(pos)+dot^2))-dot
-                local steps=math.floor((room+.00001)/step)
-                if steps<1 then
-                    dir=-pos.Unit
-                    angle=math.atan2(-dir.X,-dir.Z)
-                    steps=1
-                end
-                local delta=math.atan2(math.sin(angle-yaw),math.cos(angle-yaw))
-                local length=rng:NextInteger(1,steps)*step
-                local pairs=math.ceil(math.abs(delta)/math.rad(30))
-                leg={dir=dir,delta=delta,pairs=pairs,turn=pairs*.28,
-                    length=length,time=length/speed+.18,elapsed=0}
-            end
-            leg.elapsed+=math.min(dt,.1)
-            if leg.elapsed<leg.turn then
-                local u=leg.elapsed/leg.turn
-                local facing=yaw+leg.delta*u
-                if turnFeet then turnFeet(phase,u,leg.delta,leg.pairs) end
-                m:PivotTo(home*CFrame.new(pos)*CFrame.Angles(0,facing,0))
-                return
-            end
-            local t=math.min(leg.time,leg.elapsed-leg.turn)
-            local ramp=.18
-            local dist=if t<ramp then t*t/(2*ramp)*speed
-                elseif t>leg.time-ramp then leg.length-(leg.time-t)^2/(2*ramp)*speed
-                else (t-ramp*.5)*speed
-            local at=pos+leg.dir*dist
-            m:PivotTo(home*CFrame.new(at)*CFrame.Angles(0,yaw+leg.delta,0))
-            sample(phase+dist)
-            if t>=leg.time then
-                pos,yaw,phase=at,yaw+leg.delta,phase+leg.length
-                leg=nil
-                waitTime=rng:NextNumber(.6,2.1)
-            end
-        end
-    end
+    local http=game:GetService("HttpService")
     local function watch(m)
-        if not m:IsA("Model") then return end
-        if not m:GetAttribute("Home") then return end
-        local rng=Random.new(m:GetAttribute("Seed"))
-        pets[m]={home=m:GetAttribute("Home"),span=m:GetAttribute("Roam"),rng=rng,
-            start=0,delay=rng:NextNumber(.1,2),dest=CFrame.identity}
-        local d=pets[m]
-        d.advance=penWalker(m,rng,d.home,d.span)
+        if m:IsA("Model") and m:GetAttribute("PetId") then pets[m]={retry=0} end
     end
     pens.DescendantAdded:Connect(watch)
     pens.DescendantRemoving:Connect(function(m) pets[m]=nil end)
     for _,m in pens:GetDescendants() do watch(m) end
-    local function wander()
-        local now=os.clock()
-        local viewer=workspace.CurrentCamera.CFrame.Position
-        for m,d in pets do
-            if d.advance or (d.home.Position-viewer).Magnitude>120 then continue end
-            -- A replicated Model can arrive before its Bone descendants.
-            if d.advance==false then
-                if not d.retry or now>=d.retry then
-                    d.retry=now+.25
-                    d.advance=penWalker(m,d.rng,d.home,d.span)
-                end
-                continue
-            end
-            if now>=d.start+d.delay then
-                local r=d.rng
-                d.from=d.dest
-                local a=r:NextNumber(-math.pi,math.pi)
-                local at=Vector3.new(math.cos(a),0,math.sin(a))*r:NextNumber(.2,1)*d.span
-                local diff=at-d.from.Position
-                local yaw=if r:NextNumber()<.55 then r:NextNumber(-1,1) else math.atan2(-diff.X,-diff.Z)
-                d.dest=CFrame.new(at)*CFrame.Angles(0,yaw,0)
-                d.start=now d.time=r:NextNumber(1.4,3.6) d.delay=d.time+r:NextNumber(.6,3.8)
-                d.still=false
-            end
-            if d.from and not d.still then
-                local u=math.min(1,(now-d.start)/d.time)
-                m:PivotTo(d.home*d.from:Lerp(d.dest,u*u*(3-2*u)))
-                d.still=u==1
-            end
+    local function walk(m,d,now,viewer)
+        local origin=m:GetAttribute("PenOrigin")
+        if not origin or not m.PrimaryPart or (origin.Position-viewer).Magnitude>125 then return end
+        local raw=m:GetAttribute("PenRoute")
+        if not raw then return end
+        if raw~=d.raw then d.route=http:JSONDecode(raw) d.raw=raw d.rest=false end
+        local factory=m:FindFirstChild("PenWalk")
+        local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif m:GetAttribute("WalkRig")=="SCP-096" then bindShy elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
+        if bind and not d.sample and now>=d.retry then
+            local sample,_,_,_,turn=bind(m)
+            d.sample,d.turn,d.retry=sample,turn,now+.25
+            d.rest=false
         end
+        if d.rest then return end
+        local a=d.route
+        local x,z,yaw,phase,u=Pen.sample(a,now)
+        m:PivotTo(origin*CFrame.new(x,0,z)*CFrame.Angles(0,yaw,0))
+        if u and d.turn then d.turn(phase,u,a.delta,a.pairs)
+        elseif d.sample then d.sample(phase) end
+        d.rest=now>=a.at+a.turn+a.duration
     end
     run.PreRender:Connect(function(dt)
         local viewer=workspace.CurrentCamera.CFrame.Position
-        for m,d in pets do
-            if d.advance and m.PrimaryPart and (d.home.Position-viewer).Magnitude<=120 then
-                d.advance(dt)
-            end
-        end
         local now=workspace:GetServerTimeNow()
+        for m,d in pets do walk(m,d,now,viewer) end
         for m,d in models do
             if not m.PrimaryPart then continue end
             local move=m:GetAttribute("Dodge")
-            if (d.walk or move) and d.start and d.duration and d.side then
+            if d.start and d.duration and d.side then
                 local x,z,turn=Evasion.sample(now-d.start,d.duration,d.side,d.depth,d.tone,move)
                 if d.walk then
                     local pos=Vector3.new(x,m.PrimaryPart.Size.Y/2,z)
@@ -231,7 +151,6 @@ return function(K,C,profile,aiming)
         elapsed+=dt
         if elapsed<.065 then return end
         elapsed=0
-        wander()
         local p=profile()
         if p and (C.zone(p)>1)~=open then gate(not open) end
         local now=os.clock()
