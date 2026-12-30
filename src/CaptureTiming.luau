@@ -54,6 +54,7 @@ function T.pose(t)
 end
 -- From the white print's single wobble to the last earned stage.
 T.durations={0,.74,.92,1.14,1.32,2.52}
+T.locks={.12,.34,.56,.91}
 T.beats={0,.18,.25,.91,.84,1.87}
 function T.timeline(item)
     local n=#item.dice

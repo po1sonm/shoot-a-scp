@@ -44,6 +44,8 @@ return function(K,card,max)
         local axis=CFrame.Angles(0,0,-(i-1)*pi/2)*F(0,vertical and 181 or 217,0)
         local rail={axis=axis,length=vertical and 434 or 362,layers={},plate=part(view),rivet=part(view),glint=part(view)}
         for j in ipairs(profile) do rail.layers[j]=part(view) end
+        rail.slide,rail.catch,rail.slot=part(view),part(view),part(view)
+        rail.etch={part(view),part(view),part(view)}
         if max>=5 then rail.fins={part(view),part(view),part(view)} end
         rails[i]=rail
     end
@@ -53,9 +55,18 @@ return function(K,card,max)
         local build=stage==4 and u or 1
         view.LightDirection=V(.72*cos(4*t),-.48+.35*sin(t*4),-.91).Unit
         for i,r in ipairs(rails) do
-            local progress=T.ease((build-.09*(i-1))/.53)
-            local length=r.length*progress
-            local origin=r.axis*F(-r.length*.5,0,0)
+            -- Each exact contact time is also an audio marker. The extrusion
+            -- starts edge-on, rolls into its seat, then latches over the seam.
+            local age=build*T.durations[4]
+            local dt=age-T.locks[i]
+            local duration=i==1 and T.locks[1] or i==4 and .36 or .29
+            local progress=T.ease(1+dt/duration)
+            local length=r.length*(.36+.64*progress)
+            local inset=1-T.ease(1+dt/math.min(duration,.17))
+            local seat=sin(pi*T.unit(dt/.16))^2
+            local axis=r.axis*F(0,20*inset-2.8*seat,-28*inset)
+                *CFrame.Angles((i%2==0 and 1 or -1)*1.34*inset,0,0)
+            local origin=axis*F(-r.length*.5,0,0)
             local shine=(t*.86+i*.27)%1
             -- Heat climbs from the bottom corners up both sides, then seals the crown.
             local order=({.42,.21,0,.21})[i]
@@ -71,9 +82,18 @@ return function(K,card,max)
                 local light=math.max(0,cos(t*4+i*pi/2+j*.64))^6
                 shape(r.layers[j],cf,length,b[3],b[4],color(b[6]):Lerp(H("FFFFFF"),light*.34),T.unit(progress*5))
             end
-            local lock=T.ease((build-.47-.09*(i-1))/.175)
+            local lock=T.ease(1+dt/.118)
             local endPoint=origin*F(r.length,0,9)
-            local stamp=22+6*sin(pi*lock)+6*melt-3*void
+            local stamp=22+6*sin(pi*lock)+3*seat+6*melt-3*void
+            local clamp=T.ease((dt+.04)/.113)
+            local cap=endPoint*F(-25-23*(1-clamp),0,1.3)
+            shape(r.slide,cap,32,14,4,color(1),lock)
+            shape(r.catch,cap*F(0,0,2.4),25,11,3,color(3),lock)
+            shape(r.slot,cap*F(0,0,4.1),16,4,1,color(2),clamp)
+            for k,notch in ipairs(r.etch) do
+                local f=axis*F(-r.length*.28+k*10,0,7)*CFrame.Angles(0,0,-.46)
+                shape(notch,f,4,11,1.5,color(k==2 and 5 or 2),lock)
+            end
             shape(r.plate,endPoint*CFrame.Angles(0,0,pi/2*(1-lock)+void*pi/4),stamp,stamp,5,color(2),lock)
             shape(r.rivet,endPoint*F(0,0,4)*CFrame.Angles(0,0,pi/4+void*t*1.72),11,11,4,color(7),lock)
             if r.fins then
@@ -86,7 +106,7 @@ return function(K,card,max)
                 end
             end
             local glint=origin*F(length*shine,0,8)*CFrame.Angles(0,0,.37)
-            shape(r.glint,glint,10+heat*45,16,1,color(5),.94*progress*sin(pi*shine))
+            shape(r.glint,glint,9+heat*45+18*seat,16,1,color(5),.94*progress*sin(pi*shine))
         end
     end
 end

@@ -161,6 +161,33 @@ local function prism(K,parent)
         end
     end
 end
+-- A brief spray at the physical joining corner. The rail order is
+-- clockwise from top-right; account for the card's position and rotation.
+local function filings(K,parent)
+    local metal={}
+    for i=1,4 do
+        metal[i]={}
+        for j=1,7 do
+            metal[i][j]=tile(K,parent,j%2==0 and "B4E3FF" or "FFFBEA")
+        end
+    end
+    return function(age,result)
+        local rot=math.rad(result.angle)
+        for i,group in ipairs(metal) do
+            local x=(i<=2 and 181 or -181)*result.size
+            local y=(i==1 or i==4) and -217*result.size or 217*result.size
+            local px=x*cos(rot)-y*sin(rot)+result.x
+            local py=x*sin(rot)+y*cos(rot)+result.y-6
+            for j,p in ipairs(group) do
+                local u=T.unit((age-T.locks[i])/(.14+.025*(j%4)))
+                local a=math.atan2(py,px)+.29*(j-4)
+                local d=9+(55+17*(j%3))*(1-(1-u)^2)
+                place(p,px+cos(a)*d,py+sin(a)*d+32*u^2,5+23*(1-u),2+j%3,
+                    math.deg(a)+17*u,(1-u)*T.unit(u*14))
+            end
+        end
+    end
+end
 local function goldFountain(K,parent)
     local shards={}
     for i=1,28 do
@@ -189,6 +216,7 @@ return function(K,back,card,clock,options,play)
     local chips=max>=3 and spectrum(K,back)
     local inner=max>=3 and spokes(K,back)
     local gold=max>=5 and goldFountain(K,back)
+    local spray=max>=4 and filings(K,back)
     local metal=max>=4 and Frame(K,card,max)
     local sounded,locks,forging=1,0,false
     local low,charge=false,false
@@ -233,14 +261,18 @@ return function(K,back,card,clock,options,play)
             sparkle=sin(pi*T.unit((u-.177)/.362))^2
         elseif stage==4 then
             local sweep=sin(pi*u)
-            local strike=sin(pi*T.unit((u-.72)/.28))
+            local strike=sin(pi*T.unit((u-.713)/.287))^2
             result.size+=-.109*sweep+.086*strike
             result.angle=-7*sin(2*pi*u)*sweep+2.6*strike
             result.depth=-.08*sweep
-            result.y=12*sweep-(options.shake and 8*hit or 0)
+            result.y=12*sweep+13*strike-(options.shake and 8*hit or 0)
             sparkle=strike^2
-            for i,stamp in ipairs({.12,.34,.56}) do
-                if age>=stamp and locks<i then
+            for i,stamp in ipairs(T.locks) do
+                local dt=age-stamp
+                local impulse=sin(pi*T.unit(dt/.177))^2
+                result.angle+=(i%2==1 and -1 or 1)*1.9*impulse
+                result.y+=impulse*5
+                if i<4 and age>=stamp and locks<i then
                     locks=i
                     if age-stamp<.09 then play("lock",.56,.86+.13*i) end
                 end
@@ -296,6 +328,11 @@ return function(K,back,card,clock,options,play)
                 +.31*sin(pi*T.unit(since/.19))-.082*sin(pi*T.unit((since-.19)/.17))
             result.titleAngle=-8*math.exp(-10*time)*cos(21*time)*(1-u)
         end
+        if stage==4 and since>=0 then
+            local drop=T.ease(time/.086)
+            result.titleScale=drop*(1+.11*sin(pi*T.unit(time/.20)))
+            result.titleDrop=-18*(1-drop)+5*sin(pi*T.unit(time/.19))
+        end
         if stage==3 and since>=0 then
             result.titleAngle=11*math.exp(-8*time)*cos(16*time)*(1-u)
             result.titleScale*=1+.105*sin(pi*T.unit(time/.268))
@@ -307,6 +344,7 @@ return function(K,back,card,clock,options,play)
         if stage>=4 then result.shade=.117+.043*ramp end
         if stage>=5 then result.shade=.16+.063*ramp end
         if stage==6 then result.shade=.223+.14*ramp-.061*T.ease((u-.76)/.24) end
+        if spray then spray(stage==4 and age or -1,result) end
         if gold then gold(t,stage==5 and u or 0,stage==5 and ramp or 0) end
         if chips then
             arcs(stage==3 and u or 0,stage==3 and sparkle or 0)

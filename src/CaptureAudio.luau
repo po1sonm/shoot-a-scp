@@ -34,6 +34,8 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    lock={{"click",.12,2.13,1.4,.51,.08,-12,2,1}},
+    alloy={{"tap",.24,.82,.59,.79,.05,4,-3,0},{"click",.34,1.62,1.12,.38,.07,-8,2,1}},
     epic={{"air",.58,2.1,.60,.63,.055,-5,2,1},{"click",.36,1.31,2.06,.36,.13,-6,1,1}},
     spring={{"click",.26,.94,1.81,.61,.03,-9,3,2},{"air",.30,1.55,2.1,.42,.02,-12,1,1}},
     turn={{"air",.58,1.21,2.18,.36,.04,-14,-2,2}},

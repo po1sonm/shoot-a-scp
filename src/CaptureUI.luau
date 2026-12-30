@@ -215,7 +215,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local y=card.Position.Y.Offset
         local above=math.max(0,half-y-268)
         local below=math.max(0,half+y-228)
-        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below,fx.titleAngle)
+        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,below+(fx.titleDrop or 0),fx.titleAngle)
         for i,b in ipairs(shadows) do b.BackgroundTransparency=1-develop*(.147-i*.02) end
         floor.BackgroundTransparency=1-.39*develop
         contact.BackgroundTransparency=1-.28*develop
