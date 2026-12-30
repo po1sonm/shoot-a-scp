@@ -473,10 +473,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         local t=G.live[id]
         local valid=if G.training[uid] then drillSample(p,aim,root) else checkSample(p,t,aim,root)
         local ok,msg,item,drilled=G.track(uid,op,id,now,aim.token,valid)
-        if ok and op=="hold" and t then
-            local at,dx,dz=Evasion.plan(t,t.rarity,now,now-G.focus[uid].start,dodgeRoll)
+        if ok and t and (op=="begin" or op=="hold") and Evasion.tuning[t.rarity] then
+            local at,dx,dz=Evasion.plan(t,t.rarity,now,dodgeRoll)
+            if op=="begin" then
+                G.focus[uid].required=Evasion.focus(C.cameras[p.cam].focus,t.rarity,t.expires-now,t.evadeUntil-now)
+            end
             if at then
                 t.move=Vector3.new(at,dx,dz)
+                if not t.model:GetAttribute("DodgeUntil") then t.model:SetAttribute("DodgeUntil",t.evadeUntil) end
                 t.model:SetAttribute("Dodge",t.move)
             end
         end

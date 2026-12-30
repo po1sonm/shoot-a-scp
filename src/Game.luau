@@ -99,7 +99,7 @@ return function(C,roll)
         f.last=now f.samples+=1
         if op=="hold" then return true end
         G.cancel(uid)
-        if op~="finish" or now-f.start+C.capture.grace<C.cameras[p.cam].focus then return false,"Недостаточно фокуса" end
+        if op~="finish" or now-f.start+C.capture.grace<(f.required or C.cameras[p.cam].focus) then return false,"Недостаточно фокуса" end
         if drill then
             local amount=C.dummy[p.dummy][1]
             G.timers[uid]=f.start

@@ -42,6 +42,8 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         end
         table.clear(hidden)
     end
+    local Evasion=require(game.ReplicatedStorage.Evasion)
+    local required,offSince,evading
     local token,lockedTarget,start,lastSample,pending=0,nil,0,0,false
     local touch,pressed,consumed=nil,false,false
     local V=Vector2.new
@@ -223,29 +225,51 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         if lockedTarget and (not lockedTarget.Parent or not lockedTarget.PrimaryPart) then
             cancel() consumed=true
         end
+        local correcting=false
         local m=lockedTarget or nearest(xy,radius,trainer)
         if m then
             local pt,on=cam:WorldToViewportPoint(m.PrimaryPart.Position)
             local projected=V(pt.X,pt.Y)
-            if pressed then xy=xy:Lerp(projected,spec.assist) end
+            local assist=if lockedTarget and evading then spec.assist*.55 else spec.assist
+            if pressed then xy=xy:Lerp(projected,assist) end
             if not on or (projected-xy).Magnitude>math.min(radius,cam.ViewportSize.Y*7/math.max(pt.Z,1)) then
-                cancel() consumed=true m=nil
+                offSince=offSince or now
+                -- Brief recovery for a cutback. Never send a missed ray or
+                -- finish while off target. Stay inside the server sample gap.
+                if on and lockedTarget and evading and now-offSince<.12 and now-lastSample<C.capture.gap-.065 then
+                    correcting=true
+                else
+                    cancel() consumed=true m=nil
+                end
+            else
+                if offSince and lockedTarget then start+=now-offSince end
+                offSince=nil
             end
         end
         local progress=0
         if pressed and not consumed and not pending and m and blend>=.99 then
             if not lockedTarget then
                 token+=1 lockedTarget=m start=now lastSample=now
+                required,evading=spec.focus,false
+                local tone=m:GetAttribute("Tone")
+                if not training and Evasion.tuning[tone] and m:GetAttribute("Start") and m:GetAttribute("Duration") then
+                    local clock=workspace:GetServerTimeNow()
+                    local remaining=m:GetAttribute("Start")+m:GetAttribute("Duration")-clock
+                    local deadline=m:GetAttribute("DodgeUntil")
+                    local budget=deadline and deadline-clock
+                    required=Evasion.focus(spec.focus,tone,remaining,budget)
+                    evading=not deadline or clock<deadline
+                end
                 sample("begin",xy)
             end
-            progress=math.clamp((now-start)/spec.focus,0,1)
-            if progress>=1 then
+            progress=math.clamp(((offSince or now)-start)/required,0,1)
+            if not correcting and progress>=1 then
                 pending=true consumed=true
                 sample("finish",xy)
                 lockedTarget=nil
                 local sent=token
                 task.delay(3,function() if pending and token==sent then pending=false notice("Повторите снимок") end end)
-            elseif now-lastSample>=C.capture.sample then
+            elseif not correcting and now-lastSample>=C.capture.sample then
                 lastSample=now sample("hold",xy)
             end
         end
@@ -256,6 +280,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         status.TextColor3=ink
         status.Text=if success then "КАДР ПРИНЯТ" elseif pending then "ОБРАБОТКА"
             elseif consumed then (touchUI and "Отпусти палец" or "Отпусти ЛКМ")
+            elseif correcting then "ВЕДИ ЦЕЛЬ"
             elseif lockedTarget then "ФОКУС   "..math.floor(progress*100).."%"
             elseif m then (training and "МАНЕКЕН" or "SCP").."   •   В КАДРЕ" else "ГОТОВО"
         fill.Size=UDim2.fromScale(if success or pending then 1 else progress,1)

@@ -36,6 +36,7 @@ return function(K,C,profile,aiming)
         local sample=bindWalk(m)
         if not sample then return end
         d.walk=sample d.start=start d.duration=duration d.side=side
+        d.maxStride=1.55*92/duration
     end
     local function add(m)
         if not m.PrimaryPart or models[m] then return end
@@ -210,7 +211,8 @@ return function(K,C,profile,aiming)
                     local pos=Vector3.new(x,m.PrimaryPart.Size.Y/2,z)
                     m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,d.side*math.pi/2+turn,0))
                     -- Drive the original Walk049 bones by actual ground travel.
-                    d.stride=if d.prev then d.stride+(pos-d.prev).Magnitude else 46-d.side*x
+                    -- A dash is a long step, not a 5x speed-up of the walk loop.
+                    d.stride=if d.prev then d.stride+math.min((pos-d.prev).Magnitude,d.maxStride*dt) else 46-d.side*x
                     d.prev=pos
                     d.walk(d.stride)
                 elseif not m:GetAttribute("Walk049") then
