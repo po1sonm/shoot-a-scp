@@ -247,18 +247,21 @@ local function index()
     progress(win,177,463,521,31,n/8,n.."/8")
     progress(win,16,535,681,59,C.count(p)/16,"Открыто  "..C.count(p).."/16")
     icon(win,"Index",29,525,71)
-    local detail=box(win,716,98,268,242,"383544","131019",17,"484554")
+    local detail=box(win,716,98,268,278,"383544","131019",17,"484554")
     local known=p.seen[tostring(selected)]
     card(detail,8,8,252,144,selected,1,not known)
-    label(detail,0,154,268,46,known and C.species[selected].name or "???",30)
-    label(detail,0,200,268,30,known and (rarity(selected)[1].."  •  "..C.money(C.species[selected].rate).."/с ×1") or "???",20,rarity(selected)[2])
-    local bonus=box(win,716,355,268,239,"373641","15121B",17,"484554")
-    icon(bonus,"Coins",9,15,97)
-    label(bonus,108,22,151,40,"За зону",21)
-    label(bonus,106,61,151,48,"+"..C.money(zone*C.zoneReward),31,"8EFF61")
-    label(bonus,0,114,268,40,C.zones[zone][1],23)
+    label(detail,0,152,268,40,known and C.species[selected].name or "???",30)
+    label(detail,0,191,268,28,known and (rarity(selected)[1].."  •  "..C.money(C.species[selected].rate).."/с ×1") or "???",20,known and rarity(selected)[2] or "A5A4B5")
+    if known then
+        require(R.QualityUI).best(K,detail,p.bestShots and p.bestShots[tostring(selected)])
+    end
+    local bonus=box(win,716,389,268,205,"373641","15121B",17,"484554")
+    icon(bonus,"Coins",12,11,82)
+    label(bonus,108,11,151,37,"За зону",21)
+    label(bonus,106,48,151,45,"+"..C.money(zone*C.zoneReward),31,"8EFF61")
+    label(bonus,0,92,268,35,C.zones[zone][1],23)
     local claimed=p.claimed[tostring(zone)]
-    button(bonus,10,164,248,64,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
+    button(bonus,10,131,248,64,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
 end
 local petList=require(R:WaitForChild("Pets"))(K,C,card,send,notice,function(name) open(name) end)
 local penPage=1

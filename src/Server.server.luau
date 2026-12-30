@@ -7,6 +7,19 @@ local P=require(script.Parent.Profiles)
 local G=require(script.Parent.Game)(C,math.random)
 local event=R.Action
 local world=workspace.Patrol
+local Quality=require(script.Parent.PhotoQuality)(C,require(script.Parent.QualityConfig))
+-- Photograph through the transparent camera rail, never through solid scenery.
+-- The scoring ray does not change hit eligibility.
+local obstructions=RaycastParams.new()
+obstructions.FilterType=Enum.RaycastFilterType.Include
+local walls={}
+for _,part in world.Landscape:GetDescendants() do
+    if part:IsA("BasePart") and part.CanQuery and part.Transparency<.95 then table.insert(walls,part) end
+end
+obstructions.FilterDescendantsInstances=walls
+local function visible(origin,delta)
+    return workspace:Raycast(origin,delta,obstructions)==nil
+end
 local function tag(part,title)
     local b=Instance.new("BillboardGui")
     b.Size=UDim2.fromOffset(175,34)
@@ -434,7 +447,7 @@ local function checkSample(p,t,sample,root)
     end
     local along=delta:Dot(d)
     local r=math.min(11,along*C.radius*1.35)
-    return along>0 and (delta-d*along).Magnitude<=r+1.7
+    return along>0 and (delta-d*along).Magnitude<=r+1.7,delta
 end
 local function validDrill(p,root)
     local pen=world.Pens["Pen"..p.seat]
@@ -519,8 +532,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
     if op=="endPractice" then practice(pl,p,false) return end
     if op=="begin" or op=="hold" or op=="finish" then
         if type(aim)~="table" or type(id)~="number" or id%1~=0 then G.cancel(uid) return end
+        for key in aim do
+            if key~="origin" and key~="direction" and key~="token" then G.cancel(uid) return end
+        end
         local t=G.live[id]
-        local valid=if G.training[uid] then drillSample(p,aim,root) else checkSample(p,t,aim,root)
+        local valid,delta
+        local attempt=G.focus[uid]
+        if G.training[uid] then valid=drillSample(p,aim,root)
+        else valid,delta=checkSample(p,t,aim,root) end
         local ok,msg,item,drilled=G.track(uid,op,id,now,aim.token,valid)
         if ok and t and (op=="begin" or op=="hold") and Evasion.tuning[t.rarity] then
             local at,dx,dz=Evasion.plan(t,t.rarity,now,dodgeRoll)
@@ -533,6 +552,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
                 t.model:SetAttribute("Dodge",t.move)
             end
         end
+        local record
+        if ok and t and delta then
+            local f=G.focus[uid] or attempt
+            local clear=visible(aim.origin,delta)
+            local x,y,composition=Quality.measure(t.model.PrimaryPart,delta,aim.direction.Unit,t.kind==6)
+            Quality.observe(f,now,x,y,composition,clear)
+            if item then record=Quality.finish(p,f,item,delta.Magnitude,clear) end
+        end
         if item then
             local impact=t.model:GetPivot()
             local bonus=anomalies:reward(p,item,G.pending[uid],aim.origin.Z,now)
@@ -540,6 +567,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             -- Presentation data is not part of the player's saved inventory.
             local shown=table.clone(item)
             shown.exposure=C.exposure(item)
+            shown.newRecord=record
             local watchdog=math.max(C.returnDelay,Exposure.timeline(shown).finish+1.5)
             task.delay(watchdog,deliver,pl,p,item.id)
             event:FireClient(pl,p,msg,shown,nil,impact,bonus)
@@ -641,6 +669,11 @@ while task.wait(.05) do
         R:SetAttribute("AnomalyState",if state then http:JSONEncode(state) else nil)
     end
     for _,pl in Players:GetPlayers() do pose(pl) end
+    for uid,f in G.focus do
+        if f.id>0 and (now-f.last>C.capture.gap or not G.live[f.id] or now>=G.live[f.id].expires) then
+            G.cancel(uid)
+        end
+    end
     for id,t in G.live do
         local m=t.model
         if now>=t.expires then
@@ -655,4 +688,3 @@ while task.wait(.05) do
         end
     end
 end
-

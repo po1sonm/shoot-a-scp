@@ -14,7 +14,8 @@ end
 local sight=part("Sight","    local required,offSince","    local root=anchor")
 local follow=part("Sight","    local function aimPoint","    local function held")
 local ray=part("Server.server","local function atDeck","local function validDrill")
-local tracking=part("Server.server","        local t=G.live[id]\n        local valid=","        if item then")
+local Quality=require("../src/PhotoQuality")(C,require("../src/QualityConfig"))
+local tracking=part("Server.server","        for key in aim do","        if item then\n            local impact=")
 local make=luau.load([[
 return function(G,p,workspace,cam,input,clock,root)
     local os={clock=clock}
@@ -34,12 +35,12 @@ return function(G,p,workspace,cam,input,clock,root)
 ]]..tracking..[[
         assert(ok,msg)
         if op=="hold" then result.holds+=1 end
-        if item then result.finish=now end
+        if item then result.finish=now assert(item.quality and p.bestShots[tostring(item.kind)].score==item.quality.score) end
     end
 ]]..sight..follow..[[
     return follow,result,checkSample
 end
-]],{environment={C=C,Evasion=E,Vector2=rb.Vector2,Vector3=rb.Vector3,Color3=rb.Color3,
+]],{environment={Quality=Quality,visible=function() return true end,C=C,Evasion=E,Vector2=rb.Vector2,Vector3=rb.Vector3,Color3=rb.Color3,
     Enum=rb.Enum,UDim2=rb.UDim2,task={delay=function() end}},injectGlobals=true})()
 local function signal()
     return {Connect=function(self,f) self.fire=f end}
@@ -53,7 +54,7 @@ local function trial(camId,kind,mode,bodyHeight)
     p.cam=camId p.owned[tostring(camId)]=true
     p.xp=80000
     local now=6.5
-    local m={Name="1",PrimaryPart={Size=if kind==13 then shySize else rb.Vector3.new(3,5,3)},Parent=true,Depth=if kind==13 then 243 else 81,Tone=tone,Start=0,Duration=13,WalkRig=if kind==13 then "SCP-096" else nil,
+    local m={Name="1",PrimaryPart={CFrame=rb.CFrame.identity,Size=if kind==13 then shySize else rb.Vector3.new(3,5,3)},Parent=true,Depth=if kind==13 then 243 else 81,Tone=tone,Start=0,Duration=13,WalkRig=if kind==13 then "SCP-096" else nil,
         GetAttribute=function(self,k) return self[k] end,SetAttribute=function(self,k,v) self[k]=v end}
     local t={kind=kind,rarity=tone,model=m,depth=m.Depth,start=0,size=1,expires=m.Duration}
     G.live[1]=t

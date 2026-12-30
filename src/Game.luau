@@ -32,6 +32,7 @@ return function(C,roll)
                     p.skillCurve=2
                 end
                 p.cash=C.balance(p.cash)
+                if type(p.bestShots)~="table" then p.bestShots={} end
                 if not C.carried(p) then p.hand=nil end
                 p.seat=seat
                 G.nonce[uid]=0

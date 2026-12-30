@@ -16,7 +16,8 @@ for _,v in dm:GetDescendants() do
     end
 end
 local world=dm.Workspace.Patrol
-assert(scripts==35 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(dm.ReplicatedStorage.QualityUI and dm.ServerScriptService.QualityConfig and dm.ServerScriptService.PhotoQuality)
+assert(scripts==38 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -206,4 +207,3 @@ do
     assert(leg.Transform~=planted)
     print("PASS: SCP-096 slot, bones, stride, loop and turn")
 end
-

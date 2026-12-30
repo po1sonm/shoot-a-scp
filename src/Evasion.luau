@@ -30,8 +30,12 @@ function E.plan(target,rarity,now,random)
     local lateral=spec.swerve*(.65+.35*random())*(if random()<.5 then -1 else 1)
     -- Avoid pushing into the entrance wall or running out of lane on a dash.
     local speed=92/(target.expires-target.start)
-    local forward=random()<.65 or at*speed<stride
+    -- Repeated holds favour a cut in the opposite direction. Keep the
+    -- first dash unpredictable and always leave the gate clear.
+    local forward=random()<(if target.lastForward==nil then .65 elseif target.lastForward then .20 else .80)
+    if at*speed<stride then forward=true end
     if (at+spec.attack)*speed+stride>=92 then forward=false end
+    target.lastForward=forward
     return at,if forward then stride else -stride,lateral
 end
 

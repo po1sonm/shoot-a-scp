@@ -129,13 +129,16 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
     K.label(stats,10,4,245,50,"Luck ×"..item.mult,32,"FFE872")
     K.label(stats,245,4,248,50,"$"..item.rate.."/с",33,"89FF72")
     local direct=Stages(K,backdrop,card,clock,options,play)
+    local quality=item.quality and require(script.Parent.QualityUI).create(root,K,item,options)
     local white=K.new(root,"Frame",0,0,0,0)
     white.BackgroundColor3=H("F9FFFF")
     white.Size=root.Size
     white.ZIndex=7
     local exit=K.button(root,0,0,166,44,"gray","Пропустить",skip,18)
-    exit.AnchorPoint=Vector2.new(1,1)
-    exit.Position=UDim2.new(1,-18,1,-16)
+    -- The admin launcher owns the bottom-right corner for authorized users.
+    local admin=screen.Parent and screen.Parent:FindFirstChild("SCPAdminControl")
+    exit.AnchorPoint=Vector2.new(admin and 0 or 1,1)
+    exit.Position=if admin then UDim2.new(0,14,1,-16) else UDim2.new(1,-18,1,-16)
     exit.ZIndex=10
     local lastValue,lastTick,developed="",-1,false
     local exposure=item.exposure
@@ -147,6 +150,7 @@ return function(screen,K,C,item,clock,subject,options,play,skip)
         local diceFade=T.ease((t-T.roll+.09)/.22)*(1-T.ease((t-clock.last-.42)/.26))
         local fold=T.ease((t-clock.film)/T.collapse)
         local show=t-clock.reveal
+        if quality then quality(show,bounds,scale.Scale) end
         local stage,phase=T.phase(clock,t)
         local fx=direct(t,stage,phase)
         local home=T.ease((t-clock.finish+.54)/.34)

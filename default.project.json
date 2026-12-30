@@ -86,6 +86,7 @@
       "CaptureTiming": {
         "$path": "src/CaptureTiming.luau"
       },
+      "QualityUI": { "$path": "src/QualityUI.luau" },
       "CaptureUI": {
         "$path": "src/CaptureUI.luau"
       },
@@ -95,6 +96,8 @@
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
+      "QualityConfig": { "$path": "src/QualityConfig.luau" },
+      "PhotoQuality": { "$path": "src/PhotoQuality.luau" },
       "AnomalyConfig": {
         "$path": "src/AnomalyConfig.luau"
       },
