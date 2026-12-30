@@ -108,12 +108,12 @@ local function spectrum(K,parent)
             local lane=(i%7)/7
             local a=i*2.39+hand*(t*.91+rise*1.7)
             local z=.55+.45*cos(a)
-            local r=(221+lane*132+44*sin(pi*u))*rise
+            local r=(268+lane*207+54*sin(pi*u))*rise
             local x=cos(a)*r*1.18
             local y=sin(a)*r*.69+hand*x*.33
             local w=(4+10*z)*(1+.9*light)
             place(p,x,y,w*(.28+math.abs(cos(t*6+i))),w*1.62,math.deg(a)+270*u,
-                rise*(.46+.33*z+.21*light))
+                rise*(.46+.33*z+.21*light)*(1-T.ease((u-.77)/.23)))
         end
     end
 end
@@ -140,7 +140,7 @@ local function prism(K,parent)
             local function project(j)
                 local a=1.5+drift*5.2-j*(.052+.047*rise)
                 local d=1/(1-.36*sin(a))
-                local r=rise*(241+67*light+23*drift)
+                local r=rise*(294+98*light+48*drift)
                 local x=sign*r*cos(a)*d
                 local y=sign*r*sin(a)*.58*d-.46*x
                 return x,y,d
@@ -273,6 +273,36 @@ local function field(K,back)
                 stroke(j+32,cos(a)*radius,sin(a)*radius,(50+j%3*41)*z,5+j%3*5,
                     math.deg(a),j%2==0 and "FFED82" or "B3FF94",z*.78*intensity)
             end
+        elseif stage==3 then
+            -- A pair of broken prism wings, with a different focal distance
+            -- for each feather. The two sides pass the film in opposite depth.
+            for j=0,11 do
+                local side=j<6 and -1 or 1
+                local k=j%6
+                local v=T.unit((age-.076-.022*k)/.704)
+                local approach=T.ease(v/.42)
+                local exit=T.ease((v-.43)/.57)
+                local a=(k-2.5)*.242+.39*(1-approach)-.37*exit
+                local z=1/(1.59-.67*approach-.42*exit+.105*side*sin(t*4+k))
+                local r=(223+125*approach+256*exit+12*k)*z
+                local x=dx+side*r*cos(a)
+                local y=dy+r*sin(a)*.94+side*32*sin(pi*v)
+                local angle=math.deg(a)*side+side*(21-49*exit)
+                local length=(134+17*(k%3))*z
+                local width=(34+16*sin(pi*v))*z
+                local alpha=sin(pi*v^.82)
+                local id=j*4
+                local hue=(.46+.052*k+(side<0 and .17 or 0)+u*.13)%1
+                local body=Color3.fromHSV(hue,.66,1)
+                local light=Color3.fromHSV(hue,.23,1)
+                local nx=-sin(math.rad(angle))*width
+                local ny=cos(math.rad(angle))*width
+                stroke(id+1,x,y,length,width,angle,body,alpha*.67)
+                stroke(id+2,x-nx*.39,y-ny*.39,length+8,width*.17,angle,light,alpha*intensity)
+                stroke(id+3,x+nx*.35,y+ny*.35,length*.93,width*.22,angle,"433488",alpha*.78)
+                stroke(id+4,x+side*length*.46*cos(math.rad(angle)),y+side*length*.46*sin(math.rad(angle)),
+                    width*.62,width*.62,angle+45,light,alpha)
+            end
         else
             for _,p in ipairs(cells) do p.Visible=false end
         end
@@ -325,11 +355,11 @@ return function(K,back,card,clock,options,play)
             local inhale=T.ease(u/.165)*(1-T.ease((u-.165)/.129))
             local surge=T.ease((u-.196)/.164)*(1-T.ease((u-.36)/.293))
             local settle=sin(pi*T.unit((u-.557)/.443))^2
-            result.size+=-.167*inhale+.194*surge-.069*settle
+            result.size+=-.203*inhale+.235*surge-.081*settle
             result.angle=12*inhale-14*surge+5*settle
             result.depth=-.22*inhale+.089*surge-.057*settle
-            result.parallax=.21*inhale-.17*surge+.071*settle
-            result.x=39*sin(2*pi*u)*sin(pi*u)+(options.shake and 8*hit or 0)
+            result.parallax=.32*inhale-.22*surge+.091*settle
+            result.x=53*sin(2*pi*u)*sin(pi*u)+(options.shake and 8*hit or 0)
             result.y=-22*surge+16*settle
             sparkle=sin(pi*T.unit((u-.177)/.362))^2
         elseif stage==4 then
