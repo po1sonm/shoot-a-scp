@@ -90,6 +90,38 @@ local function spectrum(draw,p,intensity)
     end
 end
 
+-- Sparks originate on the moving clamp, in the card's space. Arcs are
+-- integrated visually and die on the floor, without simulated rigid bodies.
+local function foundry(draw,p,intensity)
+    for i,stamp in ipairs(T.locks) do
+        local dt=p.age-stamp
+        local side=i<=2 and 1 or -1
+        local top=(i==1 or i==4) and 1 or -1
+        local foot=p.cf:PointToWorldSpace(V(side*1.81,top*2.17,.23)*p.size3)
+        if dt>=-.12 and dt<.27 then
+            local q=T.unit((dt+.12)/.12)
+            local jaw=p.cf*F(side*(1.81*p.size3+2*(1-q)),top*2.17*p.size3,.3+1.9*(1-q))
+            local alpha=q*(1-T.ease(dt/.16))
+            draw.box("Press",jaw,.73,.43,.41,"45638A",alpha,Enum.Material.Metal)
+            draw.box("PressurePad",jaw*F(-side*.29,0,.03),.088,.49,.5,"CAEDFF",alpha)
+            draw.box("LockLight",jaw*F(0,.01,.217),.26,.072,.062,"DAFFFF",alpha*intensity,neon)
+        end
+        if dt>=0 and dt<.38 then
+            local u=dt/.38
+            for j=1,10 do
+                local v=V(side*(2+j%3)*1.5,4.7*sin(j*2.39)+2,cos(j*2.39)*3.9)
+                local function point(time)
+                    local xyz=foot+v*time-V(0,16*time^2,0)
+                    return V(xyz.X,math.max(.037,xyz.Y),xyz.Z)
+                end
+                draw.line("Filings",point(math.max(0,dt-.045)),point(dt),.034,
+                    j%2==0 and "FFDB8B" or "DFFBFF",intensity*(1-u)^1.42,neon)
+            end
+        end
+    end
+    debris(draw,p.age-.91,16,4.7,Vector3.zero,"B5C9D8")
+end
+
 return function(draw,p,options)
     local age=p.t-p.clock.printAt
     local center=p.cf.Position
@@ -112,6 +144,7 @@ return function(draw,p,options)
     local intensity=options.flash and 1 or .42
     p.power=.42+p.light*1.76
     p.dark=0
+    if i==4 then foundry(draw,p,intensity) end
     if i==3 then spectrum(draw,p,intensity) end
     if i==2 then spring(draw,p,intensity) end
 end

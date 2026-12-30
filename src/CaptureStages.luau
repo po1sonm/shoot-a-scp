@@ -120,6 +120,13 @@ return function(clock,options,play)
             result.size+=-.109*sweep+.086*strike
             result.angle=-7*sin(2*pi*u)*sweep+2.6*strike
             result.depth=-.08*sweep
+            result.yaw=.48*sin(2*pi*u)*sweep
+            result.orbit=.45*sweep
+            result.pitch=-.22*sweep
+            result.crane=1.88*sin(2*pi*u)*sweep
+            result.lift=.62*T.ease(u/.2)*(1-T.ease((u-.61)/.188))
+            result.bank=options.shake and -.038*hit or 0
+            result.pullback=.86*sweep
             result.y=12*sweep+13*strike-(options.shake and 8*hit or 0)
             sparkle=strike^2
             for i,stamp in ipairs(T.locks) do

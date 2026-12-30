@@ -7,7 +7,7 @@ local gold={"532438","A04511","FFF1A2","FFAB19","FFFFD7","FB670B","F94C36"}
 local cosmic={"06051C","100921","A365FF","14102F","B6FFFF","322156","FF7DF3"}
 -- offset across, z, width, depth, bevel tilt, material stop
 local profile={
-    {0,-5,22,6,0,1},{0,0,18,6,0,2},{6.8,4,5,3,-.56,3},
+    {0,-10,25,17,0,1},{0,0,21,6,0,2},{6.8,4,5,3,-.56,3},
     {0,4,9,3,0,4},{-6.2,4.2,5,3,.56,5},{.7,5.7,2,1.4,0,6},
 }
 local function rails(parent,max)
@@ -33,6 +33,9 @@ local function rails(parent,max)
         for j in ipairs(profile) do rail.layers[j]=part() end
         rail.slide,rail.catch,rail.slot=part(),part(),part()
         rail.etch={part(),part(),part()}
+        rail.socket,rail.bolt,rail.slit=part(),part(),part()
+        rail.bolt.Shape=Enum.PartType.Cylinder
+        rail.socket.Shape=Enum.PartType.Cylinder
         if max>=5 then
             rail.fins={part(),part(),part()}
             rail.gild={}
@@ -61,7 +64,7 @@ local function rails(parent,max)
             local length=r.length*(.36+.64*progress)
             local inset=1-T.ease(1+dt/math.min(duration,.17))
             local seat=sin(pi*T.unit(dt/.16))^2
-            local axis=r.axis*F(0,20*inset-2.8*seat,-28*inset)
+            local axis=r.axis*F(0,31*inset-2.8*seat,6-48*inset)
                 *CFrame.Angles((i%2==0 and 1 or -1)*1.34*inset,0,0)
             local origin=axis*F(-r.length*.5,0,0)
             local shine=(t*.86+i*.27)%1
@@ -107,6 +110,11 @@ local function rails(parent,max)
             end
             shape(r.plate,endPoint*CFrame.Angles(0,0,pi/2*(1-lock)+void*pi/4),stamp,stamp,5,color(2),lock)
             shape(r.rivet,endPoint*F(0,0,4)*CFrame.Angles(0,0,pi/4+void*t*1.72),11,11,4,color(7),lock)
+            local swivel=endPoint*F(0,0,9+12*(1-lock))*CFrame.Angles(0,0,pi*1.25*lock+void*t*.42)
+            local pin=swivel*CFrame.Angles(0,pi*.5,0)
+            shape(r.socket,pin,5,14,14,color(1),lock)
+            shape(r.bolt,swivel*F(0,0,2.4)*CFrame.Angles(0,pi*.5,0),4,10,10,color(5),lock)
+            shape(r.slit,swivel*F(0,0,4.7),7,1.43,1,color(2),lock)
             if r.fins then
                 local edge=origin*F(length*(i==2 and 1-coat or coat),0,8.35)*CFrame.Angles(0,0,-.17)
                 shape(r.burnish,edge,5+29*heat,20,1.3,H("FFF4A2"),heat^.5)
