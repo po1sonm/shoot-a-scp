@@ -21,6 +21,9 @@ local function cube()
         local p=Instance.new("Part")
         p.Anchored=true
         p.CanCollide=false
+        p.CanTouch=false
+        p.CanQuery=false
+        p.CastShadow=false
         p.Size=size
         p.CFrame=cf
         p.Color=H(color)
@@ -41,34 +44,30 @@ local function cube()
     end
     return m
 end
-return function(parent,item,clock,play,C)
-    local view=Instance.new("ViewportFrame")
-    view.Size=UDim2.fromOffset(900,420)
-    view.Position=UDim2.fromOffset(-450,-210)
-    view.BackgroundTransparency=1
-    view.Ambient=H("C6C9EA")
-    view.LightColor=H("FFFFFF")
-    view.LightDirection=V(-.5,-.7,-.85)
+return function(parent,item,clock,play,C,camera)
+    local view=Instance.new("Folder")
+    view.Name="LocalLuck"
     view.Parent=parent
-    local camera=Instance.new("Camera",view)
-    camera.FieldOfView=30
-    camera.CFrame=CF(0,0,22)
-    view.CurrentCamera=camera
     local dice,landing={},{}
     for i,number in ipairs(item.dice) do
         local m=cube()
         landing[i]=faces[C.tier(number)]:Inverse()
+        m:ScaleTo(.19)
         m.Parent=view
+        for _,b in ipairs(m:GetChildren()) do b.Transparency=1 end
         dice[i]=m
     end
     local cols=math.min(#dice,4)
     local stopped=0
     return function(t)
         local fade=T.ease((t-clock.last-.42)/.26)
-        view.Visible=t>=T.roll and fade<1
-        if not view.Visible then return end
-        view.ImageTransparency=1-(1-fade)*T.ease((t-T.roll)/.16)
+        if not view or t<T.roll then return end
+        if fade>=1 then view:Destroy() view=nil return end
+        local alpha=1-(1-fade)*T.ease((t-T.roll)/.16)
+        local aspect=camera.ViewportSize.X/math.max(1,camera.ViewportSize.Y)
+        local depth=6.6*.19/math.tan(math.rad(camera.FieldOfView*.5))*math.max(1,1.48/aspect)
         for i,m in ipairs(dice) do
+            for _,b in ipairs(m:GetChildren()) do b.Transparency=alpha end
             local stop=T.firstStop+(i-1)*T.stagger
             local dt=t-stop
             local u=T.unit((t-T.roll)/(stop-T.roll))
@@ -84,7 +83,7 @@ return function(parent,item,clock,play,C)
             local z=-6*(1-T.ease(u*3))+bounce*.36+math.sin(u*math.pi)*1.12
             local sign=i%2==0 and 1 or -1
             local lift=-1.7*(1-u)^3+math.sin(u*math.pi)*.97+bounce*.24
-            m:PivotTo(CF(x,y+lift,z)*
+            m:PivotTo(camera.CFrame*CF(x*.19,(y+lift)*.19,z*.19-depth)*
                 CFrame.Angles(.14+spin*math.pi*3.5,sign*(.16+spin*math.pi*4.25),sign*(spin*2+bounce*.095))*
                 landing[i])
             if dt>=0 and stopped<i then

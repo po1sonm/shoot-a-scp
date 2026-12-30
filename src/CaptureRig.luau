@@ -2,6 +2,10 @@
 local R=game:GetService("ReplicatedStorage")
 local Models=require(R.Models)
 local T=require(R.CaptureTiming)
+local Frame=require(R.CaptureFrame)
+local Stages=require(R.CaptureStages)
+local Space=require(R.CaptureAnomaly)
+local Dice=require(R.CaptureDice)
 local V,CF,H=Vector3.new,CFrame.new,Color3.fromHex
 local function strip(parent,color)
     local p=Instance.new("Part")
@@ -65,14 +69,8 @@ local function optics(rig,subject,center,span,clock,options)
         seal[i]=strip(rig,i%4==0 and "FFF1A3" or "55DBFF")
         dust[i]=strip(rig,i%3==0 and "FFF4AC" or "BAFAFF")
     end
-    -- Film gate. A pair of lit sprocket edges unroll behind the subject,
-    -- folding into a sheet with the actual aspect of the print's picture.
-    local gate,perfs,bands={},{},{}
-    for i=1,4 do gate[i]=strip(rig,"FFF9E5") end
-    for i=1,12 do perfs[i]=strip(rig,"90DAFF") end
+    local bands={}
     for i=1,16 do bands[i]=strip(rig,i%2==0 and "E4FCFF" or "52AFFF") end
-    local emulsion=strip(rig,"33577C")
-    emulsion.Material=Enum.Material.SmoothPlastic
     local ground,shards={},{}
     for i=1,28 do ground[i]=strip(rig,i%4==0 and "FFF9C2" or "69DDFF") end
     for i=1,15 do shards[i]=strip(rig,i%3==0 and "FFF5B1" or "A2F8FF") end
@@ -92,7 +90,7 @@ local function optics(rig,subject,center,span,clock,options)
             halo:Destroy()
             glow:Destroy()
             scan.Transparency=1
-            for _,list in ipairs({ring,shock,seal,dust,gate,perfs,ground,shards,{emulsion}}) do
+            for _,list in ipairs({ring,shock,seal,dust,ground,shards}) do
                 for _,b in ipairs(list) do b.Transparency=1 end
             end
             return
@@ -203,29 +201,6 @@ local function optics(rig,subject,center,span,clock,options)
             end
         end
         if fold>0 then
-            local size=1-.80*fold+.046*math.sin(2*math.pi*fold)
-            local h=span*(.88*size+.38*fold)
-            local w=h*322/307
-            local open=T.ease(fold/.46)
-            local ink=open*(1-T.ease((fold-.82)/.18))
-            local film=plane*CFrame.Angles(.58*(1-fold),-.52*(1-fold),-.21*(1-fold))
-                *CF(0,0,-span*(.58*size+.025))
-            emulsion.Size=V(w*math.max(.001,open),h,.022)
-            emulsion.CFrame=film
-            emulsion.Transparency=1-.79*ink
-            for i,b in ipairs(gate) do
-                local sign=i%2==0 and 1 or -1
-                local side=i<=2
-                local edge=h*.046
-                b.Size=side and V(edge,h,.026) or V(w*math.max(.001,open),edge,.026)
-                b.CFrame=film*CF(side and sign*w*.5*open or 0,side and 0 or sign*h*.5,.027)
-                b.Transparency=1-.96*ink
-            end
-            for j,b in ipairs(perfs) do
-                b.Size=V(h*.032,h*.071,.025)
-                b.CFrame=film*CF((j>6 and 1 or -1)*w*.563*open,h*((j-1)%6-2.5)*.164,.036)
-                b.Transparency=1-ink*T.ease((fold-((j-1)%6)*.06)/.21)
-            end
             local scale=span*(1-.80*fold)
             scan.Size=V(scale*1.12,.026+span*.012,.045)
             scan.CFrame=plane*CF(0,(.5-fold)*scale,scale*.56)
@@ -234,7 +209,7 @@ local function optics(rig,subject,center,span,clock,options)
     end
 end
 
-return function(session,character,cam,item,impact,index,clock,options,entry)
+return function(session,character,cam,item,impact,index,clock,options,entry,play,C)
     local torso=character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
     local rig=Instance.new("Folder")
     rig.Name="LocalExposure"
@@ -274,6 +249,13 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
     end
     local prop=Models.camera(index)
     prop:ScaleTo(.65)
+    for _,part in ipairs(prop:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide=false
+            part.CanTouch=false
+            part.CanQuery=false
+        end
+    end
     prop.Parent=rig
     local front=0
     local lens
@@ -342,6 +324,65 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
         end
     end
     local trailsCleared=false
+    local floorParams=RaycastParams.new()
+    floorParams.FilterType=Enum.RaycastFilterType.Include
+    local map=workspace:FindFirstChild("Patrol")
+    floorParams.FilterDescendantsInstances=map and {map:FindFirstChild("Landscape") or map} or {}
+    local contact=workspace:Raycast(center+V(0,.25,0),V(0,-math.max(64,span*3),0),floorParams)
+    local ground=contact and contact.Position or center-V(0,extent.Y*.5,0)
+    local normal=contact and contact.Normal or Vector3.yAxis
+    local tangent=normal:Cross(-direction)
+    if tangent.Magnitude<.001 then tangent=normal:Cross(Vector3.zAxis) end
+    local lateral=tangent.Unit
+    local base=CFrame.fromMatrix(ground,lateral,normal,lateral:Cross(normal))
+    local drawWorld=Frame.new(rig)
+    drawWorld.base=base
+    local stagePose=Stages(clock,options,play)
+    local dice=Dice(rig,item,clock,play,C,cam)
+    local grade=Instance.new("ColorCorrectionEffect")
+    grade.Name="LocalPrintExposure"
+    grade.Parent=cam
+    session:add(function() grade:Destroy() end)
+    local lamp=strip(rig,"FFFFFF")
+    lamp.Size=V(.07,.07,.07)
+    local fill=Instance.new("PointLight",lamp)
+    fill.Brightness=0
+    fill.Range=13
+    local relief
+    -- Freeze the client copy, including the sampled walk pose. Preserve
+    -- textured skinned assets as a miniature sculpture in the print.
+    local function develop(p)
+        if not relief then
+            if walk then walk(contactDistance) walk=nil end
+            relief={}
+            local root=CF(center)*impact.Rotation
+            for _,b in ipairs(subject:GetDescendants()) do
+                if b:IsA("BasePart") then
+                    table.insert(relief,{b,root:ToObjectSpace(b.CFrame),b.Size})
+                end
+            end
+        end
+        local f=p.fold
+        local target=base*p.cf
+        local zoom=2.49*p.size3/span
+        local facing=target.Rotation*CFrame.Angles(0,math.pi,0)
+        local rotation=impact.Rotation:Lerp(facing,f)*CFrame.Angles(.22*math.sin(math.pi*f),0,-.38*math.sin(math.pi*f))
+        local factor=1+(zoom-1)*f
+        local depth=1-.79*f
+        local location=target:PointToWorldSpace(V(0,.41,doctor and 1.31 or .47)*p.size3)
+        local pivot=CF(center:Lerp(location,f))*rotation
+        if doctor then
+            subject:ScaleTo(subjectScale*factor)
+            subject:PivotTo(pivot*CF(-offset.Position*factor))
+        else
+            for _,v in ipairs(relief) do
+                local b,rest,sz=v[1],v[2],v[3]
+                local xyz=rest.Position
+                b.Size=V(sz.X,sz.Y,sz.Z*depth)*factor
+                b.CFrame=pivot*CF(V(xyz.X,xyz.Y,xyz.Z*depth)*factor)*rest.Rotation
+            end
+        end
+    end
     local function draw(t)
         local strike=T.unit((t-T.shutter)/.18)
         local beat=math.max(0,t-clock.hit)
@@ -428,12 +469,42 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
             view=entry.cf:Lerp(view,intro)
             fov=entry.fov+(fov-entry.fov)*intro
         end
-        -- Return under the developed print before handing control back to Custom.
+        local stage,phase=T.phase(clock,t)
+        local p=stagePose(t,stage,phase,aspect)
+        p.clock=clock
+        local diceShade=T.ease((t-T.roll+.06)/.22)*(1-T.ease((t-clock.last-.34)/.29))
+        grade.Brightness=-.16*diceShade+(options.flash and t>=T.shutter and .55*(1-strike)^2 or 0)
+        if t>=clock.film then
+            drawWorld.base=base
+            Frame.paper(drawWorld,p)
+            Space(drawWorld,p,options)
+            drawWorld.finish(p)
+            develop(p)
+            local shot=base*p.camera
+            local aim=base:PointToWorldSpace(p.cf.Position)
+            -- Keep the camera inside the lane when a wall blocks its path.
+            local sight=shot.Position-aim
+            local obstacle=workspace:Raycast(aim,sight,floorParams)
+            if obstacle and obstacle.Distance<sight.Magnitude-.05 then
+                local near=aim+sight.Unit*math.max(.65,obstacle.Distance-.31)
+                shot=CF(near)*shot.Rotation
+            end
+            local blend=T.ease((t-clock.film)/T.collapse)
+            view=view:Lerp(shot,blend)
+            fov+=blend*(p.fov-fov)
+            grade.Brightness=-p.dark+(options.flash and (p.flare or 0) or 0)
+            grade.TintColor=H("FFFFFF"):Lerp(H("A18ACA"),p.dark*1.45)
+            fill.Color=p.ink
+            fill.Range=10+4*p.size3
+            fill.Brightness=blend*(options.flash and p.power or math.min(.42,p.power))
+            lamp.CFrame=base*p.cf*CF(.7,.74,2.1)
+        end
+        -- Ease back to the player's original view during the optional readout.
         local home=T.ease((t-clock.finish+.48)/.45)
         cam.CFrame=view:Lerp(oldCF,home)
         cam.FieldOfView=fov+(oldFov-fov)*home
         expose(t,origin,tip,flight,fold,view,lift)
-        if subject.Parent~=rig then return end
+        dice(t)
         if t<clock.hit then
             local remaining=math.min(contactDistance,.85)*(1-T.ease(u))
             subject:PivotTo(impact-V(step*remaining,0,0))
@@ -443,13 +514,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
                 *CFrame.fromAxisAngle(right,-.48*recoil+.095*brace)*CFrame.fromAxisAngle(direction,.16*recoil)
             subject:PivotTo(kick*impact.Rotation*CF(-offset.Position))
             if walk then walk(contactDistance) walk=nil end
-        else
-            local size=1-.80*fold+.046*math.sin(2*math.pi*fold)
-            subject:ScaleTo(subjectScale*size)
-            local portrait=CFrame.lookAt(center+lift,view.Position).Rotation*CFrame.Angles(0,.39,0)
-            local pivot=impact.Rotation:Lerp(portrait,fold)*CFrame.Angles(.16*math.sin(math.pi*fold),0,-.29*math.sin(math.pi*fold))
-            subject:PivotTo(CF(center+lift)*pivot*CF(-offset.Position*size))
         end
+        return p
     end
-    return draw,subject
+    return draw
 end

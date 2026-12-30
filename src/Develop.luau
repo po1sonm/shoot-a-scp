@@ -76,8 +76,9 @@ return function(gui,K,C)
             session:connect(humanoid.Died,close)
             session:connect(player.CharacterRemoving,close)
             session:connect(gui.Destroying,close)
+            session:connect(player.AncestryChanged,function(_,parent) if not parent then close() end end)
             session:connect(workspace:GetPropertyChangedSignal("CurrentCamera"),close)
-            local draw,subject=Rig(session,character,cam,item,impact,index,clock,options,entry)
+            local draw=Rig(session,character,cam,item,impact,index,clock,options,entry,play,C)
             local t=0
             local function skip()
                 if active~=session then return end
@@ -93,7 +94,7 @@ return function(gui,K,C)
             session:connect(inputs.InputBegan,function(input,used)
                 if not used and input.KeyCode==Enum.KeyCode.E then skip() end
             end)
-            local paint=UI(screen,K,C,item,clock,subject,options,play,skip)
+            local paint=UI(screen,K,C,item,clock,options,play,skip)
             local cues={{T.release-.09,"turn"},{T.catch,"catch"},{T.shutter,"shutter"},
                 {T.roll,"spin"},{clock.beam-.51,"charge"},{clock.beam,"beam"},{clock.hit,"hit"},{clock.film,"fold"},
                 {clock.printAt,"paper"}}
@@ -113,8 +114,7 @@ return function(gui,K,C)
                     releaseMovement()
                     if humanoid.MoveDirection.Magnitude>.1 then close() return end
                 end
-                draw(t)
-                paint(t)
+                paint(t,draw(t))
             end
             session:connect(run.RenderStepped,function(dt)
                 local ok,err=pcall(frame,dt)
