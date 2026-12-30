@@ -2,6 +2,7 @@ local R=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
 local C=require(R.Catalog)
 local Exposure=require(R.CaptureTiming)
+local Small=require(R.SmallRig)
 local A=require(R.Models)
 local P=require(script.Parent.Profiles)
 local G=require(script.Parent.Game)(C,math.random)
@@ -174,7 +175,8 @@ local function garden(pl,p)
     for j,v in p.pen do
         local m=A.creature(v.kind,v.mut)
         local x,z,spacing=C.layout(p.capacity,v.slot)
-        m:ScaleTo(v.size)
+        local small=m:GetAttribute("SmallWalk")
+        m:ScaleTo(v.size*(if small then 1.5 else 1))
         local _,extent=m:GetBoundingBox()
         local radius=Vector2.new(extent.X,extent.Z).Magnitude/2
         local factor=math.min(1,spacing*.33/radius)
@@ -182,7 +184,7 @@ local function garden(pl,p)
         if factor<1 then m:ScaleTo(m:GetScale()*factor) end
         local cf,size=m:GetBoundingBox()
         local foot=m:GetPivot().Y-cf.Y+size.Y/2
-        local lift=if m:GetAttribute("WalkRig")=="SCP-096" or m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
+        local lift=if small or m:GetAttribute("WalkRig")=="SCP-096" or m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" or m:FindFirstChild("PenWalk") then pen.Pad.Size.Y/2 else .08
         local home=pen.Pad.CFrame*CFrame.new(x,foot+lift,z)
         m:PivotTo(home)
         m:SetAttribute("Home",home)
@@ -325,6 +327,7 @@ local function join(pl)
     if pl.Parent~=Players then pcall(P.release,id) return end
     if not ok then pcall(P.release,id) pl:Kick("Профиль занят или временно недоступен") return end
     local p=G.join(id,data)
+    if p and not data and C.trioPreview then p.capacity=2 end
     if not p then pcall(P.release,id) pl:Kick("Все шесть загонов заняты") return end
     garden(pl,p)
     local function spawnChar(char)
@@ -390,8 +393,16 @@ local function spawnTarget(lane)
     local depth=27+54*math.floor(k/2)+216*zone
     local side=if k%2==0 then 1 else -1
     local kind=anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
+    -- Keep all three within the starter lens, including after a successful photo.
+    local showcase=C.trioPreview and lane<=3
+    if C.trioPreview and zone==0 then
+        -- One of each for the demo, no duplicates hiding the small targets.
+        kind=lane
+        if showcase then depth=({27,40,56})[lane] end
+    end
     local model=A.creature(kind,1)
-    local size=math.random(85,130)/100
+    local small=model:GetAttribute("SmallWalk")
+    local size=if showcase then 1.25 else math.random(85,130)/100
     local doctor=(kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
     model:ScaleTo(if doctor then size else size*1.5)
     if doctor then
@@ -402,18 +413,20 @@ local function spawnTarget(lane)
     model.Name=tostring(serial)
     model:SetAttribute("Depth",depth)
     model:SetAttribute("Tone",C.species[kind].rarity)
-    local duration=math.random(10,16)
-    local start=workspace:GetServerTimeNow()-math.random()*duration*.45
+    local grounded=doctor or small
+    local duration=if small then (if model:GetAttribute("WalkRig")=="SCP-529" then 48 else 36) else math.random(10,16)
+    local progress=if showcase then ({.36,.41,.49})[lane] else math.random()*.45
+    local start=workspace:GetServerTimeNow()-progress*duration
     model:SetAttribute("Start",start)
     model:SetAttribute("Duration",duration)
     model:SetAttribute("Side",side)
     local rarity=C.species[kind].rarity
     local x=Evasion.sample(workspace:GetServerTimeNow()-start,duration,side,depth,rarity)
-    local y=if doctor then model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(workspace:GetServerTimeNow()*5+serial))*.7
-    model:PivotTo(CFrame.new(x,y,-depth)*CFrame.Angles(0,if doctor then side*math.pi/2 else math.pi-side*.65,0))
+    local y=if grounded then model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(workspace:GetServerTimeNow()*5+serial))*.7
+    model:PivotTo(CFrame.new(x,y,-depth)*CFrame.Angles(0,if grounded then side*math.pi/2 else math.pi-side*.65,0))
     model.Parent=targets
     G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model,
-        start=start,duration=duration,side=side,rarity=rarity,doctor=doctor}
+        start=start,duration=duration,side=side,rarity=rarity,grounded=grounded,small=small}
 end
 for i=1,16 do spawnTarget(i) end
 local function atDeck(pos)
@@ -426,7 +439,9 @@ local function checkSample(p,t,sample,root)
     if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
         and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
     local delta=t.model.PrimaryPart.Position-o
-    if t.kind==13 then
+    if t.small then
+        delta=Small.aim(t.model.PrimaryPart,o,d)-o
+    elseif t.kind==13 then
         local up=Vector3.yAxis
         local normal=up-d*d.Y
         local h=t.model.PrimaryPart.Size.Y*.46
@@ -610,8 +625,8 @@ while task.wait(.05) do
             task.defer(spawnTarget,t.lane)
         else
             local x,z,turn=Evasion.sample(now-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
-            local y=if t.doctor then m.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(now*5+id))*.7
-            local yaw=if t.doctor then t.side*math.pi/2 else math.pi-t.side*.65
+            local y=if t.grounded then m.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(now*5+id))*.7
+            local yaw=if t.grounded then t.side*math.pi/2 else math.pi-t.side*.65
             m:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,yaw+turn,0))
         end
     end

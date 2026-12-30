@@ -45,6 +45,16 @@ for i,name in ipairs(C.names) do
         rate=if zone==1 then ({1,2,2,3,4,7,9,13})[k] else ({11,13,17,23,30,39,50,64})[k],
         color=C.colors[i],shape=k}
 end
+-- Only the isolated Studio fixture reuses the first three common entries.
+-- Keep all indexes, pool sizes, rarity, income, and non-Studio saves intact.
+if script and script:GetAttribute("TrioPreview") and game:GetService("RunService"):IsStudio() then
+    C.trioPreview=true
+    for i,entry in {{"SCP-529","Джози","96969D"},{"SCP-131-A","SCP-131-A","E77917"},{"SCP-131-B","SCP-131-B","D5A727"}} do
+        local s=C.species[i]
+        s.key,s.name,s.color=table.unpack(entry)
+        C.names[i],C.colors[i]=s.name,s.color
+    end
+end
 -- One integer draw per lane, independent of camera luck. Rows follow catalog order.
 C.spawnWeights={
     {3000,2850,2650,700,520,135,105,40},

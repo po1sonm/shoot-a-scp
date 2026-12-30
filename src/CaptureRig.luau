@@ -223,7 +223,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry)
     subject:ScaleTo(subjectScale)
     -- Reuse the distance sampler on our clone only. Recover its phase from the
     -- recorded lane transform, then stop sampling when the exposure hits.
-    local walk=doctor and require(if item.kind==13 then R.Walk096 else R.Walk049)(subject)
+    local walk=if subject:GetAttribute("SmallWalk") then require(R.SmallRig).bind(subject)
+        else doctor and require(if item.kind==13 then R.Walk096 else R.Walk049)(subject)
     local step=math.sign(impact.LookVector.X)
     local contactDistance=math.clamp(46+step*impact.Position.X,0,92)
     for _,b in ipairs(subject:GetDescendants()) do
