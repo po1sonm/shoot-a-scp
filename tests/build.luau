@@ -17,11 +17,15 @@ for _,v in dm:GetDescendants() do
 end
 local world=dm.Workspace.Patrol
 assert(dm.ReplicatedStorage.QualityUI and dm.ServerScriptService.QualityConfig and dm.ServerScriptService.PhotoQuality)
-assert(scripts==38 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==42 and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
-assert(not dm:FindFirstChild("AnomalyFX",true),"experimental location VFX must stay on the separate branch")
+assert(not dm:FindFirstChild("AnomalyFX",true),"legacy anomaly effect must not run twice")
+assert(dm.StarterPlayer.StarterPlayerScripts.LocationFX:IsA("LocalScript"))
+for _,name in {"LocationClock","LocationArt","LocationAudio"} do
+    assert(dm.ReplicatedStorage[name]:IsA("ModuleScript"),name)
+end
 assert(dm.ReplicatedStorage.Walk096 and dm.ReplicatedStorage.Specimens["SCP-096"].PrimaryPart)
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
