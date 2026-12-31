@@ -28,15 +28,24 @@ end
 -- against the actual horizontal footprint at placement (head along -X).
 function P.reptileSpot(w,h,r,items,people)
     local x,z=w*.5-r-P.margin-.01,h*.5-r-P.margin-.01
-    for _,a in {-x,x} do for _,b in {z,-z} do
-        if not P.inside(a,b,r,w,h) or not P.clear(a,b,r,items) then continue end
-        local free=true
+    if x<0 or z<0 then return end
+    local function try(a,b)
+        if not P.inside(a,b,r,w,h) or not P.clear(a,b,r,items) then return end
         for _,pl in people do
             local dx=math.max(0,math.abs(a-pl.x)-r)
             local dz=math.max(0,math.abs(b-pl.z)-r*.37)
-            if square(dx,dz)<(pl.r+P.gap)^2 then free=false break end
+            if square(dx,dz)<(pl.r+P.gap)^2 then return end
         end
-        if free then return {x=a,z=b} end
+        return {x=a,z=b}
+    end
+    for _,a in {-x,x} do for _,b in {z,-z} do
+        local point=try(a,b) if point then return point end
+    end end
+    -- If the random search and corners fail, sample the entire legal area.
+    local nx,nz=math.max(1,math.ceil(x*2)),math.max(1,math.ceil(z*2))
+    for i=0,nx do for j=0,nz do
+        local point=try(-x+2*x*i/nx,-z+2*z*j/nz)
+        if point then return point end
     end end
 end
 -- Stable fallback only for legacy/invalid saves. Players are never snapped to it.
@@ -58,7 +67,8 @@ function P.fit(m,v)
     if m:GetAttribute("WalkRig")=="SCP-682" then
         -- Centre the swept disk on Core. The longest horizontal reach across the
         -- stride and turns is below 6.05 at unit scale, including the tail tip.
-        local scale=math.clamp(1.69+.20*((v.size or 1)-1),1.66,1.73)
+        -- Containment-only scale; preserve the swept disk, visual footprint and field rig.
+        local scale=math.clamp(.95+.20*((v.size or 1)-1),.91,.99)
         m:ScaleTo(scale)
         local height=m.PrimaryPart.Size.Y
         return 6.10*scale,height/2+.00035,height
