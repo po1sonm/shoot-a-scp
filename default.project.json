@@ -138,6 +138,7 @@
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "LocationFX": { "$path": "src/LocationFX.client.luau" },
+        "SafeZoneCamera": { "$path": "src/SafeZoneCamera.client.luau" },
         "SCPFontPreview": { "$path": "src/SCPFontPreview.client.luau" },
         "Photo": {
           "$path": "src/Photo.client.luau"
