@@ -58,3 +58,9 @@
 - Готово к ревью. Проверены появление, поимка, фотография и загон на ПК и в горизонтальном эмуляторе Studio. [Журнал, кадры и видео](https://github.com/po1sonm/shoot-a-scp/blob/integration/scp-682-framing/Obsidian/SCP%20Project/Models/SCP-682.md).
 - Изменены Specimen, preview682, Reptile, интеграция в Catalog, Server, Wild, Sight, Pen, PenService, CaptureRig, Kit и тесты. Активных правок нет. Временный вид только для отдельной Studio-сборки Preview682. Слоты SCP-999 и SCP-2295 сохранены.
 - Блокеров для проверки нет. Перед публикацией координатору согласовать постоянный слот, права на ассеты и включение в общую сборку. Не переносить тестовый каталог в основную игру автоматически.
+
+## 2026-12-31 · DAN-682-11 · Каньон, слот 11 · В main
+
+Дэн · рабочая ветка `integration/scp-682-slot11` от main `18de836f4e63782e96a22c4dd0e4dfcfd9e51bdb`. [Игровая сборка 171feb2](https://github.com/po1sonm/shoot-a-scp/commit/171feb2f7101416ad54c56e065f8d15c1fd51c2c) · последний push в main [a2de6ca911b37392cf649eb43260f92e1501d455](https://github.com/po1sonm/shoot-a-scp/commit/a2de6ca911b37392cf649eb43260f92e1501d455) · [проверки и снимки](https://github.com/po1sonm/shoot-a-scp/blob/main/Obsidian/SCP%20Project/Models/SCP-682.md).
+
+По запросу Дэна вид 11 теперь SCP-682, раньше «Флюс». Тестового спавна на лугу нет. Сохранены «Редкий», 17 и 1450/10000. Перенесены Specimen, Reptile, Walk, кадрирование и маршрут загона поверх SilverPrint. Проверены Studio, 24 набора тестов и сборка. Работа с файлами завершена. Для публикации в Roblox требуется проверка прав игры на ассеты. Блокеров для GitHub нет.
