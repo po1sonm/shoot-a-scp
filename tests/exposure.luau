@@ -29,7 +29,7 @@ for _,camera in C.cameras do
             local sum=0
             for _,w in C.spawnWeights[species.zone] do sum+=w end
             near(e.steps[1].oneIn,sum/e.weight)
-            local target=sum/e.weight/(1-((band[1]-1)/1000)^n)
+            local target=sum/e.weight/(1-((band[1]-1)/6)^n)
             near(e.steps[tier].oneIn,target)
             -- A late impact must still reach the end of its velocity curve.
             -- Test both sides of every boundary, not just the final snap.
@@ -75,12 +75,12 @@ for i,flat in faces do
     assert((settled*flat).LookVector.Z<-.96)
 end
 local bands={0,0,0,0,0,0}
-for number=1,1000 do bands[C.tier(number)]+=1 end
-assert(table.concat(bands,",")=="120,180,350,230,110,10")
-assert(C.diceMultiplier({1,651,301,121})==48,"one, four, three, two")
-assert(C.diceMultiplier({1})==2 and C.diceMultiplier({120})==2)
-assert(C.diceMultiplier({991})==6 and C.diceMultiplier({1000})==6)
+for number=1,6 do bands[C.tier(number)]+=1 end
+assert(table.concat(bands,",")=="1,1,1,1,1,1")
+assert(C.diceMultiplier({1,4,3,2})==48,"one, four, three, two")
+assert(C.diceMultiplier({1})==2 and C.diceMultiplier({2})==2)
+assert(C.diceMultiplier({5})==5 and C.diceMultiplier({6})==6)
 assert(C.diceMultiplier(table.create(8,1))==256)
-assert(C.diceMultiplier(table.create(8,1000))==1679616)
+assert(C.diceMultiplier(table.create(8,6))==1679616)
 assert(not fs.readFile("src/CaptureUI.luau"):find("table.concat(item.dice",1,true))
-print("PASS: toss poses, six faces, d1000 bands, odds and timeline for all cameras")
+print("PASS: toss poses, six faces, uniform integer dice, odds and timeline for all cameras")

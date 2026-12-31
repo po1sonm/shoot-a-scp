@@ -51,7 +51,7 @@ local function description(e,i)
     local tickets=e.weight.."/"..e.total
     if i==1 then return "Базовый шанс вида в зоне   ·   "..tickets end
     return "Базовый спаун × кадр этой ступени или выше   ·   "..tickets.." × (1 − ("..
-        e.steps[i].below.."/1000)^"..e.count..")"
+        e.steps[i].below.."/"..e.sides..")^"..e.count..")"
 end
 
 return function(screen,K,C,item,clock,options,play,skip)

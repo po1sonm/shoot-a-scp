@@ -1,6 +1,6 @@
 local place=require("./place")
 local C=require("../src/Catalog")
-local G=require("../src/Game")(C,function() return .5 end)
+local G=require("../src/Game")(C,function() return 4 end)
 local n=0
 local function check(ok) assert(ok,tostring(n)) n+=1 end
 for i=1,6 do check(G.join(i).seat==i) end

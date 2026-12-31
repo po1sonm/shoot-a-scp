@@ -4,7 +4,7 @@ local new=require("../src/Game")
 local serde=require("@lune/serde")
 local checks=0
 local function test(ok,msg) assert(ok,msg) checks+=1 end
-local face=.1
+local face=1
 local G=new(C,function() return face end)
 local p=G.join(1)
 local function spawn(id,depth,kind)
@@ -73,8 +73,8 @@ act("sell",1,time,false)
 act("batch",{1},time,false)
 act("capacity",2,time,false)
 act("all",0,time,false)
-for i,n in {121,301,651,881,991} do
-    spawn(i+5) face=(n-.5)/1000
+for i,n in {2,3,4,5,6} do
+    spawn(i+5) face=n
     focus(i+5)
     local it=complete(i+5)
     test(G.returnPet(1,it.id),"return")
@@ -115,7 +115,7 @@ local raw=serde.encode("json",G.leave(1))
 local restored=new(C,math.random).join(1,serde.decode("json",raw))
 test(restored.hand==5 and C.carried(restored).id==5 and restored.cash==p.cash and restored.serial==p.serial and restored.bag[1].mult==p.bag[1].mult,"save")
 -- Progress through actual purchases from a fresh profile. No balance edits.
-G=new(C,function() return .25 end)
+G=new(C,function() return 2 end)
 p=G.join(1)
 time,token=0,0
 local ticks,photos,training=0,0,0

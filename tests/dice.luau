@@ -1,22 +1,23 @@
--- Deterministic authoritative capture tests for weighted product rewards; no Roblox Studio.
+-- Deterministic authoritative capture tests for uniform product rewards; no Roblox Studio.
 local C=require("../src/Catalog")
 local new=require("../src/Game")
 local serde=require("@lune/serde")
 
 local bands={0,0,0,0,0,0}
-for number=1,1000 do bands[C.tier(number)]+=1 end
-assert(table.concat(bands,",")=="120,180,350,230,110,10")
-assert(C.diceMultiplier({1,651,301,121})==48)
+for number=1,6 do bands[C.tier(number)]+=1 end
+assert(table.concat(bands,",")=="1,1,1,1,1,1")
+assert(C.diceMultiplier({1,4,3,2})==48)
 for n=1,8 do
     assert(C.diceMultiplier(table.create(n,1))==2^n)
-    assert(C.diceMultiplier(table.create(n,1000))==6^n)
+    assert(C.diceMultiplier(table.create(n,6))==6^n)
 end
 
-local tickets={1,651,301,121}
+local tickets={1,4,3,2}
 local draws=0
-local G=new(C,function()
+local G=new(C,function(lo,hi)
+    assert(lo==1 and hi==6,"exact d6 RNG interval")
     draws+=1
-    return (assert(tickets[draws])-.5)/1000
+    return assert(tickets[draws])
 end)
 local p=assert(G.join(1))
 p.cam=5
@@ -36,7 +37,7 @@ assert(item.base==1 and item.rate==48 and item.price==48*C.capture.sale)
 assert(p.cash==C.capture.initial and C.income(p)==0)
 assert(not G.track(1,"finish",1,now+dur,1,true) and draws==4)
 local e=C.exposure(item)
-local exact=e.total/e.weight/(1-.65^4)
+local exact=e.total/e.weight/(1-(3/6)^4)
 assert(math.abs(e.steps[4].oneIn-exact)<1e-8)
 assert(G.returnPet(1,item.id))
 
@@ -46,4 +47,4 @@ table.insert(saved.bag,{id=99,kind=1,base=1,rate=1,price=6,tier=1,mult=1,mut=1,d
 local restored=assert(new(C,math.random).join(1,serde.decode("json",serde.encode("json",saved))))
 assert(restored.bag[1].rate==48 and restored.bag[1].mult==48)
 assert(restored.bag[2].rate==1 and restored.bag[2].mult==1 and restored.bag[2].price==6)
-print("PASS: weighted faces, product 48, eight-die limits, one server draw/cube, truthful tier odds, old captured rewards")
+print("PASS: equally likely faces, product 48, eight-die limits, one server draw/cube, truthful tier odds, old captured rewards")

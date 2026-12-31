@@ -161,7 +161,8 @@ return function(C,roll)
             G.timers[uid]=now
             local best,dice=0,{}
             for i=1,C.cameras[p.cam][3] do
-                dice[i]=math.clamp(1+math.floor(roll()*1000),1,1000)
+                dice[i]=roll(1,C.diceSides)
+                assert(dice[i]%1==0 and dice[i]>=1 and dice[i]<=C.diceSides,"Invalid die face")
                 best=math.max(best,dice[i])
             end
             local tier=C.tier(best)
