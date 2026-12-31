@@ -24,6 +24,21 @@ function P.pick(w,h,r,items,people,random)
         if P.clear(x,z,r,items) and P.clear(x,z,r,people) then return {x=x,z=z} end
     end
 end
+-- The full turning disk must clear the fence and other pets. Check players
+-- against the actual horizontal footprint at placement (head along -X).
+function P.reptileSpot(w,h,r,items,people)
+    local x,z=w*.5-r-P.margin-.01,h*.5-r-P.margin-.01
+    for _,a in {-x,x} do for _,b in {z,-z} do
+        if not P.inside(a,b,r,w,h) or not P.clear(a,b,r,items) then continue end
+        local free=true
+        for _,pl in people do
+            local dx=math.max(0,math.abs(a-pl.x)-r)
+            local dz=math.max(0,math.abs(b-pl.z)-r*.37)
+            if square(dx,dz)<(pl.r+P.gap)^2 then free=false break end
+        end
+        if free then return {x=a,z=b} end
+    end end
+end
 -- Stable fallback only for legacy/invalid saves. Players are never snapped to it.
 function P.restore(pos,r,w,h,others)
     if type(pos)=="table" and P.inside(pos.x,pos.z,r,w,h) and P.clear(pos.x,pos.z,r,others) then
@@ -40,6 +55,14 @@ function P.restore(pos,r,w,h,others)
     end end
 end
 function P.fit(m,v)
+    if m:GetAttribute("WalkRig")=="SCP-682" then
+        -- Centre the swept disk on Core. The longest horizontal reach across the
+        -- stride and turns is below 6.05 at unit scale, including the tail tip.
+        local scale=math.clamp(1.69+.20*((v.size or 1)-1),1.66,1.73)
+        m:ScaleTo(scale)
+        local height=m.PrimaryPart.Size.Y
+        return 6.10*scale,height/2+.00035,height
+    end
     m:ScaleTo(v.size or 1)
     local cf,sz=m:GetBoundingBox()
     local offset=m:GetPivot():PointToObjectSpace(cf.Position)
@@ -76,7 +99,13 @@ function P.sample(a,now)
     local t=math.max(0,now-a.at)
     if t<a.turn then
         local f=t/a.turn
-        return a.x,a.z,a.yaw+a.delta*f,a.phase,f
+        local heading=f
+        if a.quadruped then
+            local steps=f*a.pairs
+            local u=steps%1
+            heading=(math.floor(steps)+u*u*(3-2*u))/a.pairs
+        end
+        return a.x,a.z,a.yaw+a.delta*heading,a.phase,f
     end
     t-=a.turn
     if t>=a.duration then return a.tx,a.tz,a.yaw+a.delta,a.phase+a.length end
@@ -92,9 +121,15 @@ function P.plan(b,others,w,h,now,random)
     local rx,rz=w/2-b.r-P.margin,h/2-b.r-P.margin
     for trial=1,20 do
         local dx,dz=(random()*2-1)*rx-x,(random()*2-1)*rz-z
+        if b.quadruped and trial<=5 then
+            -- Favour full strides across the wide axis over shuffling in one corner.
+            dx=(if x<0 then rx else -rx)-x
+            if square(dx,dz)<(2*b.step)^2 then continue end
+        end
         local length=math.sqrt(square(dx,dz))
         if length<b.step then continue end
         local target=math.min(length,if trial<8 then 5+random()*11 else b.step+random()*4)
+        if b.quadruped then target=math.min(target,b.step*(2+random()*3)) end
         local travel=math.floor(target/b.step)*b.step
         if travel<b.step then continue end
         local tx,tz=x+dx*travel/length,z+dz*travel/length
@@ -105,10 +140,11 @@ function P.plan(b,others,w,h,now,random)
         if not free then continue end
         local diff=math.atan2(-dx,-dz)-yaw
         local delta=math.atan2(math.sin(diff),math.cos(diff))
-        local pairs=math.max(1,math.ceil(math.abs(delta)/math.rad(30)))
+        local pairs=math.max(1,math.ceil(math.abs(delta)/math.rad(b.quadruped and 11 or 30)))
         local speed=b.speed*(b.rig and 1 or (.90+.20*random()))
         return {x=x,z=z,tx=tx,tz=tz,yaw=yaw,phase=phase,at=now+.16,
-            turn=b.rig and pairs*.28 or .2+math.abs(delta)*.19,pairs=pairs,delta=delta,
+            turn=b.rig and pairs*(b.quadruped and .40 or .28) or .2+math.abs(delta)*.19,pairs=pairs,delta=delta,
+            quadruped=b.quadruped,
             speed=speed,length=travel,duration=travel/speed+.18}
     end
 end

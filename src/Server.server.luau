@@ -428,6 +428,7 @@ local anomalies=require(script.Parent.AnomalyService)(C,require(script.Parent.An
     require(R.AnomalyFeed).zoneAt)
 local http=game:GetService("HttpService")
 local function ticket(lo,hi) return spawnRng:NextInteger(lo,hi) end
+local reptile=require(R.Reptile)
 local function spawnTarget(lane,forcedKind)
     serial+=1
     local k=(lane-1)%8
@@ -440,7 +441,9 @@ local function spawnTarget(lane,forcedKind)
     local rig=model:GetAttribute("WalkRig")
     local small=(rig=="SCP-999" or rig=="SCP-2295") and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Root",true)~=nil
     local doctor=((kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil) or small
-    model:ScaleTo(if doctor then size else size*1.5)
+    local is682=kind==C.reptile and rig=="SCP-682"
+    if is682 then doctor=true end
+    model:ScaleTo(if is682 then reptile.fieldScale(size) elseif doctor then size else size*1.5)
     if doctor then
         model:SetAttribute("Walk049",true)
         model:SetAttribute("WalkRig",C.species[kind].key)
@@ -455,9 +458,12 @@ local function spawnTarget(lane,forcedKind)
     model:SetAttribute("Duration",duration)
     model:SetAttribute("Side",side)
     local rarity=C.species[kind].rarity
-    local x=Evasion.sample(workspace:GetServerTimeNow()-start,duration,side,depth,rarity)
+    local age=workspace:GetServerTimeNow()-start
+    local x=Evasion.sample(age,duration,side,depth,rarity)
+    if is682 then x=reptile.laneX(x,age,duration,side) end
     local y=if doctor then model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(workspace:GetServerTimeNow()*5+serial))*.7
-    model:PivotTo(CFrame.new(x,y,-depth)*CFrame.Angles(0,if doctor then side*math.pi/2 else math.pi-side*.65,0))
+    local z=if is682 then reptile.laneZ(-depth,side) else -depth
+    model:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,if doctor then side*math.pi/2 else math.pi-side*.65,0))
     model.Parent=targets
     G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model,
         start=start,duration=duration,side=side,rarity=rarity,doctor=doctor}
@@ -481,7 +487,8 @@ local function checkSample(p,t,sample,root)
     if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
     if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
         and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
-    local delta=bodyPoint(t,t.model.PrimaryPart.Position-o,d)
+    local delta=if t.kind==C.reptile then reptile.aim(t.model.PrimaryPart,o,d,t.side)-o
+        else bodyPoint(t,t.model.PrimaryPart.Position-o,d)
     local along=delta:Dot(d)
     local r=math.min(11,along*C.radius*1.35)
     return along>0 and (delta-d*along).Magnitude<=r+1.7,delta
@@ -638,7 +645,15 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             local stamp=Quality.viewTime(now,pl:GetNetworkPing())
             local u,v=Evasion.sample(stamp-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
             local yAt=if t.doctor then t.model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(stamp*5+id))*.7
-            local view=bodyPoint(t,Vector3.new(u,yAt,v)-aim.origin,aim.direction.Unit)
+            local view
+            if t.kind==C.reptile then
+                u,v=reptile.laneX(u,stamp-t.start,t.duration,t.side),reptile.laneZ(v,t.side)
+                local part=t.model.PrimaryPart
+                local shift=Vector3.new(u,yAt,v)-part.Position
+                view=reptile.aim(part,aim.origin-shift,aim.direction,t.side)+shift-aim.origin
+            else
+                view=bodyPoint(t,Vector3.new(u,yAt,v)-aim.origin,aim.direction.Unit)
+            end
             local x,y,composition=Quality.measure(t.model.PrimaryPart,view,aim.direction.Unit,t.kind==6)
             Quality.observe(f,now,x,y,composition,clear)
             if item then record=Quality.finish(p,f,item,view.Magnitude,clear) end
@@ -772,6 +787,9 @@ while task.wait(.05) do
             task.defer(spawnTarget,t.lane)
         else
             local x,z,turn=Evasion.sample(now-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
+            if t.kind==C.reptile then
+                x,z=reptile.laneX(x,now-t.start,t.duration,t.side),reptile.laneZ(z,t.side)
+            end
             local y=if t.doctor then m.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(now*5+id))*.7
             local yaw=if t.doctor then t.side*math.pi/2 else math.pi-t.side*.65
             m:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,yaw+turn,0))

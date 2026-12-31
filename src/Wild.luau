@@ -9,6 +9,7 @@ return function(K,C,profile,aiming)
     local bindShy=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk096"))
     local bindWalk=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk049"))
     local bindSmall=require(game:GetService("ReplicatedStorage"):WaitForChild("WalkSmall"))
+    local reptile=require(game.ReplicatedStorage.Reptile)
     local curtains={}
     local function mist(y,z,size)
         local b=Instance.new("Part")
@@ -40,6 +41,9 @@ return function(K,C,profile,aiming)
         if rig=="SCP-999" or rig=="SCP-2295" then
             local step
             sample,step,speed=bindSmall(m)
+        elseif rig=="SCP-682" then
+            sample=reptile.bind(m)
+            d.reptile=true
         elseif rig=="SCP-096" then sample=bindShy(m)
         elseif rig=="SCP-049" then sample=bindWalk(m)
         else return end
@@ -115,6 +119,7 @@ return function(K,C,profile,aiming)
         if raw~=d.raw then d.route=http:JSONDecode(raw) d.raw=raw d.rest=false end
         local factory=m:FindFirstChild("PenWalk")
         local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif m:GetAttribute("WalkRig")=="SCP-682" then reptile.bind
             elseif m:GetAttribute("WalkRig")=="SCP-999" or m:GetAttribute("WalkRig")=="SCP-2295" then bindSmall
             elseif m:GetAttribute("WalkRig")=="SCP-096" then bindShy elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
         if bind and not d.sample and now>=d.retry then
@@ -140,11 +145,14 @@ return function(K,C,profile,aiming)
             if d.start and d.duration and d.side then
                 local x,z,turn=Evasion.sample(now-d.start,d.duration,d.side,d.depth,d.tone,move)
                 if d.walk then
+                    if d.reptile then
+                        x,z=reptile.laneX(x,now-d.start,d.duration,d.side),reptile.laneZ(z,d.side)
+                    end
                     local pos=Vector3.new(x,m.PrimaryPart.Size.Y/2,z)
                     m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,d.side*math.pi/2+turn,0))
                     -- Drive each rig sampler by actual ground travel.
                     -- A dash is a long step, not a 5x speed-up of the walk loop.
-                    d.stride=if d.prev then d.stride+math.min((pos-d.prev).Magnitude,d.maxStride*dt) else 46-d.side*x
+                    d.stride=if d.reptile then 46-d.side*x elseif d.prev then d.stride+math.min((pos-d.prev).Magnitude,d.maxStride*dt) else 46-d.side*x
                     d.prev=pos
                     d.walk(d.stride)
                 elseif not m:GetAttribute("Walk049") then

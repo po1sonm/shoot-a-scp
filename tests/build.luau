@@ -23,7 +23,7 @@ local wheel=dm.Workspace.RewardWheelTerminal
 assert(wheel.InteractionAnchor.RewardWheelPrompt:IsA("ProximityPrompt"))
 assert(not dm:FindFirstChild("PenPlayProbe",true) and not dm:FindFirstChild("PlacementPreview",true))
 local terminal=world.Kiosk:FindFirstChild("TerminalScreen")
-assert(scripts==(terminal and 52 or 51) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==(terminal and 53 or 52) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -35,6 +35,19 @@ for _,name in {"LocationClock","LocationArt","LocationAudio"} do
 end
 assert(dm.ReplicatedStorage.Walk096 and dm.ReplicatedStorage.Specimens["SCP-096"].PrimaryPart)
 assert(dm.ReplicatedStorage.WalkSmall)
+do
+    local r=dm.ReplicatedStorage
+    assert(not r:GetAttribute("Preview682"))
+    local model=r.Specimens["SCP-682"]
+    assert(model:GetAttribute("WalkRig")==model.Name and model.PrimaryPart.Root)
+    local clip=r.Reptile.Walk
+    assert(clip:IsA("KeyframeSequence") and #clip:GetChildren()==97)
+    for name,obj in {Specimen=model,Walk=clip} do
+        local packaged=rb.deserializeModel(fs.readFile("assets/SCP-682/"..name..".rbxm"))[1]
+        assert(rb.serializeModel({obj})==rb.serializeModel({packaged}),"SCP-682 "..name)
+        for _,child in obj:GetDescendants() do assert(not child:IsA("LuaSourceContainer")) end
+    end
+end
 for key,n in {["SCP-999"]=5,["SCP-2295"]=9} do
     local specimen=assert(dm.ReplicatedStorage.Specimens:FindFirstChild(key))
     assert(specimen.PrimaryPart and specimen.PrimaryPart:IsA("MeshPart") and specimen.PrimaryPart:FindFirstChild("Root"))

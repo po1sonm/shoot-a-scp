@@ -107,8 +107,12 @@ function K.preview(p,model,x,y,w,h,hidden)
     v.LightDirection=Vector3.new(-.45,-.8,.65)
     model.Parent=v
     local cf,sz=model:GetBoundingBox()
-    local d=math.max(sz.Y*1.14,(sz.X+.45*sz.Z)*h/w)*2.63
-    cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(.57,.34,-1).Unit*d,cf.Position)
+    if model:GetAttribute("WalkRig")=="SCP-682" then
+        cam.CFrame=require(R.Reptile).previewCamera(model:GetPivot(),model:GetScale(),w/h,cam.FieldOfView)
+    else
+        local d=math.max(sz.Y*1.14,(sz.X+.45*sz.Z)*h/w)*2.63
+        cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(.57,.34,-1).Unit*d,cf.Position)
+    end
     if hidden then v.ImageColor3=Color3.new(0,0,0) end
     return v
 end

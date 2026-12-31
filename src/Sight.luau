@@ -204,8 +204,13 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         consumed=false
         if training then limit=C.range(profile()) root.Visible=false else boundary() end
     end
+    local reptile=require(game.ReplicatedStorage.Reptile)
     local function aimPoint(m,xy)
         local p=m.PrimaryPart
+        if m:GetAttribute("WalkRig")=="SCP-682" then
+            local ray=cam:ViewportPointToRay(xy.X,xy.Y)
+            return cam:WorldToViewportPoint(reptile.aim(p,cam.CFrame.Position,ray.Direction,m:GetAttribute("Side") or 1))
+        end
         if m:GetAttribute("WalkRig")~="SCP-096" then return cam:WorldToViewportPoint(p.Position) end
         local offset=Vector3.new(0,p.Size.Y*.46,0)
         local a=cam:WorldToViewportPoint(p.Position-offset)

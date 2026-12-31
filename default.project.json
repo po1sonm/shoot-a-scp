@@ -20,6 +20,7 @@
       "Walk049": {
         "$path": "src/Walk049.luau"
       },
+      "Reptile": { "$path": "src/Reptile.luau" },
       "WalkSmall": {
         "$path": "src/WalkSmall.luau"
       },

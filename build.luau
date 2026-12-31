@@ -20,6 +20,16 @@ if not specimens:FindFirstChild("SCP-096") then
     shy:SetAttribute("WalkRig","SCP-096")
     shy.Parent=specimens
 end
+-- Slot 11 has its own skinned mesh and one distance-sampled Walk.
+do
+    local model=rb.deserializeModel(fs.readFile("assets/SCP-682/Specimen.rbxm"))[1]
+    local clip=rb.deserializeModel(fs.readFile("assets/SCP-682/Walk.rbxm"))[1]
+    assert(model.Name=="SCP-682" and model:GetAttribute("WalkRig")==model.Name and model.PrimaryPart.Root)
+    assert(clip.Name=="Walk" and clip:IsA("KeyframeSequence") and #clip:GetChildren()==97)
+    assert(not specimens:FindFirstChild(model.Name) and not dm.ReplicatedStorage.Reptile:FindFirstChild("Walk"))
+    model.Parent=specimens
+    clip.Parent=dm.ReplicatedStorage.Reptile
+end
 -- The low-tier models have their own final, locally validated prefabs.
 for _,key in {"SCP-999","SCP-2295"} do
     if not specimens:FindFirstChild(key) then
