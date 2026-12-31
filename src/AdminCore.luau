@@ -5,6 +5,7 @@ local ADMINS = table.freeze({
     [1225150859] = true, -- MCvri
     [420596454] = true, -- 222denis3
     [995442322] = true, -- FarSi228
+    [10769373035] = true, -- c1own1221
 })
 function A.allowed(uid)
     return type(uid) == "number" and ADMINS[uid] == true

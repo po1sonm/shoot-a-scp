@@ -7,7 +7,7 @@ local checks=0
 local function check(value,label)
     assert(value,label) checks+=1
 end
-for _,id in {557132269,1225150859,420596454,995442322} do check(A.allowed(id),"allowlist "..id) end
+for _,id in {557132269,1225150859,420596454,995442322,10769373035} do check(A.allowed(id),"allowlist "..id) end
 for _,id in {0,-1,1,995442323,math.huge,0/0,"420596454"} do check(not A.allowed(id),"forged actor") end
 check(not A.allowed(nil),"nil actor")
 local actor,target=420596454,1234567
