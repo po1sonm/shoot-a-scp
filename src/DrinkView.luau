@@ -26,7 +26,40 @@ local function text(parent,x,y,w,h,tint)
     return object("TextLabel",parent,{Text="",TextScaled=true,BackgroundTransparency=1,Font=Enum.Font.Code,
         TextColor3=Color3.fromHex(tint),Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
 end
-return function(gui,hot,sight,page)
+-- Driven only by confirmed server effects: payment, pickup and sip-in-progress do not reveal the badge.
+local function badgeAnimator(badge,caption,tweenService,home,off)
+    local key,expiry,tween
+    local needsSlide=false
+    return function(d,active,t,show)
+        if not (active and d.expires and t<d.expires) then
+            if tween then tween:Cancel() tween=nil end
+            key,expiry=nil,nil
+            needsSlide=false
+            badge.Visible=false
+            badge.Position=off
+            return
+        end
+        if key~=d.effect or expiry~=d.expires then
+            if tween then tween:Cancel() tween=nil end
+            key,expiry=d.effect,d.expires
+            needsSlide=true
+            badge.Position=off
+        end
+        caption.Text=active.label.." ×"..d.factor.."  "..clock(d.expires-t)
+        if not show then
+            badge.Visible=false
+            if tween then tween:Cancel() tween=nil badge.Position=home end
+            return
+        end
+        badge.Visible=true
+        if needsSlide then
+            needsSlide=false
+            tween=tweenService:Create(badge,TweenInfo.new(.34,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Position=home})
+            tween:Play()
+        end
+    end
+end
+return function(gui,hot,sight,page,notice)
     local surface=object("SurfaceGui",pl.PlayerGui,{Name="DrinkCRT",ResetOnSpawn=false,
         Adornee=machine.Screen,Face=Enum.NormalId.Front,LightInfluence=0,CanvasSize=Vector2.new(540,410),MaxDistance=90})
     local function plate(part,width,height)
@@ -60,10 +93,13 @@ return function(gui,hot,sight,page)
     note.Visible=false
     local badge=pixel(gui,0,0,225,39,"102124")
     badge.Name="DrinkStatus" badge.BackgroundTransparency=.12
-    badge.AnchorPoint=Vector2.new(1,.5) badge.Position=UDim2.new(1,-16,.5,0)
+    local badgeHome=UDim2.new(1,0,.5,0)
+    local badgeOff=UDim2.new(1,225,.5,0)
+    badge.AnchorPoint=Vector2.new(1,.5) badge.Position=badgeOff
     local caption=text(badge,7,6,211,27,"BCE6DF")
     badge.Visible=false
-    local d,orderCup,active,warning,untilTime
+    local updateBadge=badgeAnimator(badge,caption,game:GetService("TweenService"),badgeHome,badgeOff)
+    local d,orderCup,active
     local prompts={}
     local function station(op,target,label,seconds)
         local prompt=object("ProximityPrompt",target,{Name="Drink_"..op,ActionText=label,
@@ -92,7 +128,7 @@ return function(gui,hot,sight,page)
         if orderCup then orderCup:Destroy() orderCup=nil end
     end
     action.OnClientEvent:Connect(function(data,msg)
-        if msg then warning=msg untilTime=now()+2 end
+        if msg and notice then notice(msg) end
         if not data or (d and data.revision<=d.revision) then return end
         d=data
         active=nil
@@ -163,14 +199,7 @@ return function(gui,hot,sight,page)
             prompts.buy.Enabled=front and not locked and not order and waitLeft<=0 or false
             prompts.take.Enabled=front and ready or false
             machine.Access.LocalTransparencyModifier=locked and 0 or 1
-            local status=""
-            if untilTime and untilTime>t then status=warning
-            elseif order and order.held then
-                status=holding and (tool:GetAttribute("SipStart") and "ПЬЮ..." or "НАЖМИТЕ ЧТОБЫ ВЫПИТЬ") or v.label.." ×"..cfg.multiplier.."  /  В РЮКЗАКЕ"
-            elseif active and t<d.expires then status=active.label.." ×"..d.factor.."  "..clock(d.expires-t)
-            elseif ready then status="SCP-294  /  НАПИТОК ГОТОВ" end
-            badge.Visible=status~="" and not page() and not sight.active and not sight.busy
-            caption.Text=status
+            updateBadge(d,active,t,not page() and not sight.active and not sight.busy)
             local pouring=false
             if near then
                 local a,b,c="СЛУЧАЙНЫЙ\nНАПИТОК",cash(cfg.price),"ГОТОВ К ВЫДАЧЕ"

@@ -8,7 +8,45 @@ local fs=require("@lune/fs")
 local map=rb.deserializePlace(fs.readFile("SCPPhoto_Cinematic.rbxl"))
 local machine=map.Workspace.Patrol.SCP294
 local cups=map.ReplicatedStorage.DrinkCups
-assert(map.ReplicatedStorage.DrinkView.Source:find("badge.AnchorPoint=Vector2.new(1,.5) badge.Position=UDim2.new(1,-16,.5,0)",1,true),"buff HUD must be anchored right-middle")
+local view=map.ReplicatedStorage.DrinkView.Source
+assert(view:find("badgeHome=UDim2.new(1,0,.5,0)",1,true) and view:find("badgeOff=UDim2.new(1,225,.5,0)",1,true),"buff HUD flush right; starts completely outside")
+assert(not view:find("ПЬЮ...",1,true) and not view:find("НАЖМИТЕ ЧТОБЫ ВЫПИТЬ",1,true),"no sip instructions in HUD")
+-- Exercise the exact animation controller with mock TweenService instead of waiting for UI frames.
+local a=assert(view:find("local function badgeAnimator",1,true))
+local b=assert(view:find("return function(gui,hot,sight,page,notice)",a,true))
+local env={clock=function(x) return tostring(x) end,TweenInfo={new=function(...) return {...} end},Enum={EasingStyle={Quart="Quart"},EasingDirection={Out="Out"}}}
+local makeBadge=require("@lune/luau").load(view:sub(a,b-1).."\nreturn badgeAnimator",{environment=env})()
+local badge={Visible=false,Position="off"}
+local caption={}
+local plays,cancels=0,0
+local tweenService={Create=function(_,target,info,goal)
+    assert(target==badge and info[1]==.34 and goal.Position=="home")
+    return {Play=function() plays+=1 target.Position=goal.Position end,Cancel=function() cancels+=1 end}
+end}
+local update=makeBadge(badge,caption,tweenService,"home","off")
+update({order={held=false}},nil,1,true)
+update({order={held=true}},nil,2,true)
+assert(not badge.Visible and plays==0 and badge.Position=="off","payment and sip must not show badge")
+local d={effect="xp",factor=1.5,expires=302,revision=3}
+local active={label="XP"}
+update(d,active,3,true)
+assert(badge.Visible and plays==1 and badge.Position=="home" and caption.Text:find("XP",1,true))
+d.revision=4
+update(d,active,4,true)
+assert(plays==1,"timer ticks and cooldown reset must not replay animation")
+update(d,active,5,false)
+assert(not badge.Visible)
+update(d,active,6,true)
+assert(badge.Visible and plays==1,"menu close does not replay")
+update({},nil,7,true)
+assert(not badge.Visible and badge.Position=="off","clearing effect removes badge immediately")
+d.expires=308
+update(d,active,8,false)
+assert(not badge.Visible and plays==1)
+update(d,active,9,true)
+assert(badge.Visible and plays==2,"new effect animates once when visible")
+update(d,active,308,true)
+assert(not badge.Visible and badge.Position=="off","expired effect disappears")
 -- A cup is Y-up on the dispenser tray and must keep that axis in the hand.
 local source=map.ServerScriptService.DrinkService.Source
 local gx,gy,gz=source:match("tool%.Grip=CFrame%.new%(([%d%.%-]+),([%d%.%-]+),([%d%.%-]+)%)\r?\n")

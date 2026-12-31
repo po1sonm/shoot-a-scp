@@ -33,3 +33,6 @@
 
 ## Follow-up: right-middle drink HUD
 - Branch fix/scp294-buff-hud, base 4630805. Repositioned only DrinkStatus badge: right-center anchor with 16 px right margin, retaining size, colors, timer and visibility. Lune drinks, build (57 embedded sources) and admin (178 checks) passed. Workspace, server scripts, StarterPlayer and Lighting exact serialization preserved; map SHA256 30B5BD75D1009DCF0B79C775000E475200D29A883C03203CD1CCBCAA79F7798C. Manual visual test pending. Local only.
+
+## Follow-up: animated buff-only drink HUD
+- Branch fix/scp294-buff-slide from bdbe016. Badge flush with right edge, slides in from fully offscreen in 0.34 s on confirmed active effect only. No pickup/drinking/ready messages on badge; error messages use existing Photo notice. Preserves timer, order, effects, admin and all server scripts. Mock TweenService checks no premature display, single animation, hidden menu, cooldown reset, effect clear/new effect and expiration. Lune drinks, build (57 embedded sources), admin (178 checks) passed. Workspace, server scripts and Lighting exact serialization preserved; map SHA256 0219825E591FB8CA1D168EC309685C9DF5D6B5A451C64180B6B200CCB3E41BA0. Manual visual Play pending. Local only.
