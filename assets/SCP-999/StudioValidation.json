@@ -1,0 +1,66 @@
+{
+  "status": "passed",
+  "model": "SCP-999",
+  "studio_import": "Local FBX import (Upload to Roblox disabled)",
+  "edit_pose_validation": {
+    "animationLoadOK": true,
+    "maxWorldPositionError": 3.0255228011810686e-07,
+    "id": "SCP-999",
+    "duration": 1.2,
+    "frames": 37,
+    "bones": 5,
+    "maxWorldAngleError": 0.0011960399569943547,
+    "root": {
+      "1": 1.649999976158142,
+      "3": 1.862645149230957e-08,
+      "2": 0.0030000805854797363
+    },
+    "registerOK": true,
+    "animationResult": {
+      "length": 1.2000000476837158,
+      "time": 0,
+      "playing": true
+    },
+    "restPositionError": 2.1979212760925293e-07,
+    "mesh": "SCP-999_Mesh",
+    "texture": true
+  },
+  "client_play": {
+    "time2": 0.6166667342185974,
+    "moving": true,
+    "playing": true,
+    "angle": 0.06212542951107025,
+    "time1": 0.2666666805744171,
+    "start": 0,
+    "length": 0,
+    "mesh": "SCP-999_Mesh",
+    "texture": true
+  },
+  "client_loop": {
+    "wraps": 2,
+    "samples": {
+      "1": 0.8499932885169983,
+      "15": 1.016658902168274,
+      "3": 0.01665961742401123,
+      "2": 1.033326506614685,
+      "5": 0.38332638144493103,
+      "4": 0.19999293982982635,
+      "7": 0.7499929070472717,
+      "6": 0.5666597485542297,
+      "9": 1.1166592836380005,
+      "8": 0.9333260655403137,
+      "16": 1.199992060661316,
+      "14": 0.8333256840705872,
+      "13": 0.6499925255775452,
+      "12": 0.4666593074798584,
+      "11": 0.28332582116127014,
+      "10": 0.09999246895313263
+    },
+    "length": 1.2000000476837158,
+    "playing": true
+  },
+  "studio_clip_file": "Walk.rbxmx",
+  "studio_actual_saved_frames": 37,
+  "scope": "Standalone local test; gameplay integration, phone hardware and public Roblox upload not tested",
+  "video": "Actual client capture; crop of group Walk, no audio"
+}

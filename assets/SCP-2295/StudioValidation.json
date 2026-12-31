@@ -1,0 +1,66 @@
+{
+  "status": "passed",
+  "model": "SCP-2295",
+  "studio_import": "Local FBX import (Upload to Roblox disabled)",
+  "edit_pose_validation": {
+    "animationLoadOK": true,
+    "maxWorldPositionError": 3.0538294026882795e-07,
+    "id": "SCP-2295",
+    "duration": 1.3333333333333333,
+    "frames": 33,
+    "bones": 9,
+    "maxWorldAngleError": 0.0011960399569943547,
+    "root": {
+      "1": -1.6499998569488525,
+      "3": -4.842877388000488e-08,
+      "2": 0.0030000805854797363
+    },
+    "registerOK": true,
+    "animationResult": {
+      "length": 1.3333333730697632,
+      "time": 0,
+      "playing": true
+    },
+    "restPositionError": 2.384185791015625e-07,
+    "mesh": "SCP_2295_SkinnedMesh",
+    "texture": true
+  },
+  "client_play": {
+    "time2": 0.6166667342185974,
+    "moving": true,
+    "playing": true,
+    "angle": 0.5711892247200012,
+    "time1": 0.2666666805744171,
+    "start": 0,
+    "length": 0,
+    "mesh": "SCP_2295_SkinnedMesh",
+    "texture": true
+  },
+  "client_loop": {
+    "wraps": 2,
+    "samples": {
+      "1": 0.31665942072868347,
+      "15": 0.21665817499160767,
+      "3": 0.6833260655403137,
+      "2": 0.49999290704727173,
+      "5": 1.0499924421310425,
+      "4": 0.8666592240333557,
+      "7": 0.08332544565200806,
+      "6": 1.2333256006240845,
+      "9": 0.44999226927757263,
+      "8": 0.2666587829589844,
+      "16": 0.39999163150787354,
+      "14": 0.03332485258579254,
+      "13": 1.1833250522613525,
+      "12": 0.9999918341636658,
+      "11": 0.8166586756706238,
+      "10": 0.6333255171775818
+    },
+    "length": 1.3333333730697632,
+    "playing": true
+  },
+  "studio_clip_file": "Walk.rbxmx",
+  "studio_actual_saved_frames": 33,
+  "scope": "Standalone local test; gameplay integration, phone hardware and public Roblox upload not tested",
+  "video": "Actual client capture; crop of group Walk, no audio"
+}

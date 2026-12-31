@@ -1,0 +1,101 @@
+[
+  {
+    "file": "SCP-2295.fbx",
+    "armatures": 1,
+    "bone_names": [
+      "Root",
+      "Torso",
+      "Head",
+      "Arm.R",
+      "Leg.R",
+      "Foot.R",
+      "Arm.L",
+      "Leg.L",
+      "Foot.L"
+    ],
+    "mesh_count": 1,
+    "actions": [],
+    "fps": 24,
+    "skin": [
+      {
+        "vertices": 6320,
+        "triangles": 9034,
+        "zero_weight": 0,
+        "weight_error": 2.9802322387695312e-08,
+        "armature_modifiers": 1,
+        "uv_layers": 1,
+        "materials": [
+          "SCP2295_PatchworkAtlas"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "SCP-2295-Walk.fbx",
+    "armatures": 1,
+    "bone_names": [
+      "Root",
+      "Torso",
+      "Head",
+      "Arm.R",
+      "Leg.R",
+      "Foot.R",
+      "Arm.L",
+      "Leg.L",
+      "Foot.L"
+    ],
+    "mesh_count": 1,
+    "actions": [
+      "SCP_2295_Rig|Walk"
+    ],
+    "fps": 24,
+    "skin": [
+      {
+        "vertices": 6320,
+        "triangles": 9034,
+        "zero_weight": 0,
+        "weight_error": 2.9802322387695312e-08,
+        "armature_modifiers": 1,
+        "uv_layers": 1,
+        "materials": [
+          "SCP2295_PatchworkAtlas"
+        ]
+      }
+    ],
+    "action_range_frames": [
+      2.0,
+      34.0
+    ],
+    "action_duration_s": 1.3333333333333333,
+    "loop_basis_max_delta": 0.0,
+    "sampled_pose_delta_mid": 0.4598413109779358
+  },
+  {
+    "file": "Walk.fbx",
+    "armatures": 1,
+    "bone_names": [
+      "Root",
+      "Torso",
+      "Head",
+      "Arm.R",
+      "Leg.R",
+      "Foot.R",
+      "Arm.L",
+      "Leg.L",
+      "Foot.L"
+    ],
+    "mesh_count": 0,
+    "actions": [
+      "SCP_2295_Rig|Walk"
+    ],
+    "fps": 24,
+    "skin": [],
+    "action_range_frames": [
+      2.0,
+      34.0
+    ],
+    "action_duration_s": 1.3333333333333333,
+    "loop_basis_max_delta": 0.0,
+    "sampled_pose_delta_mid": 0.4504663348197937
+  }
+]
