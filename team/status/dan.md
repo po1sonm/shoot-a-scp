@@ -36,3 +36,11 @@
 - В [assets/SCP-682](https://github.com/po1sonm/shoot-a-scp/tree/models/scp-682/assets/SCP-682) готовы рисунок в пяти ракурсах и шесть нейтральных материалов. Библиотека проверена повторной загрузкой в Blender 5.3.1.
 - [Журнал](https://github.com/po1sonm/shoot-a-scp/blob/models/scp-682/Obsidian/SCP%20Project/Models/SCP-682.md). Другие файлы в модельной ветке не менялись. Игровые системы свободны.
 - Для продолжения нужен предоставленный пользователем исходник персонажа. Модель, Walk и проверка в Studio остаются открытыми задачами. К переносу в main пока не готово.
+
+## 2026-12-31 · SCP-682 · № 11 · Ревью модели
+
+Дэн · [models/scp-682](https://github.com/po1sonm/shoot-a-scp/tree/models/scp-682) от main `ada7508beb0cbac4366cbb01d60b426482f3d46d`. Последний push модели [28570ff60af1f2eb2b0941181f8360a8a51fcbac](https://github.com/po1sonm/shoot-a-scp/commit/28570ff60af1f2eb2b0941181f8360a8a51fcbac).
+
+- Получен эталон Рафика. Предыдущий лист отклонён. Готовы [новая модель, атлас, риг, единственный Walk и видео](https://github.com/po1sonm/shoot-a-scp/tree/models/scp-682/assets/SCP-682). Временный блокер по исходнику снят.
+- В [журнале](https://github.com/po1sonm/shoot-a-scp/blob/models/scp-682/Obsidian/SCP%20Project/Models/SCP-682.md) сохранены результаты импорта и проверки в Animator. При масштабе 1 проход составляет 1,58 студа за 1,6 с. Нужна синхронизация фазы с пройденным расстоянием.
+- Затронуты только assets/SCP-682 и соответствующая заметка. Игровые системы свободны. Ждём утверждения Дэном до переноса модельных файлов в main. В игру или облако Roblox модель не публиковалась.
