@@ -86,6 +86,26 @@ check(snap.players[1].owned==nil and snap.players[1].bag~=nil,"limited snapshot"
 check(not call(authorized,{op="notACommand"}).ok,"unknown request denied")
 check(call(authorized,{op="snapshot"}).ok,"eighth request allowed")
 check(not call(authorized,{op="snapshot"}).ok,"rate limit")
+-- SCP-294 reset actions use actor-bound confirmation; client cannot target someone else or bypass it.
+local drinkCalls={}
+service(C,G,{drinkStatus=function(pl) return {unlocked=true,nextAt=123,effect="xp",expires=100} end,
+    adminDrink=function(pl,op) check(pl==authorized,"drink callback receives authentic actor") table.insert(drinkCalls,op) return true,"done" end})
+for _,op in {"drinkReset","drinkClear"} do
+    check(not A.validate(C,actor,{op=op,target=target}),"drink cannot target another player")
+    check(A.validate(C,actor,{op=op}).target==actor,"drink target is self")
+    check(not A.validate(C,target,{op=op,target=actor}),"non-admin drink rejected")
+    check(not call(victim,{op="prepare",action={op=op,target=actor}}).ok,"forged remote rejected")
+    check(not call(victim,{op=op,target=actor}).ok,"forged direct remote rejected")
+end
+check(not call(authorized,{op="prepare",action={op="drinkReset",target=target}}).ok,"other target rejected")
+local dr=call(authorized,{op="prepare",action={op="drinkReset"}})
+check(dr.ok and #drinkCalls==0,"drink prepare does not mutate")
+check(call(authorized,{op="commit",token=dr.token}).ok and drinkCalls[1]=="drinkReset","reset dispatched once")
+check(not call(authorized,{op="commit",token=dr.token}).ok and #drinkCalls==1,"drink replay denied")
+local dc=call(authorized,{op="prepare",action={op="drinkClear"}})
+check(dc.ok and call(authorized,{op="commit",token=dc.token}).ok and drinkCalls[2]=="drinkClear","clear dispatched independently")
+local ds=call(authorized,{op="snapshot"})
+check(ds.ok and ds.drink.effect=="xp" and #ds.logs==2 and #drinkCalls==2,"own status and both audit entries")
 -- Exercise the exact client parser, not a reimplemented lookalike.
 local client=fs.readFile("src/Admin.client.luau")
 local a=assert(client:find("local function parseAmount",1,true))

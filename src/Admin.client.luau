@@ -50,12 +50,13 @@ local amount="1000"
 local working=false
 local modal
 local lastMsg=""
-local tabs={"Игроки","Ресурсы","Мир","Журнал","Цвета","Колесо наград","События"}
+local tabs={"Игроки","Ресурсы","Мир","Журнал","Цвета","Колесо наград","События","SCP-294"}
 local eventNames={fog="Аномальный туман",magnetic_storm="Магнитная буря",scp_surge="Всплеск SCP"}
 local eventType="fog"
 local eventZone=1
 local eventAction="eventStart"
-local names={eventStart="Запустить событие",eventStop="Остановить событие",dailyReset="Сбросить свой таймер бесплатной попытки",cash="Выдать деньги",xp="Выдать опыт",grant="Выдать SCP",heal="Лечение",
+local drinkAction="drinkReset"
+local names={drinkReset="Сбросить свой таймер SCP-294",drinkClear="Снять свой эффект напитка",eventStart="Запустить событие",eventStop="Остановить событие",dailyReset="Сбросить свой таймер бесплатной попытки",cash="Выдать деньги",xp="Выдать опыт",grant="Выдать SCP",heal="Лечение",
     respawn="Возрождение",home="Домой",bring="Призвать ко мне",gotoPlayer="К игроку",spawn="Создать SCP"}
 local function pos(o,x,y,w,h)
     o.Position=UDim2.fromOffset(x,y) o.Size=UDim2.fromOffset(w,h)
@@ -136,6 +137,7 @@ local function parseAmount(raw)
     return n
 end
 local function actionSpec()
+    if page==8 then return {op=drinkAction} end
     if page==6 then return {op="dailyReset"} end
     if page==7 then
         if eventAction=="eventStart" then return {op="eventStart",eventType=eventType,location=eventZone} end
@@ -321,7 +323,43 @@ local function eventsPage()
     stop.AutoButtonColor=canStop==true
     txt(body,32,523,954,35,"Запуск и остановка требуют подтверждения. Событие влияет на выбранную зону.",14,p.subtle)
 end
+local function drinkPage()
+    txt(body,32,28,954,42,"SCP-294",28,p.text,true)
+    txt(body,32,80,954,32,"Личный автомат  /  Управление таймером и эффектом напитка.",16,p.subtle)
+    local d=roster.drink
+    if not d then txt(body,32,145,954,32,"Профиль недоступен.",16,p.danger,true) return end
+    local card=frame(body,32,130,954,200,p.card,12,p.border)
+    txt(card,24,12,910,37,d.unlocked and "Автомат разблокирован" or "Автомат заблокирован",22,p.cardtext,true)
+    local timer=txt(card,24,59,910,39,"",20,p.cardtext,true)
+    local effect=txt(card,24,105,910,38,"",19,p.cardtext,true)
+    txt(card,24,153,910,30,d.order and (d.held and "Стакан в рюкзаке" or "Заказ в автомате") or "Нет незавершённого заказа",15,p.cardsoft)
+    local labels={income="ДОХОД",xp="ОПЫТ",luck="УДАЧА"}
+    task.spawn(function()
+        local function clock(seconds)
+            seconds=math.max(0,math.ceil(seconds))
+            return ("%02d:%02d:%02d"):format(math.floor(seconds/3600),math.floor(seconds/60)%60,seconds%60)
+        end
+        while timer.Parent and active and page==8 do
+            local now=workspace:GetServerTimeNow()
+            timer.Text=if d.pending then "Сохранение / действие выполняется…" elseif d.nextAt>now then "Повторная выдача через  "..clock(d.nextAt-now)
+                elseif d.unlocked and not d.order then "Готов к выдаче" else "Таймер не активен"
+            effect.Text=if d.effect and d.expires>now then "Эффект: "..(labels[d.effect] or d.effect).."  /  "..clock(d.expires-now) else "Активного эффекта нет"
+            task.wait(.5)
+        end
+    end)
+    button(body,32,360,470,58,"Сбросить таймер",p.card,p.danger,function()
+        if not d.unlocked or d.pending or d.nextAt<=workspace:GetServerTimeNow() then say("Нет активного таймера",false) return end
+        drinkAction="drinkReset" confirm()
+    end,p.border)
+    button(body,516,360,470,58,"Снять эффект",p.card,p.danger,function()
+        if d.pending or not d.effect or d.expires<=workspace:GetServerTimeNow() then say("Нет активного эффекта",false) return end
+        drinkAction="drinkClear" confirm()
+    end,p.border)
+    local note=txt(body,32,442,954,65,"Действия независимы и изменяют только ваш профиль. Оплаченный напиток не исчезает; баланс и разблокировка сохраняются.",15,p.subtle)
+    note.TextWrapped=true
+end
 local function mainPage()
+    if page==8 then drinkPage() return end
     if page==7 then eventsPage() return end
     if page==6 then rewardPage() return end
     if page==3 then
@@ -443,7 +481,7 @@ render=function()
         button(sidebar,16,51+(i-1)*57,188,47,tostring(i).."  /  "..name,col,ink(col),function()
             page=i
             if page==2 then action="cash" end
-            if page==7 then refresh(false) else render() end
+            if page==7 or page==8 then refresh(false) else render() end
         end,if page==i then p.accent else p.border)
     end
     txt(sidebar,20,515,180,27,"● Авторизован",13,p.ok,true)
@@ -451,7 +489,7 @@ render=function()
     body=frame(root,220,79,1020,580,p.bg,0)
     mainPage()
     footer=frame(root,0,659,1240,49,p.header,9,p.border)
-    txt(footer,19,0,392,49,"F4  Панель     1–7  Вкладки     ESC  Закрыть",12,p.subtle,true)
+    txt(footer,19,0,392,49,"F4  Панель     1–8  Вкладки     ESC  Закрыть",12,p.subtle,true)
     status=txt(footer,421,0,795,49,lastMsg,12,p.text)
 end
 local function open()
@@ -506,8 +544,8 @@ local function setup()
             if modal then modal:Destroy() modal=nil task.spawn(request,{op="cancel"}) else open() end
             return
         end
-        local codes={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five,Enum.KeyCode.Six,Enum.KeyCode.Seven}
-        for i,code in ipairs(codes) do if key.KeyCode==code and not modal then page=i if i==2 then action="cash" end if i==7 then refresh(false) else render() end break end end
+        local codes={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five,Enum.KeyCode.Six,Enum.KeyCode.Seven,Enum.KeyCode.Eight}
+        for i,code in ipairs(codes) do if key.KeyCode==code and not modal then page=i if i==2 then action="cash" end if i==7 or i==8 then refresh(false) else render() end break end end
     end)
 end
 R:GetAttributeChangedSignal("AnomalyState"):Connect(function()

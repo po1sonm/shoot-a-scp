@@ -8,8 +8,9 @@ if not walls then return end
 local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Include
 local pens=workspace:WaitForChild("Patrol"):WaitForChild("Pens")
+local sector=workspace:WaitForChild("Patrol"):WaitForChild("Landscape"):WaitForChild("SectorOne",5)
 local function refresh()
-    local included={walls}
+    local included={walls,sector}
     for _,pen in pens:GetChildren() do
         local shell=pen:FindFirstChild("Architecture")
         if shell then table.insert(included,shell) end

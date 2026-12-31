@@ -53,11 +53,15 @@ local function start(C,G,callbacks)
             table.insert(wild,{id=id,kind=t.kind,lane=t.lane})
         end
         table.sort(wild,function(a,b) return a.lane<b.lane end)
-        return {ok=true,events=callbacks.eventStatus and callbacks.eventStatus(),daily=callbacks.dailyStatus and callbacks.dailyStatus(actor),players=roster,species=species,frames=frames,wild=wild,logs=logs,
+        return {ok=true,events=callbacks.eventStatus and callbacks.eventStatus(),daily=callbacks.dailyStatus and callbacks.dailyStatus(actor),drink=callbacks.drinkStatus and callbacks.drinkStatus(actor),players=roster,species=species,frames=frames,wild=wild,logs=logs,
             palette=prefs[actor.UserId] or A.themes.default}
     end
     local function execute(actor,spec)
         if spec.op=="dailyReset" then return callbacks.daily(actor,spec.op) end
+        if spec.op=="drinkReset" or spec.op=="drinkClear" then
+            if spec.target~=actor.UserId or not callbacks.adminDrink then return false,"Нет доступа" end
+            return callbacks.adminDrink(actor,spec.op)
+        end
         if spec.op=="spawn" then return callbacks.spawn(spec.kind) end
         if spec.op=="eventStart" or spec.op=="eventStop" then
             if not callbacks.adminEvent then return false,"Система событий недоступна" end

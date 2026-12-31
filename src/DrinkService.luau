@@ -104,7 +104,8 @@ return function(G,saving,save,state)
         handle.Anchored=false
         handle.CanCollide=false handle.CanTouch=false handle.CanQuery=false
         handle.Parent=tool
-        tool.Grip=CFrame.new(0,-.12,.28)*CFrame.Angles(math.pi/2,0,0)
+        -- Cup meshes have their rim and liquid on local +Y; preserve that axis at rest.
+        tool.Grip=CFrame.new(0,-.12,.28)
         s.tool=tool
         tool.Equipped:Connect(function()
             if tool.Parent~=pl.Character or s.profile.hand or G.training[pl.UserId] then
@@ -158,5 +159,28 @@ return function(G,saving,save,state)
         local ok,msg=commit(pl,s,op,revision,(root.Position-part.Position).Magnitude)
         if not ok and valid(pl,s) then remote:FireClient(pl,nil,msg) refresh(pl,s) end
     end)
-    return join
+    -- These two operations are not registered in stations or accepted from Drink294.
+    -- Only AdminService can reach this adapter after its allowlist and confirmation.
+    local function adminDrink(pl,op)
+        local s=sessions[pl]
+        if op~="drinkReset" and op~="drinkClear" then return false,"Неверная команда" end
+        if not s or not valid(pl,s) or s.sipping or s.pending or saving[pl.UserId]
+            or G.pending[pl.UserId] or G.focus[pl.UserId] or G.training[pl.UserId] then
+            return false,"Завершите текущее действие"
+        end
+        local d=s.profile.coffee
+        if not d or not d.unlocked then return false,"Автомат не разблокирован" end
+        local ok,msg=commit(pl,s,op,d.revision,0)
+        if ok then return true,if op=="drinkReset" then "Таймер SCP-294 сброшен" else "Эффект напитка снят" end
+        return false,msg
+    end
+    local function adminStatus(pl)
+        local s=sessions[pl]
+        if not s or not valid(pl,s) then return nil end
+        local d=s.profile.coffee or {}
+        return {unlocked=d.unlocked==true,nextAt=d.nextAt or 0,effect=d.effect,expires=d.expires or 0,
+            order=d.order~=nil,held=d.order and d.order.held==true or false,
+            pending=s.pending or s.sipping or saving[pl.UserId]==true}
+    end
+    return join,adminDrink,adminStatus
 end

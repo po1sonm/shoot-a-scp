@@ -276,7 +276,7 @@ local function deliver(pl,p,id)
     state(pl)
 end
 local last,busy,saving={},{},{}
-local joinDrinks
+local joinDrinks,adminDrink,drinkStatus
 local function join(pl)
     local id=pl.UserId
     if busy[id] or G.profiles[id] then return end
@@ -325,7 +325,7 @@ local function save(id,p,final)
     end
     return true
 end
-joinDrinks=require(script.Parent.DrinkService)(G,saving,save,state)
+joinDrinks,adminDrink,drinkStatus=require(script.Parent.DrinkService)(G,saving,save,state)
 Players.PlayerAdded:Connect(join)
 for _,pl in Players:GetPlayers() do task.spawn(join,pl) end
 Players.PlayerRemoving:Connect(function(pl)
@@ -510,6 +510,7 @@ require(script.Parent.AdminService)(C,G,{
         end
         return ok,msg
     end,
+    adminDrink=adminDrink,drinkStatus=drinkStatus,
     dailyStatus=function(pl)
         local p=G.profiles[pl.UserId]
         if p then return {nextFree=p.daily and p.daily.nextFree or 0,lastTest=lastTest[pl],pending=daily.pending(p)} end

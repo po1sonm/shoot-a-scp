@@ -36,7 +36,7 @@ function A.validate(C,actor,raw)
     if type(raw)~="table" or type(raw.op)~="string" then return nil,"Неверная команда" end
     local op=raw.op
     local spec={op=op}
-    if op=="dailyReset" then
+    if op=="dailyReset" or op=="drinkReset" or op=="drinkClear" then
         if raw.target and raw.target~=actor then return nil,"Только свой таймер" end
         spec.target=actor
         return spec

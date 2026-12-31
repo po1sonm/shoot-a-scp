@@ -22,3 +22,17 @@
 
 ## Follow-up: wider SCP-682 walking routes
 - Branch fix/scp682-wide-walk; expands candidate destinations using oriented body bounds, accepts outer endpoints only with a full-stride safe return to the turning zone. Full-size model, placement capacity and walls unchanged. Seven suites passed, including 300 routes, expanded reach and eight-reptile crowd checks. Map SHA256 8AC40BB80F44C77BF3C5358B46B06FA842865C89800F2E79D77A6E71C8B26B9B. Local only; no push.
+
+## Follow-up: upright SCP-294 cup grip
+- Branch fix/scp294-cup-grip from current main 35b446d. Removed the 90-degree resting Tool.Grip rotation; the cup's local +Y rim stays up relative to the grip. Existing sip tilt and restoration remain; prices, buff, cooldown, assets and server validation untouched.
+- Patched only DrinkService in the canonical map; Workspace, ReplicatedStorage and StarterPlayer exact serialization matches, other embedded sources unchanged. Lune drinks, build and chambers passed, 57 embedded sources matched. Map SHA256 7880F93BC56416CEE45DF4AA00A458C8A4EC693CFD692813EC9F371A84E03371. Studio visual confirmation of avatar grip and sip still pending. Local only; no GitHub push.
+
+## Follow-up: SCP-294 self-admin controls
+- Branch feature/scp294-admin-controls from grip fix 4862276, current main 35b446d. Separate F4 tab 8: own cooldown and effect countdown, pending order status, independently confirmed reset cooldown and clear effect. Existing allowlist, server-supplied actor, one-time confirmation and audit logs, shared profile save lock and revision; no ordinary remote route. Paid order, money and unlock survive resets. No game publication or GitHub push.
+- Patched six embedded scripts: Admin, AdminCore, AdminService, DrinkOrder, DrinkService, Server. Exact Workspace, ReplicatedStorage and Lighting serialization preserved. Lune admin (178 checks), adminEvents (58), drinks (all 3 effects), build (57 sources), chambers, profiles and daily passed. Map SHA256 475BBA6B48439C4C6412B1E477477586963C4B8C85D68C3486008B1704D44B35. Manual Studio grip/admin interaction and live DataStore still unverified.
+
+## Follow-up: right-middle drink HUD
+- Branch fix/scp294-buff-hud, base 4630805. Repositioned only DrinkStatus badge: right-center anchor with 16 px right margin, retaining size, colors, timer and visibility. Lune drinks, build (57 embedded sources) and admin (178 checks) passed. Workspace, server scripts, StarterPlayer and Lighting exact serialization preserved; map SHA256 30B5BD75D1009DCF0B79C775000E475200D29A883C03203CD1CCBCAA79F7798C. Manual visual test pending. Local only.
+
+## Follow-up: animated buff-only drink HUD
+- Branch fix/scp294-buff-slide from bdbe016. Badge flush with right edge, slides in from fully offscreen in 0.34 s on confirmed active effect only. No pickup/drinking/ready messages on badge; error messages use existing Photo notice. Preserves timer, order, effects, admin and all server scripts. Mock TweenService checks no premature display, single animation, hidden menu, cooldown reset, effect clear/new effect and expiration. Lune drinks, build (57 embedded sources), admin (178 checks) passed. Workspace, server scripts and Lighting exact serialization preserved; map SHA256 0219825E591FB8CA1D168EC309685C9DF5D6B5A451C64180B6B200CCB3E41BA0. Manual visual Play pending. Local only.

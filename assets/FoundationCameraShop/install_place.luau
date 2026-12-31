@@ -94,6 +94,7 @@ for _,entry in catalog do
     existing.Source=source
 end
 local modelPath="assets/FoundationCameraShop/Kiosk.rbxm"
+require("./palette")(kiosk)
 fs.writeFile(modelPath,rb.serializeModel({kiosk}))
 world.Kiosk:Destroy()
 kiosk.Parent=world

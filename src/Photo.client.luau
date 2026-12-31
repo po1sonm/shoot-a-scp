@@ -509,7 +509,7 @@ local function bar()
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
 task.spawn(function()
-    require(R:WaitForChild("DrinkView"))(gui,hot,sight,function() return page end)
+    require(R:WaitForChild("DrinkView"))(gui,hot,sight,function() return page end,notice)
 end)
 terminal=require(R:WaitForChild("CameraTerminal")).new(pl,close,sight.option)
 placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
