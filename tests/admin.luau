@@ -1,6 +1,6 @@
 local A=require("../src/AdminCore")
 local C=require("../src/Catalog")
-local G=require("../src/Game")(C,function() return .1 end)
+local G=require("../src/Game")(C,function() return 1 end)
 local fs=require("@lune/fs")
 local compiler=require("@lune/luau")
 local checks=0

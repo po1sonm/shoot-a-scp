@@ -1,7 +1,7 @@
 local C=require("../src/Catalog")
 local cfg=require("../src/QualityConfig")
 local Q=require("../src/PhotoQuality")(C,cfg)
-local G=require("../src/Game")(C,function() return .1 end)
+local G=require("../src/Game")(C,function() return 1 end)
 local serde=require("@lune/serde")
 local rb=require("@lune/roblox")
 local fs=require("@lune/fs")

@@ -33,10 +33,12 @@ local C = {
         {72,91000,"74E7E7"},{160,405000,"FF6980"},{360,1590000,"5983FF"},{760,0,"FFFFFF"}},
     pens={{2,110},{4,900},{6,4200},{8,0}},
     photoTenths={C=10,B=11,A=13,S=16},
-    -- Each d1000 upgrades the best roll so far. Thresholds are inclusive.
-    frames={{1,1,"Бумага","FFFCF2","CFD6DE"},{641,2,"Дерево","FFCB77","854123"},
-        {866,3,"Серебро","FFFFFF","799ACB"},{961,4,"Золото","FFF691","EA8618"},
-        {992,6,"Кристалл","68FFFF","803DF6"},{1000,10,"Сингулярность","E285FF","211157"}},
+    -- Exact uniform d6: one integer draw in 1..6 for each die.
+    -- The best face selects the cinematic only; every face contributes to luck.
+    diceSides=6,
+    frames={{1,2,"Бумага","FFFCF2","CFD6DE"},{2,2,"Дерево","FFCB77","854123"},
+        {3,3,"Серебро","FFFFFF","799ACB"},{4,4,"Золото","FFF691","EA8618"},
+        {5,5,"Кристалл","68FFFF","803DF6"},{6,6,"Сингулярность","E285FF","211157"}},
     names={"Пиксель","Клякса","Бип","SCP-999","SCP-2295","SCP-049","Глитч","Фантом",
         "Ирис","Кекс","Неуязвимая рептилия","Огонёк","SCP-096","Мираж","Магма","Солнце"},
     colors={"6EB5FF","FD6779","FFDB30","93F229","FF9521","FF8CD1","20EAD7","9F60FF",
@@ -80,7 +82,7 @@ function C.eventPool(zone,percent)
     end
     return pool
 end
--- Sample space: one spawn in the species' zone, then the best of n d1000.
+-- Sample space: one spawn in the species' zone, then the best of n independent uniform six-sided dice.
 -- Presentation metadata only. Never used to draw or credit an item.
 function C.exposure(item)
     local pool=pools[C.species[item.kind].zone]
@@ -89,10 +91,10 @@ function C.exposure(item)
         if entry.id==item.kind then
             local weight=entry.limit-previous
             local n=#item.dice
-            local out={weight=weight,total=pool.total,count=n,steps={}}
+            local out={weight=weight,total=pool.total,count=n,sides=C.diceSides,steps={}}
             for i=1,item.tier do
                 local below=C.frames[i][1]-1
-                local p=1-(below/1000)^n
+                local p=1-(below/C.diceSides)^n
                 out.steps[i]={below=below,oneIn=pool.total/(weight*p)}
             end
             return out
@@ -164,6 +166,14 @@ end
 function C.tier(face)
     for i=#C.frames,1,-1 do if face>=C.frames[i][1] then return i end end
     return 1
+end
+-- The server calculates the whole confirmed product; no client-supplied result.
+function C.diceMultiplier(dice)
+    local mult=1
+    for _,number in ipairs(dice) do
+        mult*=C.frames[C.tier(number)][2]
+    end
+    return mult
 end
 -- Keep small balances numeric. Larger balances travel through JSON and remotes
 -- as integer decimal strings; never convert the whole string to a double.

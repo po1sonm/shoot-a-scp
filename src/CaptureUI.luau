@@ -51,7 +51,7 @@ local function description(e,i)
     local tickets=e.weight.."/"..e.total
     if i==1 then return "Базовый шанс вида в зоне   ·   "..tickets end
     return "Базовый спаун × кадр этой ступени или выше   ·   "..tickets.." × (1 − ("..
-        e.steps[i].below.."/1000)^"..e.count..")"
+        e.steps[i].below.."/"..e.sides..")^"..e.count..")"
 end
 
 return function(screen,K,C,item,clock,options,play,skip)
@@ -62,7 +62,6 @@ return function(screen,K,C,item,clock,options,play,skip)
     local scale=Instance.new("UIScale",pin)
     local diceLayer=K.new(pin,"Frame",0,0,0,0)
     local luck=title(K,diceLayer,-238,630,86,"Luck","E4FFA6","65D442",68)
-    local values=K.label(diceLayer,-396,163,792,38,"d1000   "..table.concat(item.dice,"   ·   "),23,"D6F6FF")
     local info=C.species[item.kind]
     local rarity=C.rarity[info.rarity]
     local counter=title(K,pin,-411,778,82,"","FFFFFF","9FE7FF",64)
@@ -90,9 +89,6 @@ return function(screen,K,C,item,clock,options,play,skip)
         local stage,phase=T.phase(clock,t)
         diceLayer.Visible=diceFade>0
         local result=t>=clock.last
-        values.Visible=result
-        values.TextTransparency=1-diceFade
-        values.UIStroke.Transparency=1-diceFade
         luck(result and "Luck ×"..item.mult or "Luck",diceFade*(result and pulse(t-clock.last) or 1))
         stats.Visible=show>=0
         if show>=0 and not developed then

@@ -62,7 +62,7 @@ check(s:advance(45,{low}) and s.state.eventId==2 and s.state.location==1,"next e
 check(s:advance(100,{low}) and not s.state and not s:active(1,100),"late server tick cannot extend event")
 local skip=new("fog",1,0)
 check(not skip:advance(10,{low}) and not skip.state and skip.nextAt==20,"chance zero skips")
-local G=Game(C,function() return .1 end)
+local G=Game(C,function() return 1 end)
 local p=G.join(7)
 local time,token=12,0
 local function capture(target,kind,depth)

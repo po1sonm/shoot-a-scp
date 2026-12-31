@@ -57,7 +57,7 @@ for _,wide in {1920,2560} do
         local cleanup={}
         local session={add=function(_,f) table.insert(cleanup,f) end}
         local camera={CFrame=F(),FieldOfView=70,CameraType=rb.Enum.CameraType.Custom,ViewportSize=rb.Vector2.new(wide,wide*9/16),Parent=world}
-        local item={dice={1000},tier=6,size=1,kind=1}
+        local item={dice={6},tier=6,size=1,kind=1}
         local c=r.CaptureTiming.timeline(item)
         local tick,object=rig(session,actor,camera,item,F(4,4,-75),1,c,{flash=not skip,shake=not skip},nil,function()end,{})
         if skip then tick(0) tick(c.reveal+.16) else
