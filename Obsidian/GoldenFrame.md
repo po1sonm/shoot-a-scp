@@ -2,8 +2,8 @@
 
 [[Cinematic]] · [[Exposure]] · [[QA]] · [[Economy]]
 
-> [!important] На согласовании
-> Ветка `feature/maxon-golden-frame` · обновление `3d7d11d` поверх `1b945e4`, синхронизировано с `acefe3a` в рабочей ветке. Только результат с итоговым `item.tier == 5`. Версия от 31 декабря 2026 года. Слияние отложено до просмотра владельцем.
+> [!important] Golden Frame v2 · согласовано
+> Ветка `feature/maxon-golden-frame` · обновление `3d7d11d` поверх `1b945e4`, синхронизировано с `acefe3a` в рабочей ветке. Только результат с итоговым `item.tier == 5`. Версия от 31 декабря 2026 года. Владелец одобрил интеграцию сборки `fbf7b6e` в main. Мастер и атлас в Roblox требуют отдельных разрешений.
 
 [GoldenFrame.mp4](../cinema/GoldenFrame/GoldenFrame.mp4) · [Сцена Blender](../cinema/GoldenFrame/Goldstrike.blend) · [Стереомастер](../cinema/GoldenFrame/Goldstrike.wav) · [Модуль Luau](../src/GoldenFrame.luau) · [Плейс ветки](../SCPPhoto_Cinematic.rbxl)
 
