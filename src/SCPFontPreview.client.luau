@@ -1,5 +1,5 @@
--- SCP display type prototype: local Studio preview only, no economy/data logic.
-if not game:GetService("RunService"):IsStudio() then return end
+-- Share the existing atlas between containment displays and the Studio catalog.
+local studio=game:GetService("RunService"):IsStudio()
 local Players=game:GetService("Players")
 local AssetService=game:GetService("AssetService")
 local gui=Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -177,16 +177,28 @@ end
 local watched=setmetatable({},{__mode="k"})
 local function attach(label)
  if watched[label] or not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
- if not (label:FindFirstAncestor("CameraTerminal") or label:FindFirstAncestor("CameraTerminalBoot")) then return end
+ local surface=label:FindFirstAncestor("ContainmentDisplay")
+ local crt=label:FindFirstAncestor("DrinkCRT")
+ if not (surface or crt or (studio and (label:FindFirstAncestor("CameraTerminal") or label:FindFirstAncestor("CameraTerminalBoot")))) then return end
  watched[label]=true
  local queued=false
  local function update()
   if queued then return end queued=true
-  task.defer(function() queued=false; if label.Parent then local success,err=pcall(render,label,false);if not success then label.TextTransparency=0;warn("SCP text:",err) end end end)
+  task.defer(function() queued=false; if label.Parent then local success,err=pcall(render,label,crt~=nil or (surface and surface:IsA("SurfaceGui")));if not success then label.TextTransparency=0;warn("SCP text:",err) end end end)
  end
  for _,prop in ipairs({"Text","TextColor3","AbsoluteSize","TextSize"}) do label:GetPropertyChangedSignal(prop):Connect(update) end
  update()
 end
 gui.DescendantAdded:Connect(function(o) task.defer(attach,o) end)
 for _,o in ipairs(gui:GetDescendants()) do attach(o) end
-print("SCP catalog font preview active",#chars,"glyphs")
+local pens=workspace:WaitForChild("Patrol"):WaitForChild("Pens")
+local terminal=require(game.ReplicatedStorage:WaitForChild("CameraTerminal"))
+local success,mark=pcall(terminal.signContent)
+local function setMark(o)
+ if success and mark and o.Name=="ChamberSeal" and o:IsA("ImageLabel") then o.ImageContent=mark end
+end
+pens.DescendantAdded:Connect(function(o)
+ setMark(o)
+ if o:IsA("TextLabel") then task.defer(attach,o) end
+end)
+for _,o in pens:GetDescendants() do setMark(o) attach(o) end

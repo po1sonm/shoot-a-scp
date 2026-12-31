@@ -23,7 +23,8 @@ local wheel=dm.Workspace.RewardWheelTerminal
 assert(wheel.InteractionAnchor.RewardWheelPrompt:IsA("ProximityPrompt"))
 assert(not dm:FindFirstChild("PenPlayProbe",true) and not dm:FindFirstChild("PlacementPreview",true))
 local terminal=world.Kiosk:FindFirstChild("TerminalScreen")
-assert(scripts==(terminal and 53 or 52) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(dm.ReplicatedStorage.DrinkConfig and dm.ReplicatedStorage.DrinkView and dm.ServerScriptService.DrinkService and dm.ServerScriptService.DrinkOrder)
+assert(scripts==(terminal and 57 or 56) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -99,53 +100,36 @@ assert(C.species[4].rate==3 and C.species[5].rate==4)
 assert(C.spawnWeights[1][4]==700 and C.spawnWeights[1][5]==520)
 local compiler=require("@lune/luau")
 local src=fs.readFile("src/Server.server.luau")
-local first=assert(src:find("-- Pen owner plates use",1,true))
+local first=assert(src:find("-- Fixed displays on the chamber facade.",1,true))
 local last=assert(src:find("-- End pen owner plates.",first,true))
-local tweens={}; local plays,cancels=0,0
-local tweenService={}
-function tweenService:Create(instance,info,goal)
-    local t={instance=instance,info=info,goal=goal}
-    function t:Play() plays+=1 end
-    function t:Cancel() cancels+=1 end
-    table.insert(tweens,t)
-    return t
-end
 local f=compiler.load(src:sub(first,last-1).."\nreturn {make=ownerTag,update=updateOwnerTag}",{environment={
-    C=C,Instance={new=function(class,parent) local v=rb.Instance.new(class) if parent then v.Parent=parent end return v end},UDim2=rb.UDim2,UDim=rb.UDim,Vector3=rb.Vector3,
-    Color3=rb.Color3,ColorSequence=rb.ColorSequence,Enum=rb.Enum,
-    TweenInfo={new=function(seconds,style,direction) return {seconds=seconds,style=style,direction=direction} end},
-    game={GetService=function(_,service) assert(service=="TweenService") return tweenService end}
+    C=C,Instance=rb.Instance,UDim2=rb.UDim2,Vector2=rb.Vector2,Color3=rb.Color3,Enum=rb.Enum
 },injectGlobals=true})()
 local marker=rb.Instance.new("Part")
 marker.Name="Owner"
 local plate=f.make(marker)
-assert(plate.board.Parent==marker and plate.board.Name=="PenOwnerPlate")
-assert(plate.board.Size==rb.UDim2.fromOffset(228,86) and plate.board.StudsOffset==rb.Vector3.new(0,2,0))
-assert(plate.board.MaxDistance==90 and plate.board.LightInfluence==0)
-assert(plate.owner.Name=="OwnerName" and plate.amount.Name=="IncomeAmount" and plate.caption.Name=="IncomeCaption")
+local board=assert(marker:FindFirstChildOfClass("SurfaceGui"))
+assert(board.Name=="ContainmentDisplay" and board.Face==rb.Enum.NormalId.Front)
+assert(board.CanvasSize==rb.Vector2.new(1140,188) and board.LightInfluence==0)
+assert(plate.owner.Name=="Row1" and plate.amount.Name=="Row2")
 assert(plate.owner.TextScaled and plate.amount.TextScaled)
-assert(plate.owner:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize==23)
-assert(plate.amount:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize==24)
-f.update(plate,nil,nil)
-assert(plate.owner.Text=="Свободно" and plate.amount.Text=="Доступен" and plate.caption.Text=="СТАТУС" and plays==0)
+local function verifyRate(rate)
+    assert(plate.amount.Text:find("+"..C.rateText(rate).."/",1,true),plate.amount.Text)
+end
+f.update(plate,nil,nil) local empty=plate.owner.Text assert(#empty>0) verifyRate(0)
 local name="Example_Name_1234567"
-f.update(plate,name,0)
-assert(plate.owner.Text==name and plate.amount.Text=="+$0/с" and plate.caption.Text=="ДОХОД" and plays==0)
-f.update(plate,name,30)
-assert(plate.amount.Text=="+$30/с" and plays==2 and #tweens==2)
-assert(tweens[1].goal.TextColor3==rb.Color3.fromHex("B8FF65") and tweens[2].goal.Color==rb.Color3.fromHex("68D9F5"))
-assert(tweens[1].info.seconds==.48 and tweens[2].info.seconds==.48)
-f.update(plate,name,30)
-assert(plays==2 and cancels==0,"unchanged income must not animate")
-f.update(plate,name,1234567)
-assert(plate.amount.Text=="+"..C.money(1234567).."/с" and plays==4 and cancels==2)
-f.update(plate,nil,nil)
-assert(plate.owner.Text=="Свободно" and plate.amount.Text=="Доступен" and plays==4 and cancels==4)
-f.update(plate,"Other owner",99)
-assert(plate.owner.Text=="Other owner" and plate.amount.Text=="+$99/с" and plays==4)
+f.update(plate,name,0) assert(plate.owner.Text:find(name,1,true)) verifyRate(0)
+f.update(plate,name,30) verifyRate(30)
+f.update(plate,name,30) verifyRate(30)
+f.update(plate,name,45) verifyRate(45)
+f.update(plate,name,1234567) verifyRate(1234567)
+f.update(plate,nil,nil) assert(plate.owner.Text==empty) verifyRate(0)
+f.update(plate,"Other owner",99) assert(plate.owner.Text:find("Other owner",1,true)) verifyRate(99)
+local again=f.make(marker) assert(again.owner==plate.owner and #marker:GetChildren()==1)
 assert(src:find("updateOwnerTag(owners[pen.Name],pl.DisplayName,C.income(p))",1,true),"real garden path must update plate")
 assert(src:find("updateOwnerTag(owners[pen.Name],nil,nil)",1,true),"player leaving must clear plate")
-print("PASS: owner plate uses the existing anchor, two scaled rows and live name/income; pulse only on income change; empty/next owner reset.")
+assert(src:find('updateOwnerTag(owners["Pen"..p.seat],pl.DisplayName,C.income(p))',1,true),"live drink income must update plate")
+print("PASS: physical containment plate, live owner/income, reset, no duplicate display, and drink multiplier refresh.")
 
 
 -- Cinematic must contain the integrated 049, not the procedural fallback.

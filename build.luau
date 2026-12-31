@@ -57,6 +57,21 @@ if fs.isFile(wheelPath) then
     wheel.Parent=dm.Workspace
 end
 require("./safe-zone-build")(world,rb,fs)
+local chamberPath="assets/Containment/Chambers.rbxm"
+if fs.isFile(chamberPath) then
+    local pens=rb.deserializeModel(fs.readFile(chamberPath))[1]
+    assert(pens.Name=="Pens" and #pens:GetChildren()==6)
+    world.Pens:Destroy()
+    pens.Parent=world
+end
+local dispenserPath="assets/SCP294/Dispenser.rbxm"
+if fs.isFile(dispenserPath) then
+    for _,obj in rb.deserializeModel(fs.readFile(dispenserPath)) do
+        if obj.Name=="SCP294" then obj.Parent=world
+        elseif obj.Name=="DrinkCups" then obj.Parent=dm.ReplicatedStorage
+        else error("Unexpected SCP-294 asset "..obj.Name) end
+    end
+end
 assert(#world.Pens:GetChildren()==6)
 print(#world:GetDescendants(),"instances")
 local spawn=rb.Instance.new("SpawnLocation")

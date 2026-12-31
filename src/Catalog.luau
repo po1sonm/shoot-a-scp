@@ -254,10 +254,16 @@ function C.improvement(candidate,resident)
     local gain=C.rate10(candidate)-C.rate10(resident)
     if gain>0 then return "+"..C.rateText(gain/10).."/с" end
 end
+function C.drinkFactor(p,key,at)
+    local d=p.coffee
+    if not d or d.effect~=key then return 1 end
+    local stamp=at or (workspace and workspace:GetServerTimeNow() or os.time())
+    return stamp<d.expires and d.factor or 1
+end
 function C.income10(p)
     local sum=0
     for _,v in ipairs(p.pen) do sum+=C.rate10(v) end
-    return sum
+    return sum*C.drinkFactor(p,"income")
 end
 function C.income(p) return C.income10(p)/10 end
 function C.baseIncome(p)

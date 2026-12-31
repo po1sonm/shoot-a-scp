@@ -354,7 +354,7 @@ local function garden()
     label(win,79,89,145,54,"Места "..#rows.."/"..m[1],22)
     label(win,225,89,161,54,"+"..C.rateText(C.income(p)).."/с",24,"98FF3F")
     button(win,391,95,148,42,"blue",lowFirst and "Доход ↑" or "Доход ↓",function()
-        lowFirst=not lowFirst open("Загон")
+        lowFirst=not lowFirst open("Слоты")
     end,18)
     if full then
         local gain=C.improvement(best,weak)
@@ -391,6 +391,26 @@ local function garden()
     button(win,380,544,218,60,"blue","Питомцы",function() open("Альбом") end)
     button(win,611,544,228,60,"blue","К загону",function() close() send("home") end)
 end
+local function chamber()
+    local t=getmetatable(terminal)
+    local current,upgrade=C.pens[p.capacity],C.pens[p.capacity+1]
+    win=terminal:window(close,760)
+    local function line(y,caption,value)
+        t.label(win,30,y,355,44,caption,22,"90BBB8",true)
+        t.label(win,395,y,336,44,value,26,"E4F6F4")
+    end
+    line(107,"УРОВЕНЬ",p.capacity.." / "..#C.pens)
+    line(164,"ЗАНЯТО МЕСТ",#p.pen.." / "..current[1])
+    line(221,"ДОХОД","+"..C.rateText(C.income(p)).."/с")
+    line(278,"ВМЕСТИМОСТЬ",upgrade and ("С "..current[1].." ДО "..upgrade[1]) or current[1].."  МАКС.")
+    t.panel(win,23,340,714,2,"40605F")
+    terminalBalance=t.label(win,30,360,338,44,"БАЛАНС  "..C.money(p.cash),21,"A9DAD2",true)
+    t.label(win,381,360,341,44,upgrade and ("ЦЕНА  "..C.money(current[2])) or "МАКСИМАЛЬНЫЙ УРОВЕНЬ",21,"D4E7E5")
+    t.button(win,26,441,338,78,"blue","УПРАВЛЕНИЕ SCP",function() open("Слоты") end,23)
+    t.button(win,385,441,349,78,upgrade and "gold" or "gray",upgrade and "УЛУЧШИТЬ" or "МАКСИМУМ",function()
+        if upgrade then send("capacity",p.seat) end
+    end,24)
+end
 function open(name,offer)
     if not p or sight.active or sight.busy then return end
     if name=="Камеры" and page==name and terminal.session then return end
@@ -415,7 +435,9 @@ function open(name,offer)
     elseif name=="Манекен" then training()
     elseif name=="Досье SCP" then index()
     elseif name=="Альбом" then win=K.window(center,920,644,"Питомцы и продажа",true,close) petList(win,p,slot) slot=nil
-    elseif name=="Загон" then garden()
+    elseif name=="Загон" then
+        terminal:start(workspace.Patrol.Pens["Pen"..p.seat].PenSign,chamber,p.seat)
+    elseif name=="Слоты" then page="Загон" garden()
     else
         win=K.window(center,660,431,"Следопыт",false,close)
         icon(win,"Quest",22,110,200)
@@ -486,6 +508,9 @@ local function bar()
     end
 end
 sight=require(R:WaitForChild("Sight"))(gui,K,C,send,anchor,function() return p end,function() return page end,hud,notice)
+task.spawn(function()
+    require(R:WaitForChild("DrinkView"))(gui,hot,sight,function() return page end)
+end)
 terminal=require(R:WaitForChild("CameraTerminal")).new(pl,close,sight.option)
 placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
 for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"sound","Звук"}}) do
@@ -533,7 +558,12 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
                 end
             end
             if changed then shop() end
-        elseif page and page~="Камеры" and page~="Награды" then open(page) end
+        elseif page=="Загон" and terminal.session then
+            if terminal.session.revealed and (p.capacity~=previous.capacity or #p.pen~=#previous.pen
+                or C.income(p)~=C.income(previous)) then chamber() end
+        elseif page and page~="Камеры" and page~="Награды" then
+            open(page=="Загон" and "Слоты" or page)
+        end
     end
     if p then
         if terminalBalance then terminalBalance.Text="БАЛАНС  "..C.money(p.cash) end

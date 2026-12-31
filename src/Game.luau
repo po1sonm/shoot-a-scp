@@ -131,7 +131,7 @@ return function(C,roll)
         G.cancel(uid)
         if op~="finish" or now-f.start+C.capture.grace<C.cameras[p.cam].focus then return false,"Недостаточно фокуса" end
         if drill then
-            local amount=C.dummy[p.dummy][1]
+            local amount=math.round(C.dummy[p.dummy][1]*C.drinkFactor(p,"xp"))
             G.timers[uid]=f.start
             local zone=C.zone(p)
             p.xp+=amount
@@ -177,10 +177,10 @@ return function(C,roll)
                 best=math.max(best,dice[i])
             end
             local tier=C.tier(best)
-            local mult=C.diceMultiplier(dice)
+            local mult=C.diceMultiplier(dice)*C.drinkFactor(p,"luck")
             local size=math.floor(t.size*100+.5)/100
             local base=math.max(1,math.floor(s.rate*size+.5))
-            local rate=base*mult
+            local rate=math.round(base*mult)
             p.serial+=1
             local item={id=p.serial,kind=t.kind,rate=rate,base=base,price=rate*C.capture.sale,size=size,
                 tier=tier,mult=mult,mut=if tier>=5 then 4 elseif tier>=4 then 3 elseif tier>=2 then 2 else 1,dice=dice}

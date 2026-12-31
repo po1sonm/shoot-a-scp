@@ -10,6 +10,7 @@ return function(C,cfg,now,draw)
     assert(#cfg.sectors==8 and total==100)
 
     function D.preview(p)
+        local xpFactor=C.drinkFactor(p,"xp")
         local income=C.baseIncome(p) -- photo class only boosts passive pen ticks
         if income==0 then income=cfg.zeroIncome end
         -- At max level, keep awarding XP using the last full interval.
@@ -18,7 +19,7 @@ return function(C,cfg,now,draw)
         local sectors={}
         for i,s in ipairs(cfg.sectors) do
             sectors[i]={index=i,name=s.name,tint=s.tint,weight=s.weight,
-                cash=math.round(s.cash*income),xp=math.round(s.xp*levelXP)}
+                cash=math.round(s.cash*income),xp=math.round(math.round(s.xp*levelXP)*xpFactor)}
         end
         local d=p.daily or {}
         return {sectors=sectors,nextFree=d.nextFree or 0,revision=d.revision or 0,
