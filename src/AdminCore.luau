@@ -41,6 +41,16 @@ function A.validate(C,actor,raw)
         spec.target=actor
         return spec
     end
+    if op=="eventStart" then
+        if type(raw.eventType)~="string" or #raw.eventType>40 or not raw.eventType:match("^[a-z_]+$") then return nil,"Неверное событие" end
+        if not int(raw.location,1,#C.zones) then return nil,"Неверная зона" end
+        spec.eventType=raw.eventType spec.location=raw.location
+        return spec
+    elseif op=="eventStop" then
+        if not int(raw.eventId,1,1e12) then return nil,"Нет активного события" end
+        spec.eventId=raw.eventId
+        return spec
+    end
     if needsTarget[op] then
         if not int(raw.target,-1e9,1e15) or raw.target==0 then return nil,"Выбери игрока" end
         spec.target=raw.target

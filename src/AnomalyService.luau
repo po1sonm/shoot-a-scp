@@ -24,6 +24,41 @@ return function(C,config,now,randomInteger,zoneAt)
         self.nextAt=finish
         self.state=table.freeze(state)
     end
+    -- Reuse the production timeline for an authenticated admin's test.
+    local function begin(self,def,location,t)
+        nextWarning=t+between(config.interval)
+        sequence+=1
+        self.state={eventId=sequence,type=def.type,location=location,
+            activeEndsAt=t+config.warning+between(config.duration),
+            rewardSeconds=def.rewardSeconds or 0}
+        self.pool=def.spawnPct and C.eventPool(location,def.spawnPct)
+        phase(self,"warning",t,t+config.warning)
+    end
+    function service:forceStart(kind,location,t)
+        if self.state then return false,"Событие уже запущено" end
+        if type(location)~="number" or location%1~=0 or location<1 or location>#C.zones then
+            return false,"Неверная зона"
+        end
+        local def
+        for _,v in config.events do if v.type==kind then def=v break end end
+        if not def then return false,"Неизвестное событие" end
+        begin(self,def,location,t)
+        return true,"Событие запущено"
+    end
+    function service:forceStop(eventId,t)
+        local e=self.state
+        if not e or e.eventId~=eventId or e.phase=="ending" then return false,"Событие уже завершено или изменилось" end
+        local copy=table.clone(e) copy.activeEndsAt=t self.state=copy
+        phase(self,"ending",t,t+config.ending)
+        return true,"Событие остановлено"
+    end
+    function service:adminStatus()
+        local events={}
+        for i,v in config.events do events[i]={type=v.type} end
+        local zones={}
+        for i in C.zones do zones[i]=i end
+        return {events=events,zones=zones,state=self.state,nextAt=self.nextAt}
+    end
     -- Scheduled from absolute deadlines. A delayed tick cannot extend a bonus.
     function service:advance(t,profiles)
         if t<self.nextAt then return false end
