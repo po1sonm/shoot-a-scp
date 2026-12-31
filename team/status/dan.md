@@ -50,3 +50,11 @@
 Дэн · [models/scp-682](https://github.com/po1sonm/shoot-a-scp/tree/models/scp-682) от main ada7508beb0cbac4366cbb01d60b426482f3d46d. Последний push с журналом [e3822a87a740e17158ae94a16ded43b49fd8dd4d](https://github.com/po1sonm/shoot-a-scp/commit/e3822a87a740e17158ae94a16ded43b49fd8dd4d).
 
 Дэн утвердил модель и Walk. В [main, 1efcde7](https://github.com/po1sonm/shoot-a-scp/commit/1efcde77b52746d4baba7e59c6f1b205a221595c) добавлены только 18 файлов assets/SCP-682. Содержимое модели и движения совпадает с проверенной сборкой 28570ff. Работа по передаче завершена, занятых файлов и блокеров нет. Если потребуется подключение в игре, использовать 1,58 студа на цикл 1,6 с при масштабе 1. Каталог, логика и игровая публикация за пределами задачи.
+
+## 2026-12-31 · DAN-682-Z1 · Интеграция проверена в Studio
+
+Дэн · [integration/scp-682-framing](https://github.com/po1sonm/shoot-a-scp/tree/integration/scp-682-framing) от main `d3a9c8fc040efe955066986e5f44774c294fb1d9`. [Код 74d2ea9](https://github.com/po1sonm/shoot-a-scp/commit/74d2ea91ebcf7c2308eb5c7a8558eed170696c07). Последний push задачи [a7172f6aa9a90c7209c11fcaa2c7bade4929338a](https://github.com/po1sonm/shoot-a-scp/commit/a7172f6aa9a90c7209c11fcaa2c7bade4929338a).
+
+- Готово к ревью. Проверены появление, поимка, фотография и загон на ПК и в горизонтальном эмуляторе Studio. [Журнал, кадры и видео](https://github.com/po1sonm/shoot-a-scp/blob/integration/scp-682-framing/Obsidian/SCP%20Project/Models/SCP-682.md).
+- Изменены Specimen, preview682, Reptile, интеграция в Catalog, Server, Wild, Sight, Pen, PenService, CaptureRig, Kit и тесты. Активных правок нет. Временный вид только для отдельной Studio-сборки Preview682. Слоты SCP-999 и SCP-2295 сохранены.
+- Блокеров для проверки нет. Перед публикацией координатору согласовать постоянный слот, права на ассеты и включение в общую сборку. Не переносить тестовый каталог в основную игру автоматически.
