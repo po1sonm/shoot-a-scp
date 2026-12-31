@@ -98,7 +98,7 @@ return function(C,roll)
             G.cancel(uid)
             return false,reason
         end
-        if not p or not valid or p.hand or not p.owned[tostring(p.cam)] then return reject("Цель потеряна") end
+        if not p or (not valid and op~="lost") or p.hand or not p.owned[tostring(p.cam)] then return reject("Цель потеряна") end
         local drill=G.training[uid]
         if drill then
             if id~=-p.seat or drill~=p.seat then return reject("Чужой манекен") end
@@ -115,10 +115,21 @@ return function(C,roll)
         end
         local f=G.focus[uid]
         if not f or f.token~=token or f.cam~=p.cam or f.id~=id or now-f.last>C.capture.gap or now<f.last then return reject("Фокус потерян") end
+        if op=="lost" then
+            if drill or f.lost then return reject("Фокус потерян") end
+            f.lost=now
+            f.last=now
+            return true
+        end
+        if f.lost then
+            if op~="hold" or now-f.lost>C.capture.recovery then return reject("Фокус потерян") end
+            f.start=C.recover(f.start,f.lost,now)
+            f.lost=nil
+        end
         f.last=now f.samples+=1
         if op=="hold" then return true end
         G.cancel(uid)
-        if op~="finish" or now-f.start+C.capture.grace<(f.required or C.cameras[p.cam].focus) then return false,"Недостаточно фокуса" end
+        if op~="finish" or now-f.start+C.capture.grace<C.cameras[p.cam].focus then return false,"Недостаточно фокуса" end
         if drill then
             local amount=C.dummy[p.dummy][1]
             G.timers[uid]=f.start
@@ -210,7 +221,7 @@ return function(C,roll)
             for _,v in p.bag do
                 if v.id==id then
                     p.hand=id G.cancel(uid)
-                    return true,"Выбери место в своём загоне"
+                    return true,"Войди в свой загон"
                 end
             end
         elseif op=="take" then

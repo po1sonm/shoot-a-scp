@@ -23,21 +23,18 @@ return function(C,cfg)
         end
         error("Missing base rank")
     end
-    function Q.viewTime(now,ping)
-        return now-math.clamp(ping+cfg.renderLag,0,cfg.maxRewind)
+    function Q.viewTime(now,roundTrip)
+        -- The input travels one way. Wild renders the server clock locally.
+        return now-math.clamp(roundTrip*.5+cfg.renderLag,0,cfg.maxRewind)
     end
     function Q.distance(p,zone,range)
-        local band=cfg.zones[zone]
-        local lens=cfg.lens[p.cam] or 0
-        local accessible=math.clamp((C.range(p)-C.zones[zone][2])/C.length,0,1)
-        local low=band[1]+lens*.35
-        local high=band[2]+lens+accessible*10
+        local low,high,band=C.comfort(p,zone)
         return 100*falloff(math.max(0,(low-range)/band[3],(range-high)/band[4]))
     end
 
     -- Project the oriented visible core/mesh onto the view plane. Distances
     -- are ratios, so viewport DPI, aspect and input device do not enter the score.
-    local tangent=2*math.tan(math.rad(cfg.fov)*.5)
+    local tangent=2*math.tan(math.rad(C.optics.fov)*.5)
     local function extent(cf,size,axis)
         local v=cf:VectorToObjectSpace(axis)
         return .5*(math.abs(v.X)*size.X+math.abs(v.Y)*size.Y+math.abs(v.Z)*size.Z)
@@ -54,7 +51,7 @@ return function(C,cfg)
         local right=d:Cross(up).Unit
         local vertical=right:Cross(d)
         local depth=delta:Dot(d)
-        local limit=math.max(.01,math.min(7,C.radius*depth)*tangent)
+        local limit=math.max(.01,math.min(C.optics.farRadius,C.radius*depth)*tangent)
         local x,y=delta:Dot(right),delta:Dot(vertical)
         local function radius(axis)
             return math.clamp(extent(part.CFrame,part.Size,axis)*cfg.bodyScale,

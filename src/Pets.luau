@@ -1,5 +1,5 @@
 return function(K,C,card,send,notice,open)
-    local sort,ascending=1,false
+    local sort,ascending=2,false
     local chosen={}
     local position=0
     local filter=1
@@ -9,6 +9,8 @@ return function(K,C,card,send,notice,open)
     end
     return function(win,p,slot)
         if slot then filter=1 end
+        local _,weak=C.penView(p,false)
+        local full=#p.pen>=C.pens[p.capacity][1]
         local items,valid={},{}
         local sum,count=0,0
         for n,collection in {p.bag,p.pen} do
@@ -23,6 +25,7 @@ return function(K,C,card,send,notice,open)
             if valid[id] then sum+=valid[id] count+=1 else chosen[id]=nil end
         end
         table.sort(items,function(a,b)
+            if sort==2 then return C.byIncome(a.item,b.item,ascending) end
             local x,y=value(a.item),value(b.item)
             if x==y then return a.item.id>b.item.id end
             return if ascending then x<y else x>y
@@ -59,6 +62,7 @@ return function(K,C,card,send,notice,open)
         button(win,18,196,201,48,"blue",tab.."  ›",function() filter=filter%4+1 position=0 refresh() end,19)
         for i,title in names do
             button(win,232+(i-1)*160,196,149,48,sort==i and "gold" or "gray",title,function()
+                ascending=if sort==i then not ascending else false
                 sort=i position=0 refresh()
             end,19)
         end
@@ -82,10 +86,12 @@ return function(K,C,card,send,notice,open)
             local a=box(sc,6,6+(j-1)*134,884,122,picked and "455640" or "36363F","101117",16,picked and "A3FF53" or "E4E4E4",true)
             if slot==it.id then position=(j-1)*134 end
             card(a,10,9,103,103,it.kind,it.mut)
-            label(a,127,3,278,33,s.name,24,color,true)
+            label(a,127,3,278,33,s.name.."  №"..it.id,23,color,true)
             label(a,127,34,287,25,C.rarity[s.rarity][1].."  •  ×"..it.mult,18,nil,true)
             label(a,127,58,279,26,(it.quality and it.quality.rank.." · "..it.quality.score.."/100" or "Нет оценки").."  "..C.bonusText(it),18,"FFDE8D",true)
-            label(a,127,84,225,32,C.rateText(C.rate10(it)/10).."/с",24,"87FF54",true)
+            local gain=full and not d.inPen and C.improvement(it,weak)
+            local extra=gain and ("   "..gain.." вместо №"..weak.id) or ""
+            label(a,127,84,225,32,C.rateText(C.rate10(it)/10).."/с"..extra,22,"87FF54",true)
             label(a,421,6,174,44,d.inPen and "В загоне" or p.hand==it.id and "В руках" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
             label(a,618,6,178,44,C.money(it.price),27,"8EFF5E")
             button(a,359,62,52,46,it.favorite and "gold" or "gray","★",function() send("favorite",it.id) end,22)

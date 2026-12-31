@@ -49,7 +49,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local V=Vector2.new
     local function cancel()
         if lockedTarget then send("cancel") end
-        lockedTarget=nil
+        lockedTarget=nil offSince=nil
     end
     local function release()
         cancel()
@@ -220,15 +220,18 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         local q=a:Lerp(b,t)
         return q,q.Z>0 and q.X>=0 and q.X<=cam.ViewportSize.X and q.Y>=0 and q.Y<=cam.ViewportSize.Y
     end
-    local function nearest(xy,r,trainer)
-        local best,score=nil,math.huge
+    local function nearest(xy,trainer)
+        local best,score,far=nil,math.huge,false
         for _,m in (if training then {trainer} else workspace.Patrol.Targets:GetChildren()) do
-            if not m.PrimaryPart or (not training and (m:GetAttribute("Depth") or math.huge)>limit) then continue end
+            if not m.PrimaryPart then continue end
             local point,on=aimPoint(m,xy)
             local err=(V(point.X,point.Y)-xy).Magnitude
-            if on and err<=math.min(r,cam.ViewportSize.Y*7/math.max(point.Z,1)) and err<score then best=m score=err end
+            if on and err<=cam.ViewportSize.Y*C.focusRadius(point.Z,training) and err<score then
+                if not training and (m:GetAttribute("Depth") or math.huge)>limit then far=true
+                else best=m score=err end
+            end
         end
-        return best
+        return best,far
     end
     local function sample(op,xy)
         local ray=cam:ViewportPointToRay(xy.X,xy.Y)
@@ -242,44 +245,55 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             cancel() consumed=true
         end
         local correcting=false
-        local m=lockedTarget or nearest(xy,radius,trainer)
+        local m,far=lockedTarget,false
+        if not m then m,far=nearest(xy,trainer) end
+        local comfort
+        local resumed=false
         if m then
             local pt,on=aimPoint(m,xy)
             local projected=V(pt.X,pt.Y)
-            local assist=if lockedTarget and evading then spec.assist*.55 else spec.assist
-            if pressed then xy=xy:Lerp(projected,assist) end
-            if not on or (projected-xy).Magnitude>math.min(radius,cam.ViewportSize.Y*7/math.max(pt.Z,1)) then
-                offSince=offSince or now
-                -- Brief recovery for a cutback. Never send a missed ray or
-                -- finish while off target. Stay inside the server sample gap.
-                if on and lockedTarget and evading and now-offSince<.12 and now-lastSample<C.capture.gap-.065 then
-                    correcting=true
-                else
+            local threshold=cam.ViewportSize.Y*C.focusRadius(pt.Z,training)
+            if pressed and lockedTarget and not training then
+                local ratio=(projected-xy).Magnitude/threshold
+                xy=xy:Lerp(projected,C.assistance(spec,ratio,evading))
+            end
+            if not on or (projected-xy).Magnitude>threshold then
+                if not on or training or not lockedTarget or nearest(xy,trainer)
+                    or (offSince and now-offSince>C.capture.recovery) then
                     cancel() consumed=true m=nil
+                else
+                    if not offSince then
+                        offSince=now
+                        send("lost",tonumber(m.Name),{token=token})
+                    end
+                    correcting=true
                 end
-            else
-                if offSince and lockedTarget then start+=now-offSince end
-                offSince=nil
+            elseif offSince then
+                if now-offSince>C.capture.recovery then cancel() consumed=true m=nil
+                else
+                    start=C.recover(start,offSince,now)
+                    offSince=nil resumed=true lastSample=now
+                    sample("hold",xy)
+                end
+            end
+            if m and not training then
+                local zone=math.ceil(m:GetAttribute("Depth")/C.length)
+                local lo,hi=C.comfort(profile(),zone)
+                local range=(m.PrimaryPart.Position-cam.CFrame.Position).Magnitude
+                comfort=if range>hi then "Ближе" elseif range<lo then "Дальше" else "Дистанция ✓"
             end
         end
         local progress=0
         if pressed and not consumed and not pending and m and blend>=.99 then
             if not lockedTarget then
                 token+=1 lockedTarget=m start=now lastSample=now
-                required,evading=spec.focus,false
-                local tone=m:GetAttribute("Tone")
-                if not training and Evasion.tuning[tone] and m:GetAttribute("Start") and m:GetAttribute("Duration") then
-                    local clock=workspace:GetServerTimeNow()
-                    local remaining=m:GetAttribute("Start")+m:GetAttribute("Duration")-clock
-                    local deadline=m:GetAttribute("DodgeUntil")
-                    local budget=deadline and deadline-clock
-                    required=Evasion.focus(spec.focus,tone,remaining,budget)
-                    evading=not deadline or clock<deadline
-                end
+                required=spec.focus
+                evading=not training and Evasion.tuning[m:GetAttribute("Tone")]~=nil
                 sample("begin",xy)
             end
-            progress=math.clamp(((offSince or now)-start)/required,0,1)
-            if not correcting and progress>=1 then
+            local origin=if correcting then C.recover(start,offSince,now) else start
+            progress=math.clamp((now-origin)/required,0,1)
+            if not correcting and not resumed and progress>=1 then
                 pending=true consumed=true
                 sample("finish",xy)
                 lockedTarget=nil
@@ -290,15 +304,15 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             end
         end
         local success=now-confirmed<.54 and not lockedTarget
-        local tint=if success or lockedTarget or pending then "79FFAD" elseif m then "FFE679" else "BAF5FF"
+        local tint=if correcting then "FFBA65" elseif success or lockedTarget or pending then "79FFAD" elseif m then "FFE679" else "BAF5FF"
         local ink=Color3.fromHex(tint)
         for _,b in brackets do b.BackgroundColor3=ink end
         status.TextColor3=ink
         status.Text=if success then "КАДР ПРИНЯТ" elseif pending then "ОБРАБОТКА"
             elseif consumed then (touchUI and "Отпусти палец" or "Отпусти ЛКМ")
-            elseif correcting then "ВЕДИ ЦЕЛЬ"
-            elseif lockedTarget then "ФОКУС   "..math.floor(progress*100).."%"
-            elseif m then (training and "МАНЕКЕН" or "SCP").."   •   В КАДРЕ" else "ГОТОВО"
+            elseif correcting then "Верни цель в кадр"
+            elseif lockedTarget then (training and "Фокус" or "Веди цель").." "..math.floor(progress*100).."%"..(comfort and " · "..comfort or "")
+            elseif m then (training and "МАНЕКЕН" or "SCP · "..comfort) elseif far then "Слишком далеко" else "ГОТОВО"
         fill.Size=UDim2.fromScale(if success or pending then 1 else progress,1)
         local diameter=math.max(44,radius*2)
         frame.Size=UDim2.fromOffset(diameter,diameter)
@@ -349,7 +363,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         blend=math.min(1,blend+dt*2.45)
         local ease=1-(1-blend)^3
         local eye=Vector3.new(side,14,6-distance)
-        local goal=CFrame.lookAt(eye,eye+Vector3.new(0,-.155,-1))
+        local goal=CFrame.lookAt(eye,eye+Vector3.new(0,-C.optics.tilt,-1))
         if drill then
             local center=trainer.PrimaryPart.Position
             goal=CFrame.lookAt(center+Vector3.new(0,1.1,-7),center)
@@ -359,7 +373,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             practiceInfo.Text=range.."   •   "..xp
         end
         cam.CFrame=old:Lerp(goal,ease)
-        cam.FieldOfView=oldFov+(68-oldFov)*ease
+        cam.FieldOfView=oldFov+(C.optics.fov-oldFov)*ease
         dot.Position=UDim2.fromOffset(-13,264-264*distance/math.max(1,limit-27))
         count.Text=math.floor(distance).." / "..limit.." м"
         local xy=if touch then V(touch.Position.X,touch.Position.Y)+guiService:GetGuiInset() elseif input.MouseEnabled and input.PreferredInput~=Enum.PreferredInput.Touch then input:GetMouseLocation() else cam.ViewportSize/2
@@ -368,7 +382,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     end)
     function S.miss(msg,n)
         if n~=token then return end
-        lockedTarget=nil pending=false consumed=pressed
+        lockedTarget=nil offSince=nil pending=false consumed=pressed
         notice(msg)
     end
     local models=require(game.ReplicatedStorage.Models)

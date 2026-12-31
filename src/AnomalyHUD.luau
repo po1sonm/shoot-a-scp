@@ -5,9 +5,9 @@ local light=game:GetService("Lighting")
 local pl=game:GetService("Players").LocalPlayer
 local H=Color3.fromHex
 local definitions={
-    fog={"Аномальный туман","85E9FF","Дымка · редкие чаще"},
-    magnetic_storm={"Магнитная буря","C59AFF","Помехи · редкие чаще"},
-    scp_surge={"Всплеск SCP","FFB663","Редкие SCP встречаются чаще"},
+    fog={"Аномальный туман","85E9FF","Видимость ниже · редкие чаще"},
+    magnetic_storm={"Магнитная буря","C59AFF","Помехи по краям · редкие чаще"},
+    scp_surge={"Всплеск SCP","FFB663","Редкие чаще · обычный фокус"},
 }
 return function(gui,K,C,sight,profile,menu,notice)
     local box=K.panel(gui,0,0,366,81,"192B45","091224",11,"53779A",true)
@@ -41,6 +41,7 @@ return function(gui,K,C,sight,profile,menu,notice)
         line.AnchorPoint=Vector2.new(i%2,0)
         table.insert(lines,line)
     end
+    local view=C.anomalyView
     local saved
     local function clearFog()
         if not saved then return end
@@ -53,18 +54,18 @@ return function(gui,K,C,sight,profile,menu,notice)
         local active=inside and e.phase=="active"
         if active and e.type=="fog" then
             saved=saved or {near=light.FogStart,far=light.FogEnd,color=light.FogColor}
-            local a=math.min(1,(now-e.startsAt)/1.6,(e.endsAt-now)/1.2)
+            local a=math.min(1,(now-e.startsAt)/view.rise,(e.endsAt-now)/view.fade)
             light.FogColor=saved.color:Lerp(H("A3BECF"),a)
-            light.FogStart=saved.near+(18-saved.near)*a
-            light.FogEnd=1/((1-a)/math.max(saved.far,1)+a/(touch and 145 or 120))
+            light.FogStart=saved.near+(view.fogStart-saved.near)*a
+            light.FogEnd=1/((1-a)/math.max(saved.far,1)+a/(touch and view.farTouch or view.far))
         else clearFog() end
         interference.Visible=active and e.type=="magnetic_storm"
         if interference.Visible then
             for i,line in lines do
                 local wave=math.sin(now*2+i*3.1)
                 line.Position=UDim2.fromScale(i%2,.16+.68*((now*.12+i*.381)%1))
-                line.Size=UDim2.new(.31+wave*.11,0,0,i%3==0 and 8 or 2)
-                line.BackgroundTransparency=(touch and .87 or .8)+wave*.07
+                line.Size=UDim2.new(view.width+wave*view.sway,0,0,i%3==0 and 8 or 2)
+                line.BackgroundTransparency=(touch and view.touchTransparency or view.transparency)+wave*view.pulse
             end
         end
     end
@@ -117,7 +118,7 @@ return function(gui,K,C,sight,profile,menu,notice)
             sector.Text="ФОНД SCP  /  "..C.zones[e.location][1]
             title.Text=(if e.phase=="warning" then "Скоро · " else "")..def[1]
             desc.Text=if ending then "Завершено · режим штатный" else def[3]..
-                (if e.rewardSeconds>0 then " · кадр +"..e.rewardSeconds.." с дохода" else "")
+                (if e.rewardSeconds>0 then " · +"..e.rewardSeconds.." с дохода" else "")
             gui:SetAttribute("AnomalySound",sight.option("sound"))
             gui:SetAttribute("AnomalyFlash",sight.option("flash"))
             last=e

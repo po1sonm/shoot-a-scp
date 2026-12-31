@@ -72,7 +72,7 @@ local playerGui={}; local currentViewport=nil
 function playerGui:GetGuiObjectsAtPosition() return inside and {currentViewport} or {} end
 local K={window=window,new=function(parent,kind,x,y,w,h)
     local o=obj(parent,x,y,w,h)
-    if kind=="Frame" and w==Strip.width and h==410 and parent.Parent==nil then currentViewport=o end
+    if kind=="Frame" and h==410 and parent.Parent==nil then currentViewport=o end
     return o
 end}
 local function box(parent,x,y,w,h,color,gradient)
@@ -80,7 +80,13 @@ local function box(parent,x,y,w,h,color,gradient)
     o.color=color o.gradient=gradient
     return o
 end
-local function label(parent,x,y,w,h,txt) table.insert(parent.labels,tostring(txt)) end
+local function label(parent,x,y,w,h,txt)
+    table.insert(parent.labels,tostring(txt))
+    local value={Text=tostring(txt),x=x,y=y,w=w,h=h}
+    parent.labelStats=parent.labelStats or {}
+    table.insert(parent.labelStats,value)
+    return value
+end
 local function preview(parent,model) parent.preview=model end
 local function icon(parent,name) parent.icon=name return {} end
 local function button(parent,x,y,w,h,style,title,fn)
@@ -103,7 +109,7 @@ local env={
 local src=fs.readFile("src/Photo.client.luau")
 local first=assert(src:find("local cameraOffset=0",1,true))
 local last=assert(src:find("local function index()",first,true))
-local getShop=compiler.load(src:sub(first,last-1).."\nreturn shop",{environment=env,injectGlobals=true})()
+local getShop,setTerminal=compiler.load(src:sub(first,last-1).."\nreturn shop,function(value) terminal=value end",{environment=env,injectGlobals=true})()
 local function openShop()
     getShop()
     local viewport=currentViewport
@@ -202,4 +208,28 @@ for z=1,#C.zones do
 end
 check(src:find("if s.zone~=zone then continue end",1,true)~=nil,"index chooses current zone only")
 check(src:find("seen and rarity(i)[1] or",1,true)~=nil,"index preserves hidden rarity for unknown SCP")
-print("PASS: "..checks.." cumulative checks, including redacted camera slots with no model or purchase, actual shop callbacks in mocked UI, mouse/touch, reveal, rebuild and per-zone index.")
+-- Exercise the new physical CRT path; the fallback alone would miss its early return.
+-- Both real terminal widths must display comparison in the footer without covering status.
+currentViewport.Parent.Destroying:fire()
+local Theme={label=label,panel=box,button=button,card=function() end}
+for _,width in {510,1020} do
+    local terminal=setmetatable({
+        session=true,
+        width=function() return width end,
+        window=function() return obj(nil,0,0,width,594) end,
+    },Theme)
+    setTerminal(terminal)
+    local v,strip=openShop()
+    check(v.AbsoluteSize.X==width-20,"physical CRT width")
+    check(#strip.kids==10,"CRT retains scrolling and redacted slots")
+    check(strip.kids[3].preview==nil and not strip.kids[3].kids[1].activate,"no secret camera asset or purchase")
+    local foundName,foundStats=false,false
+    for _,l in v.Parent.labelStats do
+        if l.Text:find("Искра  →  Полярис",1,true) and l.Text:find("$1.2K",1,true) then foundName=true end
+        if l.Text:find("Фокус",1,true) and l.Text:find("0.96",1,true) and l.Text:find("4%",1,true) then foundStats=true end
+        check(l.x>=0 and l.x+l.w<=width and l.y+l.h<=559,"CRT footer bounds")
+    end
+    check(foundName and foundStats,"visible camera comparison in CRT")
+    v.Parent.Destroying:fire()
+end
+print("PASS: "..checks.." cumulative checks, including redacted camera slots, actual shop callbacks, physical CRT comparison at 510/1020 widths, mouse/touch, reveal, rebuild and per-zone index.")
