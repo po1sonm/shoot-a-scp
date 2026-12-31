@@ -245,7 +245,10 @@ return function(draw,p,options)
     if i==5 then
         if p.clock.gold then Gold.draw(draw,p,options) else solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end
     end
-    if i==4 then foundry(draw,p,intensity) end
+    if i==4 then
+        foundry(draw,p,intensity)
+        if p.clock.gold then Gold.catches(draw,p,intensity) end
+    end
     if i==3 then spectrum(draw,p,intensity) end
     if i==2 then spring(draw,p,intensity) end
 end

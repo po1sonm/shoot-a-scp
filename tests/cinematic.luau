@@ -62,7 +62,7 @@ local function make(tier,reduced)
     return pose,c,events,C.exposure(item),play
 end
 local names={"","spring","spring epic","spring epic lock lock lock alloy",
-    "spring epic lock lock lock alloy forge cast crown","spring epic lock lock lock alloy forge crown void gravity eclipse"}
+    "spring epic lock lock lock detent forge ratchet cast detent detent land chip suction ratchet crown drive land iris chip detent","spring epic lock lock lock alloy forge crown void gravity eclipse"}
 for tier=1,6 do
     local pose,c,events=make(tier,true)
     local still=pose(c.reveal+.16)
@@ -72,7 +72,9 @@ for tier=1,6 do
     local landed=draw(clock.printAt)
     assert(landed.gap==0 and draw(clock.printAt+.15).gap>.18)
     for i=2,tier do
-        for j=0,30 do draw(clock.start[i]+((clock.start[i+1] or clock.reveal)-clock.start[i])*j/30) end
+        local span=(clock.start[i+1] or clock.reveal)-clock.start[i]
+        local samples=math.max(30,math.ceil(span*30))
+        for j=0,samples do draw(clock.start[i]+span*j/samples) end
     end
     assert((seen.Octave==true)==(tier>=2))
     assert((seen.Prism==true)==(tier>=3))
@@ -101,6 +103,33 @@ for tier=1,6 do
     assert(table.concat(got," ")==names[tier],table.concat(got," "))
     print(tier,math.round(final.size3*424)/100,"stud print",#world,"pooled parts",names[tier])
 end
+-- The returning camera, film and lens inherit SilverPrint through the cut,
+-- including the first three frames of motion after the metallic handoff.
+local marks={446,464,486,489,490,491,492,493}
+local reference,targets=make(6),{}
+for _,n in marks do targets[n]=reference(n/30) end
+local review,handoff=make(5)
+for _,n in marks do
+    local p=review(handoff.start[5]+(n-490)/30)
+    local target=targets[n]
+    for _,k in {"camera","cf"} do
+        assert((p[k].Position-target[k].Position).Magnitude<.001,k.." position at "..n)
+        assert(p[k].LookVector:Dot(target[k].LookVector)>.99999,k.." aim at "..n)
+        assert(p[k].UpVector:Dot(target[k].UpVector)>.99999,k.." bank at "..n)
+    end
+    assert(math.abs(p.fov-target.fov)<.001 and math.abs(p.size3-target.size3)<.001)
+end
+local take,cut,audioEvents=make(5)
+local strikes={[94]="cast",[133]="land",[186]="crown",[202]="land",[215]="iris"}
+for n=0,259 do
+    local p=take(cut.start[4]+n/30)
+    if strikes[n] then
+        assert(audioEvents[#audioEvents][2]==strikes[n] and p.flare>.1,"late hit at "..n)
+        assert(math.abs((audioEvents[#audioEvents][1]-cut.start[4])*30-n)<.0001)
+    end
+    if n==190 then assert(p.titleScale<.01,"title over nameplate") end
+end
+print("PASS: SilverPrint handoff, five frame-accurate light/sound accents, macro clearance")
 if not args[1] then return end
 local text=fs.readFile("src/CaptureUI.luau")
 local display=compiler.load(text:sub(text:find("local function display",1,true),
@@ -112,8 +141,9 @@ local tick,previous=-1,""
 local function transform(cf)
     return {cf:GetComponents()}
 end
-for f=gold and 0 or math.floor(clock.film*24),gold and 194 or math.ceil(clock.finish*24)-1 do
-    local t=gold and clock.start[5]+f/30 or f/24
+local pickup=math.round(T.gold.lead*30)
+for f=gold and -pickup or math.floor(clock.film*24),gold and math.round(T.gold.length*30)+20 or math.ceil(clock.finish*24)-1 do
+    local t=gold and math.max(clock.start[4],clock.start[5]+f/30) or f/24
     local p=pose(t)
     local rolling=p.stage>1 and t<clock.reveal
     local s=display(T.dial(odds,p.stage,p.u),rolling)
@@ -124,7 +154,7 @@ for f=gold and 0 or math.floor(clock.film*24),gold and 194 or math.ceil(clock.fi
     previous=s
     local frame={frame=f+1,stage=p.stage,cf=transform(p.cf),size=p.size3,fold=p.fold,
         camera=transform(p.camera),fov=p.fov,shade=p.dark,flare=p.flare,power=p.power,
-        gild=p.gild,counter=s,ink=p.ink:ToHex(),caption=p.title,pop=p.titleScale,boxes={}}
+        gild=p.gild,counter=s,ink=p.ink:ToHex(),caption=p.title,pop=p.titleScale,tilt=p.titleAngle or 0,drop=p.titleDrop or 0,boxes={}}
     for index,b in ipairs(world) do
         if b.Transparency<.988 then
             local q=b.Size

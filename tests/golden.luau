@@ -39,7 +39,7 @@ local function run(step,skip,custom)
     made={}
     G.atlasId=custom and 1 or 0 -- branch-only fixture, no network access
     local fx=G.emitters({},rb.CFrame.new(5,2,-5),{flash=not custom})
-    for j=0,skip or 172,step do
+    for j=0,skip or 190,step do
         fx({age=j/30})
         local n=#made
         fx({age=j/30})
@@ -58,10 +58,57 @@ local function run(step,skip,custom)
             if v.FlipbookLayout then sheets+=1 end
         end
     end
-    if skip==nil then assert(parts==51 and sheets==(custom and 6 or 0),tostring(parts)) end
-    if skip==40 then assert(count==0) end
+    if skip==nil then assert(parts==55 and sheets==(custom and 6 or 0),tostring(parts)) end
+    if skip==20 then assert(count==0) end
 end
 run(1,nil,false)
 run(3,nil,true)
-for _,f in {40,60,78,109,124,159} do run(1,f,false) end
-print("PASS: terminal gold only, optical isolation, 51 one-shot emitters, optional sheet, skips and cleanup")
+for _,f in {20,27,40,60,78,109,124,159,186} do run(1,f,false) end
+print("PASS: terminal gold only, optical isolation, 55 one-shot emitters, optional sheet, skips and cleanup")
+
+-- Exercise the resident path without an authorized master or CDN. This checks
+-- scheduling, routing and lifetime, not the sound quality of the Roblox mixer.
+local bus,voices,scheduled={},{},{}
+local services={}
+function services:GetService() return self end
+function services:PreloadAsync() end
+function services:Create(_,_,_) return {Play=function() end} end
+function services:AddItem(sound,duration)
+    assert(duration>0 and duration<3)
+    scheduled[sound]=duration
+end
+local function new(kind)
+    local obj={ClassName=kind}
+    function obj:Clone()
+        local copy=new(self.ClassName)
+        copy.SoundId=self.SoundId
+        return copy
+    end
+    function obj:Play()
+        assert(self.Parent==bus and self.Volume>0 and self.PlaybackSpeed>0)
+        assert(self.SoundId:find("rbxasset://sounds/",1,true)==1)
+        assert(not self.SoundId:find("explosion"))
+        table.insert(voices,self)
+    end
+    return obj
+end
+local audio=compiler.load(fs.readFile("src/CaptureAudio.luau"),{environment={
+    Instance={new=new},game=services,Enum=rb.Enum,TweenInfo={new=function(n) return n end},
+    task={spawn=function(fn) fn() end}
+},injectGlobals=true})()
+local id=audio.goldId
+audio.goldId=0
+assert(not audio.gold(bus))
+for _,name in {"lock","forge","cast","stamp","tick"} do audio.play(bus,name) end
+for _,cue in G.accents do audio.play(bus,cue[2],cue[3],cue[4]) end
+local iris=false
+for _,sound in voices do
+    assert(scheduled[sound],sound.Name)
+    if sound.Name=="iris" then iris=scheduled[sound]>1 end
+end
+assert(iris and #voices>30)
+audio.goldId=1 -- mock only
+local track=audio.gold(bus)
+assert(track.Parent==bus and track.Volume==.76 and track.SoundId=="rbxassetid://1")
+audio.goldId=id
+print("PASS: gold audio fallback",#voices,"voices with finite lifetime and separate master routing")

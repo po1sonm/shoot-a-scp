@@ -55,7 +55,8 @@ end
 -- From the white print's single wobble to the last earned stage.
 T.durations={0,.74,.92,1.14,1.32,2.52}
 -- This is a terminal result, never a detour in SilverPrint.
-T.gold={length=174/30,fire=57/30,stamp=114/30}
+-- Terminal gold borrows only frames 423..490 of the existing metallic take.
+T.gold={lead=67/30,length=192/30,fire=27/30,stamp=119/30,crest=148/30}
 T.locks={.12,.34,.56,.91}
 T.beats={0,.18,.25,.91,.84,1.87}
 function T.timeline(item)
@@ -91,7 +92,7 @@ function T.timeline(item)
     local gold=item.tier==5 and not item.opticalOnly
     for i=2,item.tier do
         start[i]=reveal
-        reveal+=if gold and i==5 then T.gold.length else T.durations[i]
+        reveal+=if gold and i==4 then T.gold.lead elseif gold and i==5 then T.gold.length else T.durations[i]
     end
     return {gold=gold,last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,
         base=base,start=start,reveal=reveal,finish=reveal+T.readout}
@@ -114,7 +115,11 @@ function T.dial(exposure,i,u)
     local first=exposure.steps[i-1].oneIn
     -- Continuous travel, with the highest velocity near each practical impact.
     local peak=T.beats[i]/T.durations[i]
-    if #exposure.steps==5 and i==5 then peak=T.gold.stamp/T.gold.length end
+    if #exposure.steps==5 and i==5 then
+        local f=u*T.gold.length*30
+        local travel=.28*u+.23*T.ease((f-18)/28)+.33*T.ease((f-99)/35)+.16*T.ease((f-134)/34)
+        return math.clamp(first*(last/first)^travel,first,last)
+    end
     if #exposure.steps==6 then
         if i==2 then peak=(371-323)/(382-323) end
         if i==6 then peak=(718-540)/(844-540) end

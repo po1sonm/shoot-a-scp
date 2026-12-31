@@ -98,7 +98,7 @@ return function(screen,K,C,item,clock,options,play,skip)
         -- Lower third clearance as the airborne print settles. Leave the
         -- SilverPrint titles and every other result on their own marks.
         local gold=clock.gold and stage==5
-        local margin=gold and 63*T.ease((fx.age-3.45)/.32)*(1-T.ease((fx.age-4.39)/1.4)) or 0
+        local margin=gold and 52*T.ease(fx.age/.32)*(1-T.ease((fx.age-5.73)/.67)) or 0
         badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,
             (fx.titleDrop or 0)+margin,fx.titleAngle)
         caption.Visible=t>=clock.transfer and exposure~=nil

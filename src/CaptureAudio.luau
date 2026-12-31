@@ -10,7 +10,7 @@ function Audio.silver(parent)
     sound.Parent=parent
     return sound
 end
--- Owner import: cinema/GoldenFrame/Goldstrike.wav. Starts on entry to stage 5.
+-- Owner import: cinema/GoldenFrame/Goldstrike.wav. The 67-frame SilverPrint pickup starts at clock.start[4] for gold only.
 function Audio.gold(parent)
     if Audio.goldId<=0 then return end
     local sound=Instance.new("Sound")
@@ -32,13 +32,19 @@ local bank={
     lock={11.1,.42,.25,"tap",1.83}, alloy={11.7,.8,.44,"impact",1.24},
     forge={12.7,.91,.32,"rise",.71}, crown={13.8,1.24,.49,"impact",.98},
     -- Local mechanical fallback when the new master is not registered.
-    cast={11.1,.42,.29,"tap",.67}, stamp={11.1,.42,.31,"tap",.83},
     void={20.2,1.7,.21,"air",.53}, gravity={15.3,1.93,.36,"rise",.55},
     eclipse={17.5,2.45,.54,"impact",.68},
     tick={8.5,.075,.135,"click",2.22},
 }
 local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_explosion_03.mp3",
     click="volume_slider.ogg",tap="action_jump_land.mp3",roll="action_footsteps_plastic.mp3"}
+-- Separate from Exposure.wav. Never route a forge impact into the generic blast slot.
+local hardware={
+    detent={0,.18,.35,"click",1.33}, ratchet={0,.23,.22,"tap",1.91},
+    land={0,.41,.41,"roll",.69}, chip={0,.14,.18,"click",2.01},
+    suction={0,1.03,.22,"rise",.58}, drive={0,.46,.29,"roll",.61},
+    iris={0,.51,.37,"click",1.73}, cast={0,.51,.45,"tap",.56}, stamp={0,.42,.49,"tap",.62},
+}
 local imported=Audio.assetId>0
 local templates={}
 if imported then files.bank="" end
@@ -56,6 +62,14 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    detent={{"tap",.16,1.4,.75,.73,.01,2,1,-1},{"roll",.12,2.1,1.09,.46,0,0,-1,1}},
+    ratchet={{"roll",.31,1.03,2.21,.71,.18,-6,1,1},{"air",.19,2.3,.8,.42,0,-2,-1,1}},
+    land={{"tap",.44,.55,.31,.89,.06,7,0,-7},{"air",.27,.73,.38,.45,.03,4,0,-8}},
+    chip={{"click",.23,1.77,2.45,.56,.05,-17,-3,1}},
+    suction={{"roll",.78,.47,1.81,.32,.11,-2,-3,1},{"air",.96,.68,2.27,.71,.93,2,0,-2}},
+    drive={{"air",.63,.37,1.47,.72,.24,7,-4,-1},{"tap",.53,.61,.41,.58,.07,6,-3,-5}},
+    iris={{"tap",.24,2.23,.74,.72,0,1,-2,3},{"air",.88,1.79,.52,.56,.03,3,1,-3},
+        {"click",.71,1.05,1.09,.46,.05,-16,-2,0}},
     cast={{"roll",.71,.98,.44,.74,.05,6,-3,-9},{"air",.49,1.58,.53,.42,.03,3,0,-6}},
     stamp={{"click",.22,1.26,.86,.54,.07,0,1,-2},{"roll",.48,.88,.56,.45,.05,4,-3,0}},
     void={{"air",1.65,.84,.32,.61,.26,5,-5,-11}},
@@ -96,10 +110,10 @@ local function texture(parent,name,layer,gain,pitch)
     debris:AddItem(s,seconds+.01)
 end
 function Audio.play(parent,name,gain,pitch)
-    local cue=bank[name]
+    local cue=hardware[name] or bank[name]
     local key=cue[4]
     -- On an unavailable or unapproved bank use a resident sound immediately.
-    local loaded=imported and templates.bank.IsLoaded
+    local loaded=not hardware[name] and imported and templates.bank.IsLoaded
     if not loaded and beds[name] then
         for _,layer in ipairs(beds[name]) do
             texture(parent,name,layer,cue[3]*(gain or 1)*.52,pitch or 1)
@@ -110,6 +124,14 @@ function Audio.play(parent,name,gain,pitch)
     sound.PlaybackSpeed=(pitch or 1)*(loaded and 1 or cue[5])
     sound.Volume=cue[3]*(gain or 1)*(loaded and 1 or .59)
     local duration=cue[2]/(pitch or 1)
+    if name=="iris" or name=="chip" then
+        local room=Instance.new("ReverbSoundEffect")
+        room.DecayTime=name=="iris" and 1.18 or .44
+        room.WetLevel=-9
+        room.DryLevel=-2
+        room.Parent=sound
+        duration+=room.DecayTime
+    end
     sound.Parent=parent
     if loaded then
         sound.PlaybackRegionsEnabled=true

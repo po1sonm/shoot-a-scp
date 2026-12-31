@@ -381,6 +381,13 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     local fill=Instance.new("PointLight",lamp)
     fill.Brightness=0
     fill.Range=13
+    local secondary
+    if timeline.gold and options.flash then
+        secondary=Instance.new("PointLight",strip(rig,"FFFFFF"))
+        secondary.Range=22
+        secondary.Brightness=0
+        secondary.Color=H("FFB33B")
+    end
     local relief
     -- Freeze the client copy, including the sampled walk pose. Preserve
     -- textured skinned assets as a miniature sculpture in the print.
@@ -536,7 +543,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
                 -- Keep the SilverPrint take through the iris sequence.
                 -- Match the portrait only on the final approach to the readout.
                 local lock=if timeline.silver then T.ease((realTime-timeline.reveal+.6)/.6) else T.ease(p.drop)
-                if timeline.gold then lock*=1-T.ease((realTime-timeline.start[5])/.84)*(1-T.ease((realTime-timeline.reveal+.73)/.73)) end
+                if timeline.gold then lock*=1-T.ease((realTime-timeline.start[4])/.71)*(1-T.ease((realTime-timeline.reveal+.73)/.73)) end
                 shot=shot:Lerp(base*p.cf*CF(reptile.print.eye*p.size3),lock)
                 p.fov+=(39-p.fov)*lock
             end
@@ -552,11 +559,18 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             view=view:Lerp(shot,blend)
             fov+=blend*(p.fov-fov)
             grade.Brightness=-p.dark+(options.flash and (p.flare or 0) or 0)
-            grade.TintColor=H("FFFFFF"):Lerp(H("A18ACA"),p.dark*1.45)
+            grade.TintColor=if p.warm then H("FFFFFF"):Lerp(H("FFBF6C"),p.warm) else H("FFFFFF"):Lerp(H("A18ACA"),p.dark*1.45)
             fill.Color=p.spill or p.ink
             fill.Range=10+4*p.size3
             fill.Brightness=blend*(options.flash and p.power or math.min(.42,p.power))
             lamp.CFrame=base*p.cf*CF(.7,.74,2.1)
+            if secondary and stage==5 then
+                local f=p.age*30
+                local sweep=T.ease((f-119)/26)
+                secondary.Parent.CFrame=base*CF(0,1.4+sweep*14.75,-.42-sweep*4.32)
+                secondary.Color=H("FF8527"):Lerp(H("FFE99C"),sweep)
+                secondary.Brightness=(p.power-.42)*1.32
+            end
         end
         -- Ease back to the player's original view during the optional readout.
         local home=T.ease((realTime-timeline.finish+.48)/.45)

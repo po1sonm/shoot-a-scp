@@ -305,7 +305,14 @@ local function transform(t,clock,p,i,u,asp,shake)
         if i==2 then p.age=t-371/30+T.beats[2] end
         return silver(p,t,asp,shake)
     end
-    if clock.gold and i==5 then return Gold.pose(p,asp,shake) end
+    if clock.gold and i==5 then
+        Gold.pose(p,asp,shake)
+        if p.age<.52 then
+            local hand=silver({stage=5,u=0},490/30+p.age,asp,shake)
+            Gold.match(p,hand,1-T.ease((p.age*30-3)/12))
+        end
+        return p
+    end
     local angle=.46*(1-drop)-.23*T.ease(drop)+.28*T.ease(rock)+(p.orbit or 0)
     local fov=39+4*(1-drop)+2*bloom+(p.fov or 0)
     local narrow=math.max(1,.94/math.max(.32,asp))
@@ -314,6 +321,12 @@ local function transform(t,clock,p,i,u,asp,shake)
     local eye=aim+V(sin(angle)*range,step*(1.17+1.6*(1-drop))+(p.crane or 0),cos(angle)*range)
     p.camera=CFrame.lookAt(eye,aim)*A(0,0,(p.bank or 0)+.025*settle)
     p.fov=fov
+    if clock.gold and i==4 then
+        -- Preserve the incoming Epic pose, then join the authored SilverPrint dolly.
+        p.age=u*T.durations[4]
+        local hand=silver({stage=4,u=u},(423+67*u)/30,asp,shake)
+        Gold.match(p,hand,T.ease(u/.32))
+    end
     return p
 end
 return function(clock,options,play)
@@ -321,6 +334,7 @@ return function(clock,options,play)
     local sounded,locks,forging=1,0,false
     local low,charge=false,false
     local fired=false
+    local nextAccent=1
     return function(t,stage,u,aspect)
         stage=math.min(stage,max)
         local rank=ranks[stage]
@@ -330,6 +344,7 @@ return function(clock,options,play)
             age=u*T.durations[stage]
             if stage==2 then age=t-371/30+T.beats[2] end
         end
+        if clock.gold and stage==4 then age=u*T.durations[4] end
         local peak=T.beats[stage]
         if clock.silver and stage==6 then peak=(718-540)/(844-540)*T.durations[6] end
         if clock.gold and stage==5 then peak=T.gold.stamp end
@@ -413,9 +428,14 @@ return function(clock,options,play)
                 if age<.12 then play("forge") end
             end
             if clock.gold then
-                if not fired and age>=T.gold.fire then
+                if not fired and age+1e-6>=T.gold.fire then
                     fired=true
                     if age-T.gold.fire<.13 then play("cast") end
+                end
+                while Gold.accents[nextAccent] and age*30+.00001>=Gold.accents[nextAccent][1] do
+                    local cue=Gold.accents[nextAccent]
+                    if age*30-cue[1]<3 then play(cue[2],cue[3],cue[4]) end
+                    nextAccent+=1
                 end
             else
                 local wind=T.ease(u/.56)
@@ -472,7 +492,7 @@ return function(clock,options,play)
         end
         if sounded<stage and since>=0 then
             sounded=stage
-            if since<.13 then play(rank[4]) end
+            if since<.13 then play(clock.gold and stage==4 and "detent" or rank[4]) end
         end
         result.title=since>=0 and rank[1] or prev[1]
         local intro=T.ease((since+.085)/.15)
