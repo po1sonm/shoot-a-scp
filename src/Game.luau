@@ -252,7 +252,7 @@ return function(C,roll)
             or not layout or not Pen.inside(point.x,point.z,layout.r,layout.w,layout.h,layout.wallR) then return false,"Выбери место внутри загона" end
         if p.hand~=id or point.move then return false,"Проверь выбранного SCP" end
         if #p.pen>=C.pens[p.capacity][1] then return false,"Загон заполнен • забери одного SCP" end
-        if not Pen.clear(point.x,point.z,layout.r,layout.others,id) then return false,"Место занято" end
+        if not Pen.clear(point.x,point.z,layout.r,layout.others,id,layout.wallR~=nil and point.soft==true) then return false,"Место занято" end
         for i,v in p.bag do
             if v.id==id then
                 table.remove(p.bag,i)

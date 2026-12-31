@@ -11,9 +11,10 @@ function P.contains(pos,size)
     return math.abs(pos.X)<=size.X*.5 and math.abs(pos.Z)<=size.Z*.5
         and pos.Y>=size.Y*.5 and pos.Y<=9
 end
-function P.clear(x,z,r,others,ignore)
+function P.clear(x,z,r,others,ignore,softReptiles)
     for id,b in others do
-        if id~=ignore and square(x-b.x,z-b.z)<(r+b.r+P.gap)^2 then return false end
+        local separation=if softReptiles and b.wallR then math.min(.75,r+b.r+P.gap) else r+b.r+P.gap
+        if id~=ignore and square(x-b.x,z-b.z)<separation^2 then return false end
     end
     return true
 end
@@ -33,28 +34,36 @@ function P.reptileSpot(w,h,r,items,people,wallR)
     local x=w*.5-(wallR or r)-P.margin-.01
     local z=math.min(wallR and 3.64 or math.huge,h*.5-(wallR and wallR*.37 or r)-P.margin-.01)
     if x<0 or z<0 then return end
-    local function try(a,b)
-        if not P.inside(a,b,r,w,h,wallR) or not P.clear(a,b,r,items) then return end
+    local function try(a,b,soft)
+        if not P.inside(a,b,r,w,h,wallR) or not P.clear(a,b,r,items,nil,soft) then return end
         for _,pl in people do
             local dx=math.abs(a-pl.x)
             local dz=math.abs(b-pl.z)
             if square(dx,dz)<(r+pl.r+P.gap)^2 then return end
         end
-        return {x=a,z=b}
+        return {x=a,z=b,soft=soft}
     end
     for _,a in {-x,x} do for _,b in {z,-z} do
         local point=try(a,b) if point then return point end
     end end
     -- If the random search and corners fail, sample the entire legal area.
-    local nx,nz=math.max(1,math.ceil(x*2)),math.max(1,math.ceil(z*2))
+    local nx,nz=math.max(1,math.ceil(x*4)),math.max(1,math.ceil(z*4))
     for i=0,nx do for j=0,nz do
         local point=try(-x+2*x*i/nx,-z+2*z*j/nz)
         if point then return point end
     end end
+    -- At maximum capacity, keep distinct centers and exact wall limits, but allow
+    -- the cosmetic long bodies of full-size SCP-682s to share space if necessary.
+    if wallR then
+        for i=0,nx do for j=0,nz do
+            local point=try(-x+2*x*i/nx,-z+2*z*j/nz,true)
+            if point then return point end
+        end end
+    end
 end
 -- Stable fallback only for legacy/invalid saves. Players are never snapped to it.
 function P.restore(pos,r,w,h,others,wallR)
-    if type(pos)=="table" and P.inside(pos.x,pos.z,r,w,h,wallR) and P.clear(pos.x,pos.z,r,others) then
+    if type(pos)=="table" and P.inside(pos.x,pos.z,r,w,h,wallR) and P.clear(pos.x,pos.z,r,others,nil,wallR~=nil) then
         return {x=pos.x,z=pos.z}
     end
     if wallR then return P.reptileSpot(w,h,r,others,{},wallR) end
@@ -72,12 +81,12 @@ function P.fit(m,v)
     if m:GetAttribute("WalkRig")=="SCP-682" then
         -- Centre the swept disk on Core. The longest horizontal reach across the
         -- stride and turns is below 6.05 at unit scale, including the tail tip.
-        -- Keep the original visible scale. Soft spacing is 1/4 of the full wall sweep.
+        -- Keep the original visible scale. Compact occupancy is independent of the full wall sweep.
         local scale=math.clamp(1.69+.20*((v.size or 1)-1),1.66,1.73)
         m:ScaleTo(scale)
         local height=m.PrimaryPart.Size.Y
         local wallR=6.10*scale
-        return wallR/4,height/2+.00035,height,wallR
+        return math.min(.9,wallR/10),height/2+.00035,height,wallR
     end
     m:ScaleTo(v.size or 1)
     local cf,sz=m:GetBoundingBox()
@@ -144,7 +153,7 @@ function P.sample(a,now)
     local f=d/a.length
     return a.x+(a.tx-a.x)*f,a.z+(a.tz-a.z)*f,a.yaw+a.delta,a.phase+d
 end
-function P.plan(b,others,w,h,now,random)
+function P.plan(b,others,w,h,now,random,softReptiles)
     local x,z,yaw,phase=P.sample(b.route,now)
     local bound=b.wallR or b.r
     local rx,rz=w/2-bound-P.margin,h/2-bound-P.margin
@@ -169,7 +178,7 @@ function P.plan(b,others,w,h,now,random)
         if entering and (math.abs(tx)>rx or math.abs(tz)>rz) then continue end
         local free=true
         for _,other in others do
-            if other~=b and crosses(x,z,tx,tz,b.r,other) then free=false break end
+            if other~=b and not (softReptiles and b.wallR and other.wallR) and crosses(x,z,tx,tz,b.r,other) then free=false break end
         end
         if not free then continue end
         local diff=math.atan2(-dx,-dz)-yaw
@@ -181,6 +190,14 @@ function P.plan(b,others,w,h,now,random)
             turn=b.rig and pairs*(b.quadruped and .40 or .28) or .2+math.abs(delta)*.19,pairs=pairs,delta=delta,
             quadruped=b.quadruped,
             speed=speed,length=travel,duration=travel/speed+.18}
+    end
+    -- Full-size reptiles can mutually reserve every possible corridor in a crowded pen.
+    -- Keep normal avoidance first. Only if it fails, allow cosmetic reptile/reptile overlap.
+    -- Wall checks above and strict avoidance of ordinary pets remain active.
+    if b.wallR and not softReptiles then
+        for _,other in others do
+            if other~=b and other.wallR then return P.plan(b,others,w,h,now,random,true) end
+        end
     end
 end
 return P
