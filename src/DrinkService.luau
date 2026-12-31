@@ -104,7 +104,8 @@ return function(G,saving,save,state)
         handle.Anchored=false
         handle.CanCollide=false handle.CanTouch=false handle.CanQuery=false
         handle.Parent=tool
-        tool.Grip=CFrame.new(0,-.12,.28)*CFrame.Angles(math.pi/2,0,0)
+        -- Cup meshes have their rim and liquid on local +Y; preserve that axis at rest.
+        tool.Grip=CFrame.new(0,-.12,.28)
         s.tool=tool
         tool.Equipped:Connect(function()
             if tool.Parent~=pl.Character or s.profile.hand or G.training[pl.UserId] then

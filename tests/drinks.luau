@@ -8,6 +8,13 @@ local fs=require("@lune/fs")
 local map=rb.deserializePlace(fs.readFile("SCPPhoto_Cinematic.rbxl"))
 local machine=map.Workspace.Patrol.SCP294
 local cups=map.ReplicatedStorage.DrinkCups
+-- A cup is Y-up on the dispenser tray and must keep that axis in the hand.
+local source=map.ServerScriptService.DrinkService.Source
+local gx,gy,gz=source:match("tool%.Grip=CFrame%.new%(([%d%.%-]+),([%d%.%-]+),([%d%.%-]+)%)\r?\n")
+assert(gx and gy and gz,"resting cup grip must have no rotation")
+local rest=rb.CFrame.new(tonumber(gx),tonumber(gy),tonumber(gz))
+assert(rest.UpVector:Dot(rb.Vector3.new(0,1,0))>.999)
+assert(source:find("tool.Grip=grip*CFrame.Angles(-.86*lift,0,0)",1,true) and source:find("tool.Grip=grip",1,true),"sip must tilt and restore grip")
 assert(#cups:GetChildren()==3 and machine.Body.CanCollide)
 local wall=map.Workspace.Patrol.Landscape.SafeZoneMonolithicPerimeter.EntryEast.Span_004.WallPanel
 local gap=machine.Cabinet.CFrame.Z-machine.Cabinet.Size.Z/2-(wall.CFrame.Z+wall.Size.Z/2)

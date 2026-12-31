@@ -22,3 +22,7 @@
 
 ## Follow-up: wider SCP-682 walking routes
 - Branch fix/scp682-wide-walk; expands candidate destinations using oriented body bounds, accepts outer endpoints only with a full-stride safe return to the turning zone. Full-size model, placement capacity and walls unchanged. Seven suites passed, including 300 routes, expanded reach and eight-reptile crowd checks. Map SHA256 8AC40BB80F44C77BF3C5358B46B06FA842865C89800F2E79D77A6E71C8B26B9B. Local only; no push.
+
+## Follow-up: upright SCP-294 cup grip
+- Branch fix/scp294-cup-grip from current main 35b446d. Removed the 90-degree resting Tool.Grip rotation; the cup's local +Y rim stays up relative to the grip. Existing sip tilt and restoration remain; prices, buff, cooldown, assets and server validation untouched.
+- Patched only DrinkService in the canonical map; Workspace, ReplicatedStorage and StarterPlayer exact serialization matches, other embedded sources unchanged. Lune drinks, build and chambers passed, 57 embedded sources matched. Map SHA256 7880F93BC56416CEE45DF4AA00A458C8A4EC693CFD692813EC9F371A84E03371. Studio visual confirmation of avatar grip and sip still pending. Local only; no GitHub push.
