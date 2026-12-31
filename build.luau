@@ -37,6 +37,7 @@ if fs.isFile(wheelPath) then
     assert(wheel.Name=="RewardWheelTerminal" and wheel.InteractionAnchor.RewardWheelPrompt)
     wheel.Parent=dm.Workspace
 end
+require("./safe-zone-build")(world,rb,fs)
 assert(#world.Pens:GetChildren()==6)
 print(#world:GetDescendants(),"instances")
 local spawn=rb.Instance.new("SpawnLocation")

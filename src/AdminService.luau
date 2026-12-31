@@ -29,7 +29,7 @@ local function start(C,G,callbacks)
     Players.PlayerRemoving:Connect(function(p) limits[p]=nil pending[p]=nil prefs[p.UserId]=nil themeTimes[p]=nil end)
     local function append(actor,spec,ok,msg)
         local entry={at=os.time(),actor=actor.UserId,actorName=actor.Name,op=spec.op,target=spec.target,
-            amount=spec.amount,kind=spec.kind,tier=spec.tier,ok=ok,message=msg}
+            amount=spec.amount,kind=spec.kind,tier=spec.tier,eventType=spec.eventType,location=spec.location,eventId=spec.eventId,ok=ok,message=msg}
         table.insert(logs,1,entry)
         if #logs>100 then table.remove(logs) end
         print("[SCPAdmin]",HttpService:JSONEncode(entry))
@@ -53,12 +53,16 @@ local function start(C,G,callbacks)
             table.insert(wild,{id=id,kind=t.kind,lane=t.lane})
         end
         table.sort(wild,function(a,b) return a.lane<b.lane end)
-        return {ok=true,daily=callbacks.dailyStatus and callbacks.dailyStatus(actor),players=roster,species=species,frames=frames,wild=wild,logs=logs,
+        return {ok=true,events=callbacks.eventStatus and callbacks.eventStatus(),daily=callbacks.dailyStatus and callbacks.dailyStatus(actor),players=roster,species=species,frames=frames,wild=wild,logs=logs,
             palette=prefs[actor.UserId] or A.themes.default}
     end
     local function execute(actor,spec)
         if spec.op=="dailyReset" then return callbacks.daily(actor,spec.op) end
         if spec.op=="spawn" then return callbacks.spawn(spec.kind) end
+        if spec.op=="eventStart" or spec.op=="eventStop" then
+            if not callbacks.adminEvent then return false,"Система событий недоступна" end
+            return callbacks.adminEvent(spec)
+        end
         local pl=Players:GetPlayerByUserId(spec.target)
         if not pl or not G.profiles[pl.UserId] then return false,"Игрок вышел" end
         local p=G.profiles[pl.UserId]
@@ -130,6 +134,18 @@ local function start(C,G,callbacks)
         if request.op=="prepare" then
             local spec,msg=A.validate(C,actor.UserId,request.action)
             if not spec then return {ok=false,message=msg} end
+            if spec.op=="eventStart" then
+                local info=callbacks.eventStatus and callbacks.eventStatus()
+                local valid=false
+                if info then for _,v in ipairs(info.events) do if v.type==spec.eventType then valid=true break end end end
+                if not valid then return {ok=false,message="Неизвестное событие"} end
+                if info.state then return {ok=false,message="Событие уже запущено"} end
+            elseif spec.op=="eventStop" then
+                local info=callbacks.eventStatus and callbacks.eventStatus()
+                if not info or not info.state or info.state.eventId~=spec.eventId or info.state.phase=="ending" then
+                    return {ok=false,message="Событие уже завершено или изменилось"}
+                end
+            end
             if spec.target and (not Players:GetPlayerByUserId(spec.target) or not G.profiles[spec.target]) then
                 return {ok=false,message="Игрок недоступен"}
             end

@@ -506,6 +506,21 @@ local function award(target)
 end
 -- Isolated admin adapter uses the existing profile, HUD and lane lifecycle.
 require(script.Parent.AdminService)(C,G,{
+    eventStatus=function() return anomalies:adminStatus() end,
+    adminEvent=function(spec)
+        local now=workspace:GetServerTimeNow()
+        local ok,msg
+        if spec.op=="eventStart" then
+            ok,msg=anomalies:forceStart(spec.eventType,spec.location,now)
+        elseif spec.op=="eventStop" then
+            ok,msg=anomalies:forceStop(spec.eventId,now)
+        else return false,"Неверная команда" end
+        if ok then
+            local state=anomalies.state
+            R:SetAttribute("AnomalyState",if state then http:JSONEncode(state) else nil)
+        end
+        return ok,msg
+    end,
     dailyStatus=function(pl)
         local p=G.profiles[pl.UserId]
         if p then return {nextFree=p.daily and p.daily.nextFree or 0,lastTest=lastTest[pl],pending=daily.pending(p)} end

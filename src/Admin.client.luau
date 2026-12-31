@@ -50,8 +50,12 @@ local amount="1000"
 local working=false
 local modal
 local lastMsg=""
-local tabs={"Игроки","Ресурсы","Мир","Журнал","Цвета","Колесо наград"}
-local names={dailyReset="Сбросить свой таймер бесплатной попытки",cash="Выдать деньги",xp="Выдать опыт",grant="Выдать SCP",heal="Лечение",
+local tabs={"Игроки","Ресурсы","Мир","Журнал","Цвета","Колесо наград","События"}
+local eventNames={fog="Аномальный туман",magnetic_storm="Магнитная буря",scp_surge="Всплеск SCP"}
+local eventType="fog"
+local eventZone=1
+local eventAction="eventStart"
+local names={eventStart="Запустить событие",eventStop="Остановить событие",dailyReset="Сбросить свой таймер бесплатной попытки",cash="Выдать деньги",xp="Выдать опыт",grant="Выдать SCP",heal="Лечение",
     respawn="Возрождение",home="Домой",bring="Призвать ко мне",gotoPlayer="К игроку",spawn="Создать SCP"}
 local function pos(o,x,y,w,h)
     o.Position=UDim2.fromOffset(x,y) o.Size=UDim2.fromOffset(w,h)
@@ -133,6 +137,12 @@ local function parseAmount(raw)
 end
 local function actionSpec()
     if page==6 then return {op="dailyReset"} end
+    if page==7 then
+        if eventAction=="eventStart" then return {op="eventStart",eventType=eventType,location=eventZone} end
+        local e=roster.events and roster.events.state
+        if not e then return nil,"Нет активного события" end
+        return {op="eventStop",eventId=e.eventId}
+    end
     if action=="spawn" then return {op=action,kind=speciesID} end
     if not getPlayer() then return nil end
     local raw={op=action,target=selected}
@@ -159,6 +169,11 @@ local function confirm()
     local detail=names[spec.op] or spec.op
     if spec.target and target then detail=detail.." → @"..target.name end
     if spec.amount then detail=detail.."  /  "..spec.amount end
+    if spec.eventType then detail=detail.." / "..(eventNames[spec.eventType] or spec.eventType).." / Зона "..spec.location end
+    if spec.eventId and roster.events and roster.events.state then
+        local e=roster.events.state
+        detail=detail.." / "..(eventNames[e.type] or e.type).." / Зона "..e.location
+    end
     if spec.kind and roster.species[spec.kind] then detail=detail.."  /  "..roster.species[spec.kind].name end
     local l=txt(card,22,62,446,47,detail,15,p.cardtext,true) l.TextWrapped=true l.ZIndex=32
     local note=txt(card,22,119,446,25,"Подтверждение действует 15 секунд.",12,p.cardsoft,false) note.ZIndex=32
@@ -260,7 +275,54 @@ local function rewardPage()
     button(body,673,330,313,58,"Сбросить таймер",p.card,p.danger,confirm,p.border)
     txt(body,32,418,932,42,"Сброс требует подтверждения и действует только на ваш профиль.",16,p.subtle)
 end
+local function eventsPage()
+    txt(body,32,28,954,42,"События",28,p.text,true)
+    txt(body,32,80,954,30,"Управление существующими событиями текущего сервера.",16,p.subtle)
+    local data=roster.events
+    if not data then txt(body,32,145,954,32,"Система событий недоступна.",16,p.danger,true) return end
+    local card=frame(body,32,130,954,116,p.card,12,p.border)
+    local e=data.state
+    local phases={warning="Предупреждение",active="Активно",ending="Завершение"}
+    txt(card,20,10,910,31,e and ((eventNames[e.type] or e.type).."  /  Зона "..e.location) or "Активного события нет",21,p.cardtext,true)
+    local timer=txt(card,20,53,910,43,"",18,p.cardsoft,true)
+    task.spawn(function()
+        while timer.Parent and active and page==7 do
+            local now=workspace:GetServerTimeNow()
+            if e then timer.Text=(phases[e.phase] or e.phase).."  /  "..math.max(0,math.ceil(e.endsAt-now)).." сек."
+            else timer.Text="Следующая проверка расписания через: "..math.max(0,math.ceil((data.nextAt or now)-now)).." сек." end
+            task.wait(.25)
+        end
+    end)
+    txt(body,32,260,954,28,"ТИП СОБЫТИЯ",12,p.subtle,true)
+    for i,def in ipairs(data.events or {}) do
+        local chosen=eventType==def.type
+        button(body,32+(i-1)*320,293,310,48,eventNames[def.type] or def.type,
+            if chosen then p.selected else p.card,if chosen then ink(p.selected) else p.cardtext,
+            function() eventType=def.type render() end,if chosen then p.accent else p.border)
+    end
+    txt(body,32,357,954,24,"ЛОКАЦИЯ",12,p.subtle,true)
+    for i,z in ipairs(data.zones or {}) do
+        local chosen=eventZone==z
+        button(body,32+(i-1)*190,388,180,42,"Зона "..z,if chosen then p.selected else p.card,
+            if chosen then ink(p.selected) else p.cardtext,function() eventZone=z render() end,if chosen then p.accent else p.border)
+    end
+    local canStart=not e
+    local canStop=e and e.phase~="ending"
+    local start=button(body,32,458,470,52,"Запустить событие",if canStart then p.accent else p.card,
+        if canStart then p.accenttext else p.cardsoft,function()
+            if not canStart then say("Сначала заверши текущее событие",false) return end
+            eventAction="eventStart" confirm()
+        end,p.border)
+    start.AutoButtonColor=canStart
+    local stop=button(body,516,458,470,52,"Остановить событие",p.card,if canStop then p.danger else p.cardsoft,function()
+        if not canStop then say("Нет активного события для остановки",false) return end
+        eventAction="eventStop" confirm()
+    end,p.border)
+    stop.AutoButtonColor=canStop==true
+    txt(body,32,523,954,35,"Запуск и остановка требуют подтверждения. Событие влияет на выбранную зону.",14,p.subtle)
+end
 local function mainPage()
+    if page==7 then eventsPage() return end
     if page==6 then rewardPage() return end
     if page==3 then
         txt(body,24,16,920,35,"Мир / спавн",26,p.text,true)
@@ -288,7 +350,7 @@ local function mainPage()
             local timestamp=os.date("!%H:%M:%S",v.at)
             txt(row,12,3,111,42,timestamp.." UTC",12,p.cardsoft,true)
             txt(row,130,2,415,22,"@"..v.actorName.."  •  "..(names[v.op] or v.op),14,p.cardtext,true)
-            txt(row,130,24,672,20,"UID: "..tostring(v.target or "—").."   "..tostring(v.amount or v.kind or "").."    "..v.message,11,p.cardsoft)
+            txt(row,130,24,672,20,"UID: "..tostring(v.target or "—").."   "..tostring(v.amount or v.kind or (v.eventType and (v.eventType.." / "..tostring(v.location))) or (v.eventId and ("#"..v.eventId)) or "").."    "..v.message,11,p.cardsoft)
             txt(row,800,0,95,48,v.ok and "OK" or "ОТКАЗ",12,if v.ok then p.ok else p.danger,true,true)
         end
         if #roster.logs==0 then txt(body,24,110,925,30,"Операций пока нет.",15,p.subtle) end
@@ -381,7 +443,7 @@ render=function()
         button(sidebar,16,51+(i-1)*57,188,47,tostring(i).."  /  "..name,col,ink(col),function()
             page=i
             if page==2 then action="cash" end
-            render()
+            if page==7 then refresh(false) else render() end
         end,if page==i then p.accent else p.border)
     end
     txt(sidebar,20,515,180,27,"● Авторизован",13,p.ok,true)
@@ -389,7 +451,7 @@ render=function()
     body=frame(root,220,79,1020,580,p.bg,0)
     mainPage()
     footer=frame(root,0,659,1240,49,p.header,9,p.border)
-    txt(footer,19,0,392,49,"F4  Панель     1–6  Вкладки     ESC  Закрыть",12,p.subtle,true)
+    txt(footer,19,0,392,49,"F4  Панель     1–7  Вкладки     ESC  Закрыть",12,p.subtle,true)
     status=txt(footer,421,0,795,49,lastMsg,12,p.text)
 end
 local function open()
@@ -444,9 +506,14 @@ local function setup()
             if modal then modal:Destroy() modal=nil task.spawn(request,{op="cancel"}) else open() end
             return
         end
-        local codes={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five,Enum.KeyCode.Six}
-        for i,code in ipairs(codes) do if key.KeyCode==code and not modal then page=i if i==2 then action="cash" end render() break end end
+        local codes={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five,Enum.KeyCode.Six,Enum.KeyCode.Seven}
+        for i,code in ipairs(codes) do if key.KeyCode==code and not modal then page=i if i==2 then action="cash" end if i==7 then refresh(false) else render() end break end end
     end)
 end
+R:GetAttributeChangedSignal("AnomalyState"):Connect(function()
+    if active and page==7 and not modal and not working then task.defer(function()
+        if active and page==7 and not modal and not working then refresh(false) end
+    end) end
+end)
 player:GetAttributeChangedSignal("SCPAdmin"):Connect(setup)
 setup()
