@@ -72,6 +72,27 @@ for i,v in cfg.items do
     rejoin()
     assert(not p.coffee.order and p.coffee.expires==stamp+300 and p.coffee.nextAt==stamp+3600)
     assert(C.drinkFactor(p,v.key,stamp+299.99)==1.5 and C.drinkFactor(p,v.key,stamp+300)==1)
+    -- Admin adapter uses these transitions only after its actor-bound authorization.
+    local cleared=table.clone(p)
+    local reset=table.clone(p)
+    local cash0=p.cash
+    assert(transact(cleared,"drinkClear",4,stamp+1,0))
+    assert(cleared.cash==cash0 and cleared.coffee.unlocked and not cleared.coffee.effect and not cleared.coffee.factor and not cleared.coffee.expires)
+    assert(cleared.coffee.nextAt==stamp+3600 and C.drinkFactor(cleared,v.key,stamp+1)==1 and cleared.coffee.revision==5)
+    assert(not transact(cleared,"drinkClear",5,stamp+1,0) and not transact(cleared,"buy",5,stamp+2,1))
+    assert(transact(reset,"drinkReset",4,stamp+1,0))
+    assert(reset.cash==cash0 and reset.coffee.unlocked and not reset.coffee.nextAt and reset.coffee.effect==v.key)
+    assert(reset.coffee.expires==stamp+300 and C.drinkFactor(reset,v.key,stamp+1)==1.5 and reset.coffee.revision==5)
+    assert(not transact(reset,"drinkReset",4,stamp+1,0))
+    local withOrder=table.clone(p)
+    withOrder.coffee=table.clone(p.coffee)
+    local orderBefore={id=42,item=i,held=true,paidAt=start,readyAt=start+4}
+    withOrder.coffee.order=orderBefore
+    assert(transact(withOrder,"drinkReset",4,stamp+1,0) and withOrder.coffee.order==orderBefore)
+    assert(transact(withOrder,"drinkClear",5,stamp+2,0) and withOrder.coffee.order==orderBefore)
+    assert(withOrder.cash==cash0 and not transact(withOrder,"buy",6,stamp+3,1))
+    assert(not transact(stranger,"drinkReset",0,stamp+1,0) and not transact(stranger,"drinkClear",0,stamp+1,0))
+    assert(p.coffee.effect==v.key and p.coffee.nextAt==stamp+3600 and p.coffee.revision==4)
     assert(not transact(p,"buy",4,stamp+3599.99,1) and draws==1)
     local function focus(id,token)
         local at=token*5

@@ -17,13 +17,19 @@ return function(C,cfg,draw)
     return function(p,op,revision,now,distance,consumed)
         local d=table.clone(p.coffee or {revision=0})
         if revision~=d.revision then return false,"Заказ уже изменился" end
-        if op~="consume" and not (distance>=0 and distance<=cfg.distance) then return false,"Подойдите ближе" end
+        if op~="consume" and op~="drinkReset" and op~="drinkClear" and not (distance>=0 and distance<=cfg.distance) then return false,"Подойдите ближе" end
         local price=0
         if op=="unlock" and not d.unlocked then
             price=cfg.unlock
             d.unlocked=true
         elseif not d.unlocked then
             return false,"Нет доступа"
+        elseif op=="drinkReset" then
+            if (d.nextAt or 0)<=now then return false,"Таймер уже сброшен" end
+            d.nextAt=nil
+        elseif op=="drinkClear" then
+            if not d.effect or (d.expires or 0)<=now then return false,"Нет активного эффекта" end
+            d.effect,d.factor,d.expires=nil,nil,nil
         elseif op=="buy" and not d.order and now>=(d.nextAt or 0) then
             price=cfg.price
         elseif op=="take" and d.order and not d.order.held and now>=d.order.readyAt then
