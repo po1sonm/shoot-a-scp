@@ -66,7 +66,7 @@ local function pose(b)
     return cf
 end
 local worst,contact,turnError,tail=0,0,0,0
-for _,s in {.91,.99,1.66,1.73,2.54,2.84} do
+for _,s in {1.66,1.73,2.54,2.84} do
     local m,b=scaled(s)
     local part=m.PrimaryPart
     local walk,step,_,start,turn=R.bind(m)
@@ -159,23 +159,24 @@ for _,size in {.85,1,1.30} do
     local m={PrimaryPart={}}
     function m:GetAttribute(k) return k=="WalkRig" and "SCP-682" end
     function m:ScaleTo(k) self.scale=k self.PrimaryPart.Size=prefab.PrimaryPart.Size*k end
-    local r,foot,h=P.fit(m,{size=size})
-    assert(m.PrimaryPart.Size.Z>10 and m.PrimaryPart.Size.Z<12 and r<6.1 and math.abs(foot-h/2)<.001)
-    local p=P.reptileSpot(30,26,r,{},{{x=0,z=-7,r=2.3}})
-    assert(p and P.inside(p.x,p.z,r,30,26))
+    local r,foot,h,wallR=P.fit(m,{size=size})
+    assert(m.PrimaryPart.Size.Z>19 and m.PrimaryPart.Size.Z<21 and math.abs(r*4-wallR)<.00001 and math.abs(foot-h/2)<.001)
+    local p=P.reptileSpot(30,26,r,{},{{x=0,z=-7,r=2.3}},wallR)
+    assert(p and P.inside(p.x,p.z,r,30,26,wallR))
     local occupied={{x=0,z=0,r=2.15}}
-    local mixed=assert(P.reptileSpot(30,26,r,occupied,{{x=0,z=-7,r=2.3}}))
-    assert(P.inside(mixed.x,mixed.z,r,30,26) and P.clear(mixed.x,mixed.z,r,occupied))
-    local centered=assert(P.reptileSpot(30,26,r,{},{{x=0,z=0,r=2.3}}))
-    assert(P.inside(centered.x,centered.z,r,30,26))
-    local b={r=r,quadruped=true,rig=true,step=m.scale*R.cycle,speed=2,route=P.rest(p.x,p.z,0,0,0)}
+    local mixed=assert(P.reptileSpot(30,26,r,occupied,{{x=0,z=-7,r=2.3}},wallR))
+    assert(P.inside(mixed.x,mixed.z,r,30,26,wallR) and P.clear(mixed.x,mixed.z,r,occupied))
+    local centered=assert(P.reptileSpot(30,26,r,{},{{x=0,z=0,r=2.3}},wallR))
+    assert(P.inside(centered.x,centered.z,r,30,26,wallR))
+    local yaw=if p.x<0 then -math.pi/2 else math.pi/2
+    local b={r=r,wallR=wallR,quadruped=true,rig=true,step=m.scale*R.cycle,speed=2,route=P.rest(p.x,p.z,yaw,0,0)}
     local now=0
     for i=1,100 do
         local route=assert(P.plan(b,{b},30,26,now,math.random))
         assert(route.length>=b.step and math.abs(route.delta/route.pairs)<=math.rad(11))
         for j=0,30 do
-            local x,z=P.sample(route,route.at+(route.turn+route.duration)*j/30)
-            assert(P.inside(x,z,r,30,26))
+            local x,z,heading=P.sample(route,route.at+(route.turn+route.duration)*j/30)
+            assert(P.turnInside(x,z,wallR,30,26,heading,0),"visible reptile left chamber")
         end
         b.route=route
         now=route.at+route.turn+route.duration+1

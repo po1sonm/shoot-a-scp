@@ -249,7 +249,7 @@ return function(C,roll)
         local p=G.profiles[uid]
         if not p or not near or seat~=p.seat or G.pending[uid] or G.training[uid] then return false,"Подойди к своему загону" end
         if type(point)~="table" or point.revision~=p.penRevision or type(id)~="number" or id%1~=0
-            or not layout or not Pen.inside(point.x,point.z,layout.r,layout.w,layout.h) then return false,"Выбери место внутри загона" end
+            or not layout or not Pen.inside(point.x,point.z,layout.r,layout.w,layout.h,layout.wallR) then return false,"Выбери место внутри загона" end
         if p.hand~=id or point.move then return false,"Проверь выбранного SCP" end
         if #p.pen>=C.pens[p.capacity][1] then return false,"Загон заполнен • забери одного SCP" end
         if not Pen.clear(point.x,point.z,layout.r,layout.others,id) then return false,"Место занято" end
