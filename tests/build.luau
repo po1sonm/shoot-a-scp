@@ -23,12 +23,13 @@ local wheel=dm.Workspace.RewardWheelTerminal
 assert(wheel.InteractionAnchor.RewardWheelPrompt:IsA("ProximityPrompt"))
 assert(not dm:FindFirstChild("PenPlayProbe",true) and not dm:FindFirstChild("PlacementPreview",true))
 local terminal=world.Kiosk:FindFirstChild("TerminalScreen")
-assert(scripts==(terminal and 50 or 49) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==(terminal and 51 or 50) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
 assert(not dm:FindFirstChild("AnomalyFX",true),"legacy anomaly effect must not run twice")
 assert(dm.StarterPlayer.StarterPlayerScripts.LocationFX:IsA("LocalScript"))
+assert(dm.StarterPlayer.StarterPlayerScripts.SafeZoneCamera:IsA("LocalScript"))
 for _,name in {"LocationClock","LocationArt","LocationAudio"} do
     assert(dm.ReplicatedStorage[name]:IsA("ModuleScript"),name)
 end
