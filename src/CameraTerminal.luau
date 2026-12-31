@@ -72,7 +72,7 @@ end
 -- Alpha mask from the project's original SCP insignia.
 local LOGO_MASK="Dw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw1A39/QwBAPDw8PDwuA///xQA8PDw8PC8D///GADw8PDw8KIOD///GwDw8PDw8KUPKwLyow4PHgEA8PDw8PCZDycA8LsPJQDw8PDw8JwPIwDwtw8pAPDw8PDwgg8tAQDwsw8sAPDw8PDwhg8qAPDBDQ8iAPDw8PDweQ8mAPDaDyYA8PDw8PB9DyMA8NYPKgDw8PDw8GMPLQDw4g8tAQDw8PDw8DIIDg8qAPD9Dy0HAQDw8PDw8gkOD0YA8PkPTQcBAPDw8PCxCA4PXgIA8PQPbQYA8PDw8JYND10HAgDw8BIIDQ9cBADw8PDwUwsPXAUA8PBhBg0PWQEA8PDw8CcOD0wFAPDwoQYND00FAPDw8PEKD00GAPDw4QgPWADw8PDTDQ9JAQDw8PATCw9LAQDw8PClDg89BQDwYQdFAPB3Dg89AwDw8PCGD0oBAPBzD0wA8IMMDz4EAPDw8GcPRwDwkw9LAPCRCg9FAPDw8EgPPgUA8KMPSwDwtw9FAPDw8CcPPgMA8LIPSwDwxg9EAPDw8AYPPQMA8JIEBQgPTQcFAwEA8JUPPgMA8PDkDz4CAPBiBgkMDg++CwgEAQDwZQ8+AgDw8MIODy4DAPBBBgsOD/89CQQA8FUPPAEA8PChDA80APAyCQ4P/5wGAQDwNw86APDwqQ82APAiCQ//7QYA8DkPNgDw8IUPOADwJw4P//8cBADwKw8uAgDw8GEODysA8BMMD74LCQgPTQgKDA4PuQEA8AEODywA8PBqDy4CAPAHD6wHAwEAEg9LACIFCQ0PnAMA8AQPNwDw8EQPNgDwCQ+OCAMAUw9LAFEFCg+OBQDwCQ8uAgDw8D0PKwDxCw9+BwEAcw9LAIMKD4cA8Q0PKgDw8CYPLgIA4QwPeQEAkw9LAKQMD3cA9Q8zAPDwAQ0PKADhDA9tBACzD0sAyA93APsPKwDw8AcPLQEA6w9qAQDDD0sA1A0PZgDjDzQA8OENDycA6Q9oAOMPSwDiDA9kAOoPKwDw5g8tAQDWD2cA8w9LAPEMD10BANMPMwDw3A8nANIOD1cA8AMPSwDwAQwPWgDqDykA8MMPLgEA3A9YAPATD0sA8BEND1YA1A8uAQDwuQ8pANYPWwDwIw9LAPAjDg9OAQDcDyYA8KENDyQAwQ4PTQEA8CIPSwDwNg9ZANcPKwDwpA8tANgPVAD6DC0PTgwtBgD6D1IAwg4PHgIA8JkPKADBDg9KAPAGD84BAPIOD0kA2w8mAPCdDyMAxw9OAgDwGw+2APAXD04CAMYPKgDwgw8tAN0PSADwIw+sAPAhDQ9IAMIPLQEA8HYPKgDED04CAPA5D5QA8DcPTQDdDyMA8HkPJgDKD0kA8EIOD3oA8EEOD0QAyQ8mAPB8DyMAsQ4PRADwVw9uAgDwWg9IAMYPKQDwYQ4PHgEAtA9NAPBhDQ9YAPBkD0wAww8sAPBjDysAyA9JAPB1D00BAPBhDg9CALEODx4BAPBVDykAyw9FAPCLDzUA8IsPRQDMDyIA8FcPJwDNDz4CAPCDDywA8JcPSADKDyQA8FkPJQCyD00A8KkPEwDwlA9KAMkPJQDwWg8kALQPSwDwoQ8KAPCiD0wAxw8nAPBbDyMAtQ9JAPC2AwDwoQ4PPQDGDygA8FwPIgC2D0cA8PDwnQ8+AQC1DykA8FwPIgC3D0YA8PDwnA8+AgC1DykA8FwPHgIAtw9GAPDw8JwPQgC0DykA8FwPHgIAtw9GAPDw8JwPQgC0DykA8FwPIgC3D0cAkwwL0gA2DAvKAKwPPgEAtQ8pAPBcDyIAtg9IAKwPygBCD9YArQ8+AQC1DykA8FsPIwC0D0kAow++AQBWD7wAoQ4PPQDGDygA8FoPJACzD0sAuQ+nAHwPngMAow9LAMcPJwDwWA8mALEODz0BAKQPnQCED5wBAKUPSQDJDyUA8FcPJwDMD0MAgQgOD5UAmw+dBQCYD0cAyw8jAPBCDQ8qAMoPRgB2Dg+rAKIPuwMAfA9EAM0PKwEA8CINDzcAxg9KAFQMD8MAuA/JAgBCD04BAMoPOwEA8AINDzgA0w9OAQAiCg/ZAMEOD84HADYPSwDqDzsBAOINDzgA/A9GAAEIDg+NDz4BANYPPQ4PjAUAHA9HAPoPOwEAwg0POADwCA9MBQ0PjggBCQ8mAPwPIwILD5oGD1IA8AoPOwEAog0POADwEw/6AgARDg8MAPAEDxkAJQwP6wDwKg87AQCCDQ84APA7D8wEAEcPBADwGg8CADEHDg/FAPA6DzsBAGINDzgA8EUPrQYAYQgA8CMHAGIJD60A8FoPOwEAXQ84APBFDA+YAQDw8HQLD44KAgDwSg85AFYPMgDwIwoPmgMA8PC2DQ+OBwEA8CUPNABsDysA8BMPtADw8NoPqwDwEQ0PKQB0DzQA8BsPrgIA8PC3D7YA8BcPLgEAig8tAPATD7wBAPDwlQ+7APASDg8nAJIODycA8BkPKwQMD1wBAPDwdA9nBg4PIwDwGg8tALgPLgEA8AEODQYAEg4PXAEA8PBVD2oAEgkPCQDwEw81ALENDykA8BMBADUPbQMA8PA2D2wBADMCAPAcDysA1Q8zAPB2D24FAPDwAQkPbQIA8HYPMwDsDysA8IcPeQEA8NQMD24DAPBxDQ8pAPMPNQDwhw99BgDwogkPfQMA8IgPLgEA8AoPLQDwlg+MBgEA8FIIDg98AgDwgg4PJgDwEg4PJwDwlA4PjQgDAPABBQoPmgEA8JoPLADwNw8uAQDwkgsPrAkFAwEAcgQHCg4PpwDwpA80APAxDQ8pAPC3Dg/ODQsKKwwNDg/MBADwvA8rAPBVDzMA8LIKD///DgcA8MYPMgDwaw8rAPDUCw//zggBAPDBDg8oAPBzDzUA8OMJDg//fAcBAPDoDy4BAPCJDy0BAPDxBgoOD/8cCAQA8PACDzYA8JIODycA8PAhBAcKDA4fXg0LCQYDAPDwOg8sAPC3Dy4CAPDwYQIDFAMSAQDw8HQPNADwsQ0PKQDw8PDw8HwPKgDw1Q8zAJMFAPDw8MEFAgCWDzIA8OsPKwBRBQkMDxoBAPDw8JIMDw4MCAQBAEEODygA8PMPNQABBAcLDg9dBADw8PB1Dg9eCwcDAQAIDy4BAPDwCQ8tCg4PuADw8PBBCQ+9Cg4PJgDw8BEOD74PTAQA8PDwFQ0PTg+8APDwNw9+CwgEAQcPWQIA8PDTCw9OBQEECAwOD3QA8PBNDzwJBQEARAwPTggCAPDwkwkPWwIAQgUJDQ86APDwVQ0KBgIAkQgPXggDAPDwUwoPXgYAowYKDQIA8PDwYwsPagUBAPDxBgsPagIA8PDw8JUMD20JBAEA8JEFCg4PawQA8PDw8NYMD34KBwQBAPARBAcLDg97BADw8PDw8BULD54MCggGBAMSMwQFBggKDA4PjgoEAPDw8PDwUwgND///HAcCAPDw8PDwpAgMD/+uCwcDAPDw8PDw8AIFCQwOD/8dCwgFAgDw8PDw8PBxAwUHCQsMHTwaCQcFAwEA8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PBQ=="
 
-local function watermark(parent,diameter,compact)
+local function insignia()
     local resolution=128
     local pixels=buffer.create(resolution*resolution*4)
     local runs=game:GetService("EncodingService"):Base64Decode(buffer.fromstring(LOGO_MASK))
@@ -88,8 +88,20 @@ local function watermark(parent,diameter,compact)
     end
     local image=game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(resolution,resolution)})
     if not image then return end
-    parent.Destroying:Once(function() image:Destroy() end)
     image:WritePixelsBuffer(Vector2.zero,Vector2.new(resolution,resolution),pixels)
+    return image
+end
+
+-- One local mask shared by the six static chamber signs.
+local signImage
+function Terminal.signContent()
+    if not signImage then signImage=insignia() end
+    return signImage and Content.fromObject(signImage)
+end
+local function watermark(parent,diameter,compact)
+    local image=insignia()
+    if not image then return end
+    parent.Destroying:Once(function() image:Destroy() end)
     local content=Content.fromObject(image)
     local function mark(holder,x,y)
         local label=rect(holder,"ImageLabel",x,y,diameter,diameter)
@@ -236,13 +248,15 @@ function Terminal:stop()
     GuiService.SelectedObject=nil
 end
 
-function Terminal:start(screen,mount)
+function Terminal:start(screen,mount,chamber)
     local camera=workspace.CurrentCamera
     local character=self.player.Character
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")
     local session={camera=camera,cframe=camera.CFrame,focus=camera.Focus,fov=camera.FieldOfView,
         cameraType=camera.CameraType,subject=camera.CameraSubject}
+    session.chamber=chamber
     self.session=session
+    self.gui.Name=chamber and "ContainmentDisplay" or "CameraTerminal"
     self.gui.Enabled=true
     if humanoid then session.death=humanoid.Died:Connect(self.close) end
     local playerModule=self.player.PlayerScripts:FindFirstChild("PlayerModule")
@@ -294,7 +308,7 @@ function Terminal:start(screen,mount)
     session.boot=surface
     local background=overlay(surface,"071B1C")
     scanlines(background,24,"52918E")
-    local status=Terminal.label(background,34,94,410,83,"CAM-01\nИНИЦИАЛИЗАЦИЯ",32,"A5DDD7",true)
+    local status=Terminal.label(background,34,94,410,83,(chamber and "БЛОК 0"..chamber or "CAM-01").."\nИНИЦИАЛИЗАЦИЯ",32,"A5DDD7",true)
     local line=Terminal.panel(background,36,202,0,4,"76C7BE")
     TweenService:Create(line,TweenInfo.new(.72),{Size=UDim2.fromOffset(406,4)}):Play()
     local aspect=math.max(.45,camera.ViewportSize.X/math.max(1,camera.ViewportSize.Y))
@@ -310,7 +324,7 @@ function Terminal:start(screen,mount)
         {CFrame=target,Focus=cf,FieldOfView=fov})
     session.tween:Play()
     task.delay(.75,function()
-        if self.session==session and not session.revealed then status.Text="CAM-01\nКАТАЛОГ ГОТОВ" end
+        if self.session==session and not session.revealed then status.Text=chamber and "БЛОК 0"..chamber.."\nДОСТУП ОТКРЫТ" or "CAM-01\nКАТАЛОГ ГОТОВ" end
     end)
     task.delay(1.02,reveal)
 end
@@ -350,8 +364,8 @@ function Terminal:window(close,width)
     local content=rect(screen,"Frame",0,0,width,594)
     content.Name="CatalogContent"
     content.ZIndex=2
-    Terminal.label(content,22,10,480,26,"CAM-01   /   ФОНД SCP",17,"78B4AF",true)
-    Terminal.label(content,22,40,width-205,39,"КАТАЛОГ КАМЕР",31,"CCEBE7",true)
+    Terminal.label(content,22,10,480,26,(session.chamber and "БЛОК 0"..session.chamber or "CAM-01").."   /   ФОНД SCP",17,"78B4AF",true)
+    Terminal.label(content,22,40,width-205,39,session.chamber and "КАМЕРА СОДЕРЖАНИЯ" or "КАТАЛОГ КАМЕР",31,"CCEBE7",true)
     Terminal.button(content,width-184,24,168,49,"blue","Закрыть",close,21)
     Terminal.panel(content,14,86,width-28,2,"4D8884")
     session.status=Terminal.label(content,20,559,width-40,32,session.message or "",19,"ABDCD3",true)

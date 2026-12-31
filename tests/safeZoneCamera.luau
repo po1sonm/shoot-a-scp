@@ -6,7 +6,7 @@ local V,CF=rb.Vector3,rb.CFrame
 local char={}
 local subject={IsDescendantOf=function(_,c) return c==char end}
 local cam={CameraType=rb.Enum.CameraType.Custom,CameraSubject=subject,Focus=CF.new(0,0,0),CFrame=CF.new(0,0,10)}
-local model={}
+local model={GetChildren=function() return {} end,DescendantAdded={Connect=function() end}}
 function model:WaitForChild() return self end
 local calls,callback,hit,rhit=0,nil,nil,nil
 local world={CurrentCamera=cam,WaitForChild=function() return model end}

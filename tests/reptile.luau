@@ -159,22 +159,71 @@ for _,size in {.85,1,1.30} do
     local m={PrimaryPart={}}
     function m:GetAttribute(k) return k=="WalkRig" and "SCP-682" end
     function m:ScaleTo(k) self.scale=k self.PrimaryPart.Size=prefab.PrimaryPart.Size*k end
-    local r,foot,h=P.fit(m,{size=size})
-    assert(m.PrimaryPart.Size.Z>19 and m.PrimaryPart.Size.Z<21 and math.abs(foot-h/2)<.001)
-    local p=P.reptileSpot(30,26,r,{},{{x=0,z=-7,r=2.3}})
-    assert(p and P.inside(p.x,p.z,r,30,26))
-    assert(not P.reptileSpot(30,26,r,{{x=0,z=0,r=2.15}},{}))
-    local b={r=r,quadruped=true,rig=true,step=m.scale*R.cycle,speed=2,route=P.rest(p.x,p.z,0,0,0)}
-    local now=0
+    local r,foot,h,wallR=P.fit(m,{size=size})
+    assert(m.PrimaryPart.Size.Z>19 and m.PrimaryPart.Size.Z<21 and r==.9 and math.abs(wallR-6.10*m.scale)<.00001 and math.abs(foot-h/2)<.001)
+    local p=P.reptileSpot(30,26,r,{},{{x=0,z=-7,r=2.3}},wallR)
+    assert(p and P.inside(p.x,p.z,r,30,26,wallR))
+    local occupied={{x=0,z=0,r=2.15}}
+    local mixed=assert(P.reptileSpot(30,26,r,occupied,{{x=0,z=-7,r=2.3}},wallR))
+    assert(P.inside(mixed.x,mixed.z,r,30,26,wallR) and P.clear(mixed.x,mixed.z,r,occupied))
+    local centered=assert(P.reptileSpot(30,26,r,{},{{x=0,z=0,r=2.3}},wallR))
+    assert(P.inside(centered.x,centered.z,r,30,26,wallR))
+    local yaw=if p.x<0 then -math.pi/2 else math.pi/2
+    local b={r=r,wallR=wallR,quadruped=true,rig=true,step=m.scale*R.cycle,speed=2,route=P.rest(p.x,p.z,yaw,0,0)}
+    local now=0 local maxZ,maxX=0,0
+    math.randomseed(86721)
     for i=1,100 do
         local route=assert(P.plan(b,{b},30,26,now,math.random))
         assert(route.length>=b.step and math.abs(route.delta/route.pairs)<=math.rad(11))
         for j=0,30 do
-            local x,z=P.sample(route,route.at+(route.turn+route.duration)*j/30)
-            assert(P.inside(x,z,r,30,26))
+            local x,z,heading=P.sample(route,route.at+(route.turn+route.duration)*j/30)
+            assert(P.turnInside(x,z,wallR,30,26,heading,0),"visible reptile left chamber")
         end
+        maxZ=math.max(maxZ,math.abs(route.tz)) maxX=math.max(maxX,math.abs(route.tx))
         b.route=route
         now=route.at+route.turn+route.duration+1
     end
+    print("Expanded walking range",maxX,maxZ)
+    assert(maxZ>13-wallR-P.margin+.35 or maxX>15-wallR-P.margin+.35,"no expanded walking area")
 end
 print("PASS: frame, field scale, pen pickup clearance and 300 fenced routes")
+
+-- Eight original-size reptiles, with a centered player and real sequential placement.
+-- Every slot must reserve a distinct safe center, even if bodies visually overlap.
+local function fill(seed)
+    math.randomseed(seed)
+    local crowd={}
+    local scale=1.69 local wallR=6.10*scale local r=.9
+    local people={{x=0,z=0,r=2.3}}
+    for i=1,8 do
+        local p=P.pick(30,26,r,crowd,people,math.random,wallR) or P.reptileSpot(30,26,r,crowd,people,wallR)
+        assert(p,"free slot rejected at "..i.." seed "..seed)
+        assert(P.inside(p.x,p.z,r,30,26,wallR) and P.clear(p.x,p.z,r,crowd,nil,p.soft))
+        local yaw=if p.x<0 then -math.pi/2 else math.pi/2
+        table.insert(crowd,{r=r,wallR=wallR,quadruped=true,rig=true,step=scale*R.cycle,speed=scale*R.cycle/R.seconds,
+            x=p.x,z=p.z,tx=p.x,tz=p.z,route=P.rest(p.x,p.z,yaw,0,0),ready=0,dist=0,routes=0})
+    end
+    return crowd,wallR
+end
+for seed=1,200 do fill(seed) end
+print("PASS: 200 layouts, all eight SCP-682 slots can be filled at full visual size")
+local crowd,wallR=fill(86721)
+for tick=1,1600 do
+    local now=tick*.18
+    for _,b in crowd do
+        local x,z,yaw=P.sample(b.route,now)
+        assert(P.turnInside(x,z,wallR,30,26,yaw,0),"crowded reptile left chamber")
+        b.dist+=math.sqrt((x-b.x)^2+(z-b.z)^2) b.x,b.z=x,z
+    end
+    for _,b in crowd do
+        if now>=b.ready then
+            local route=P.plan(b,crowd,30,26,now,math.random)
+            if route then
+                b.route,b.tx,b.tz=route,route.tx,route.tz
+                b.ready=route.at+route.turn+route.duration+.45+math.random()*1.8 b.routes+=1
+            else b.ready=now+.35+math.random() end
+        end
+    end
+end
+for i,b in crowd do assert(b.routes>=5 and b.dist>15,"crowded reptile stuck "..i); print("Crowd reptile",i,"routes",b.routes,"travel",b.dist) end
+print("PASS: eight full-size reptiles can walk, retain full wall clearance")

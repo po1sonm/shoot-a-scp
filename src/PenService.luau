@@ -23,11 +23,11 @@ return function(C,G,A,tag)
     local function attach(plot,v,now)
         local pad,items=plot.pad,plot.items
         local model=A.creature(v.kind,v.mut)
-        local r,foot,height=P.fit(model,v)
-        local pos=P.restore(v.position,r,pad.Size.X,pad.Size.Z,items)
+        local r,foot,height,wallR=P.fit(model,v)
+        local pos=P.restore(v.position,r,pad.Size.X,pad.Size.Z,items,wallR)
         if not pos then model:Destroy() return false end
         v.position=pos v.slot=nil
-        local b={r=r,x=pos.x,z=pos.z,model=model,step=.55,speed=1.05*1.2}
+        local b={r=r,wallR=wallR,x=pos.x,z=pos.z,model=model,step=.55,speed=1.05*1.2}
         local phase=0
         local factory=model:FindFirstChild("PenWalk")
         local bind=if factory and factory:IsA("ModuleScript") then require(factory)
@@ -100,17 +100,17 @@ return function(C,G,A,tag)
             end
         end
         local model=A.creature(v.kind,v.mut)
-        local r=P.fit(model,v)
+        local r,_,_,wallR=P.fit(model,v)
         model:Destroy()
         local now=workspace:GetServerTimeNow()
         snapshot(plot,now)
-        local point=P.pick(pad.Size.X,pad.Size.Z,r,plot.items,people,roll)
+        local point=P.pick(pad.Size.X,pad.Size.Z,r,plot.items,people,roll,wallR)
         if not point and v.kind==C.reptile then
-            point=P.reptileSpot(pad.Size.X,pad.Size.Z,r,plot.items,people)
+            point=P.reptileSpot(pad.Size.X,pad.Size.Z,r,plot.items,people,wallR)
         end
         if not point then return false,"Нет свободной точки. Сделай шаг и повтори" end
         point.revision=request.revision
-        local ok,msg=G.place(uid,p.seat,id,point,true,{w=pad.Size.X,h=pad.Size.Z,r=r,others=plot.items})
+        local ok,msg=G.place(uid,p.seat,id,point,true,{w=pad.Size.X,h=pad.Size.Z,r=r,wallR=wallR,others=plot.items})
         if not ok then return false,msg end
         for _,other in plot.items do
             if P.blocked(point.x,point.z,r,other) then

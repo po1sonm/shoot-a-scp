@@ -32,6 +32,9 @@
         "$path": "src/Catalog.luau"
       },
       "CameraTerminal": { "$path": "src/CameraTerminal.luau" },
+      "Drink294": { "$className": "RemoteEvent" },
+      "DrinkConfig": { "$path": "src/DrinkConfig.luau" },
+      "DrinkView": { "$path": "src/DrinkView.luau" },
       "CameraStrip": {
         "$path": "src/CameraStrip.luau"
       },
@@ -110,6 +113,8 @@
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "DailyRewards": { "$path": "src/DailyRewards.luau" },
+      "DrinkOrder": { "$path": "src/DrinkOrder.luau" },
+      "DrinkService": { "$path": "src/DrinkService.luau" },
       "DailyConfig": { "$path": "src/DailyConfig.luau" },
       "DailyProduct": { "$path": "src/DailyProduct.luau" },
       "QualityConfig": { "$path": "src/QualityConfig.luau" },

@@ -7,7 +7,19 @@ local walls=workspace:WaitForChild("Patrol"):WaitForChild("Landscape"):WaitForCh
 if not walls then return end
 local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Include
-params.FilterDescendantsInstances={walls}
+local pens=workspace:WaitForChild("Patrol"):WaitForChild("Pens")
+local function refresh()
+    local included={walls}
+    for _,pen in pens:GetChildren() do
+        local shell=pen:FindFirstChild("Architecture")
+        if shell then table.insert(included,shell) end
+    end
+    params.FilterDescendantsInstances=included
+end
+pens.DescendantAdded:Connect(function(p)
+    if p.Name=="Architecture" then refresh() end
+end)
+refresh()
 params.RespectCanCollide=true
 params.IgnoreWater=true
 local function constrain()
