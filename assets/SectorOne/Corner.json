@@ -1,0 +1,756 @@
+[
+  {
+    "name": "Course00Web",
+    "bounds": [
+      2.52,
+      3.45,
+      1.684,
+      6,
+      0,
+      0.62
+    ],
+    "tile": 3,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course00Turn",
+    "bounds": [
+      0.1,
+      2.52,
+      1.684,
+      1.775,
+      0,
+      0.62
+    ],
+    "tile": 3,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course00Seat",
+    "bounds": [
+      1.35,
+      2.52,
+      5.325,
+      6,
+      0,
+      0.62
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course00Rib",
+    "bounds": [
+      3.45,
+      4.28,
+      1.684,
+      2.4,
+      0,
+      0.62
+    ],
+    "tile": 3,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course00Mitre",
+    "bounds": [
+      3.45,
+      4.28,
+      2.4,
+      3.2299999999999995,
+      0,
+      0.62
+    ],
+    "tile": 3,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course01Web",
+    "bounds": [
+      2.52,
+      3.44,
+      1.684,
+      6,
+      0.62,
+      5.96
+    ],
+    "tile": 1,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course01Turn",
+    "bounds": [
+      0.18,
+      2.52,
+      1.684,
+      1.775,
+      0.62,
+      5.96
+    ],
+    "tile": 1,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course01Seat",
+    "bounds": [
+      1.63,
+      2.52,
+      5.325,
+      6,
+      0.62,
+      5.96
+    ],
+    "tile": 1,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course01Rib",
+    "bounds": [
+      3.44,
+      4.1,
+      1.684,
+      2.4,
+      0.62,
+      5.96
+    ],
+    "tile": 1,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course01Mitre",
+    "bounds": [
+      3.44,
+      4.1,
+      2.4,
+      3.06,
+      0.62,
+      5.96
+    ],
+    "tile": 1,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course02Web",
+    "bounds": [
+      2.52,
+      3.45,
+      1.674,
+      6,
+      5.96,
+      7.12
+    ],
+    "tile": 3,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course02Fold",
+    "bounds": [
+      -0.09,
+      0,
+      -0.31,
+      1.775,
+      5.96,
+      7.12
+    ],
+    "tile": 3,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course02Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.674,
+      1.775,
+      5.96,
+      7.12
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course02Seat",
+    "bounds": [
+      1.35,
+      2.52,
+      5.325,
+      6,
+      5.96,
+      7.12
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course02Rib",
+    "bounds": [
+      3.45,
+      4.28,
+      1.674,
+      2.4,
+      5.96,
+      7.12
+    ],
+    "tile": 3,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course02Mitre",
+    "bounds": [
+      3.45,
+      4.28,
+      2.4,
+      3.2299999999999995,
+      5.96,
+      7.12
+    ],
+    "tile": 3,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course03Web",
+    "bounds": [
+      2.52,
+      3.44,
+      1.664,
+      6,
+      7.12,
+      9.2
+    ],
+    "tile": 1,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course03Fold",
+    "bounds": [
+      -0.048,
+      0,
+      0.002,
+      1.775,
+      7.12,
+      9.2
+    ],
+    "tile": 1,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course03Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.664,
+      1.775,
+      7.12,
+      9.2
+    ],
+    "tile": 1,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course03Seat",
+    "bounds": [
+      1.63,
+      2.52,
+      5.325,
+      6,
+      7.12,
+      9.2
+    ],
+    "tile": 1,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course03Rib",
+    "bounds": [
+      3.44,
+      4.1,
+      1.664,
+      2.4,
+      7.12,
+      9.2
+    ],
+    "tile": 1,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course03Mitre",
+    "bounds": [
+      3.44,
+      4.1,
+      2.4,
+      3.06,
+      7.12,
+      9.2
+    ],
+    "tile": 1,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course04Web",
+    "bounds": [
+      2.52,
+      3.44,
+      1.664,
+      6,
+      9.2,
+      18.84
+    ],
+    "tile": 1,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course04Fold",
+    "bounds": [
+      -0.048,
+      0,
+      0.002,
+      2.115,
+      9.2,
+      18.84
+    ],
+    "tile": 1,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course04Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.664,
+      2.115,
+      9.2,
+      18.84
+    ],
+    "tile": 1,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course04Seat",
+    "bounds": [
+      1.63,
+      2.52,
+      4.985,
+      6,
+      9.2,
+      18.84
+    ],
+    "tile": 1,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course04Rib",
+    "bounds": [
+      3.44,
+      4.1,
+      1.664,
+      2.4,
+      9.2,
+      18.84
+    ],
+    "tile": 1,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course04Mitre",
+    "bounds": [
+      3.44,
+      4.1,
+      2.4,
+      3.06,
+      9.2,
+      18.84
+    ],
+    "tile": 1,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course05Web",
+    "bounds": [
+      2.52,
+      3.46,
+      1.684,
+      6,
+      18.84,
+      19.55
+    ],
+    "tile": 3,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course05Fold",
+    "bounds": [
+      -0.09,
+      0,
+      -0.34,
+      2.115,
+      18.84,
+      19.55
+    ],
+    "tile": 3,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course05Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.684,
+      2.115,
+      18.84,
+      19.55
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course05Seat",
+    "bounds": [
+      1.35,
+      2.52,
+      4.985,
+      6,
+      18.84,
+      19.55
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course05Rib",
+    "bounds": [
+      3.46,
+      4.29,
+      1.684,
+      2.4,
+      18.84,
+      19.55
+    ],
+    "tile": 3,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course05Mitre",
+    "bounds": [
+      3.46,
+      4.29,
+      2.4,
+      3.2299999999999995,
+      18.84,
+      19.55
+    ],
+    "tile": 3,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course06Web",
+    "bounds": [
+      2.52,
+      3.44,
+      1.664,
+      6,
+      19.55,
+      38.68
+    ],
+    "tile": 0,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course06Fold",
+    "bounds": [
+      -0.048,
+      0,
+      0.002,
+      2.115,
+      19.55,
+      38.68
+    ],
+    "tile": 0,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course06Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.664,
+      2.115,
+      19.55,
+      38.68
+    ],
+    "tile": 0,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course06Seat",
+    "bounds": [
+      1.63,
+      2.52,
+      4.985,
+      6,
+      19.55,
+      38.68
+    ],
+    "tile": 0,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course06Rib",
+    "bounds": [
+      3.44,
+      4.1,
+      1.664,
+      2.4,
+      19.55,
+      38.68
+    ],
+    "tile": 0,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course06Mitre",
+    "bounds": [
+      3.44,
+      4.1,
+      2.4,
+      3.06,
+      19.55,
+      38.68
+    ],
+    "tile": 0,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course07Web",
+    "bounds": [
+      2.52,
+      3.42,
+      1.664,
+      6,
+      38.68,
+      39.01
+    ],
+    "tile": 7,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course07Fold",
+    "bounds": [
+      -0.048,
+      0,
+      -0.36,
+      2.115,
+      38.68,
+      39.01
+    ],
+    "tile": 7,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course07Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.664,
+      2.115,
+      38.68,
+      39.01
+    ],
+    "tile": 7,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course07Seat",
+    "bounds": [
+      1.63,
+      2.52,
+      4.985,
+      6,
+      38.68,
+      39.01
+    ],
+    "tile": 7,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course07Rib",
+    "bounds": [
+      3.42,
+      4.08,
+      1.664,
+      2.4,
+      38.68,
+      39.01
+    ],
+    "tile": 7,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course07Mitre",
+    "bounds": [
+      3.42,
+      4.08,
+      2.4,
+      3.0600000000000005,
+      38.68,
+      39.01
+    ],
+    "tile": 7,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course08Web",
+    "bounds": [
+      2.52,
+      3.55,
+      1.774,
+      6,
+      39.01,
+      40.56
+    ],
+    "tile": 3,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course08Fold",
+    "bounds": [
+      -0.09,
+      0,
+      -0.56,
+      2.115,
+      39.01,
+      40.56
+    ],
+    "tile": 3,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course08Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.774,
+      2.115,
+      39.01,
+      40.56
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course08Seat",
+    "bounds": [
+      1.13,
+      2.52,
+      4.985,
+      6,
+      39.01,
+      40.56
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course08Rib",
+    "bounds": [
+      3.55,
+      4.38,
+      1.774,
+      2.4,
+      39.01,
+      40.56
+    ],
+    "tile": 3,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course08Mitre",
+    "bounds": [
+      3.55,
+      4.38,
+      2.4,
+      3.2299999999999995,
+      39.01,
+      40.56
+    ],
+    "tile": 3,
+    "faces": "TUD"
+  },
+  {
+    "name": "Course09Web",
+    "bounds": [
+      2.52,
+      3.55,
+      1.774,
+      6,
+      40.56,
+      40.96
+    ],
+    "tile": 3,
+    "faces": "EWUD"
+  },
+  {
+    "name": "Course09Fold",
+    "bounds": [
+      -0.09,
+      0,
+      -0.56,
+      1.87,
+      40.56,
+      40.96
+    ],
+    "tile": 3,
+    "faces": "WNSUD"
+  },
+  {
+    "name": "Course09Turn",
+    "bounds": [
+      0,
+      2.52,
+      1.774,
+      1.87,
+      40.56,
+      40.96
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course09Seat",
+    "bounds": [
+      1.13,
+      2.52,
+      5.23,
+      6,
+      40.56,
+      40.96
+    ],
+    "tile": 3,
+    "faces": "WNUD"
+  },
+  {
+    "name": "Course09Rib",
+    "bounds": [
+      3.55,
+      4.38,
+      1.774,
+      2.4,
+      40.56,
+      40.96
+    ],
+    "tile": 3,
+    "faces": "ENSUD"
+  },
+  {
+    "name": "Course09Mitre",
+    "bounds": [
+      3.55,
+      4.38,
+      2.4,
+      3.2299999999999995,
+      40.56,
+      40.96
+    ],
+    "tile": 3,
+    "faces": "TUD"
+  }
+]

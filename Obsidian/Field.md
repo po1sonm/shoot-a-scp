@@ -1,6 +1,6 @@
 # Съёмка и районы
 
-[[Start]] · [[Training]] · [[Server]] · [[UI]] · [[PhotoQuality]]
+[[Start]] · [[SectorOne]] · [[Training]] · [[Server]] · [[UI]] · [[PhotoQuality]]
 
 ## Вход и управление
 
