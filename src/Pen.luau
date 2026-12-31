@@ -158,12 +158,20 @@ function P.plan(b,others,w,h,now,random,softReptiles)
     local bound=b.wallR or b.r
     local rx,rz=w/2-bound-P.margin,h/2-bound-P.margin
     local entering=b.wallR and (math.abs(x)>rx or math.abs(z)>rz)
-    for trial=1,(b.wallR and 40 or 20) do
-        local dx,dz=(random()*2-1)*rx-x,(random()*2-1)*rz-z
-        if entering and trial<=9 then
-            dx=(if x<0 then rx else -rx)-x
-            dz=((trial-5)/4)*rz-z
-        elseif b.quadruped and trial<=5 then
+    local wideX,wideZ=rx,rz
+    if b.wallR then
+        wideX=w/2-b.wallR*.37-P.margin-.10
+        wideZ=h/2-b.wallR*.37-P.margin-.10
+    end
+    for trial=1,(b.wallR and 80 or 20) do
+        local dx,dz=(random()*2-1)*wideX-x,(random()*2-1)*wideZ-z
+        if entering and trial<=45 then
+            dx=(math.floor((trial-1)/5)/4-1)*rx-x
+            dz=(((trial-1)%5)/2-1)*rz-z
+        elseif b.wallR and trial>50 then
+            dx=(random()*2-1)*rx-x
+            dz=(random()*2-1)*rz-z
+        elseif b.quadruped and trial<=2 then
             -- Favour full strides across the wide axis over shuffling in one corner.
             dx=(if x<0 then rx else -rx)-x
             if square(dx,dz)<(2*b.step)^2 then continue end
@@ -183,7 +191,29 @@ function P.plan(b,others,w,h,now,random,softReptiles)
         if not free then continue end
         local diff=math.atan2(-dx,-dz)-yaw
         local delta=math.atan2(math.sin(diff),math.cos(diff))
-        if b.wallR and not P.turnInside(x,z,b.wallR,w,h,yaw,delta) then continue end
+        if b.wallR then
+            local heading=yaw+delta
+            if not P.turnInside(x,z,b.wallR,w,h,yaw,delta) or not P.turnInside(tx,tz,b.wallR,w,h,heading,0) then continue end
+            -- Only accept an outer endpoint if it has a safe full-stride return to the turning area.
+            if math.abs(tx)>rx or math.abs(tz)>rz then
+                local escape=false
+                for i=0,8 do
+                    for j=0,4 do
+                        local ex,ez=(i/4-1)*rx-tx,(j/2-1)*rz-tz
+                        local len=math.sqrt(square(ex,ez))
+                        if len<b.step then continue end
+                        local d=math.floor(len/b.step)*b.step
+                        local ux,uz=tx+ex*d/len,tz+ez*d/len
+                        if math.abs(ux)>rx or math.abs(uz)>rz then continue end
+                        local a=math.atan2(-ex,-ez)-heading
+                        a=math.atan2(math.sin(a),math.cos(a))
+                        if P.turnInside(tx,tz,b.wallR,w,h,heading,a) then escape=true break end
+                    end
+                    if escape then break end
+                end
+                if not escape then continue end
+            end
+        end
         local pairs=math.max(1,math.ceil(math.abs(delta)/math.rad(b.quadruped and 11 or 30)))
         local speed=b.speed*(b.rig and 1 or (.90+.20*random()))
         return {x=x,z=z,tx=tx,tz=tz,yaw=yaw,phase=phase,at=now+.16,

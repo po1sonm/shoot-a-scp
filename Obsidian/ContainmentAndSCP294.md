@@ -19,3 +19,6 @@
 ## Follow-up: eight full-size reptiles, crowded motion
 - User showed four stationary SCP-682s; reproduced zero available routes with four on the corners. Fix: strict movement reservation first, then soft reptile/reptile overlap fallback only for blocked SCP-682s; other pets and wall sweep remain checked. Reduced containment occupancy radius to 0.9 studs, with server-only distinct-center fallback (minimum .75) if necessary. Actual model scale and previous wall calculations unchanged. Eight full-size meshes can visually overlap by design when crowded.
 - Tested 200 sequential eight-reptile layouts plus 1600 movement ticks; all eight obtained 26–28 routes, over 128 studs each, retained wall bounds. Reptile, pen, build, chambers, drinks, safeZoneCamera, six passed. SHA256 42163E44A2186C8D9EB81088AC90EDBDF1A33947E0529E7F808637A9D5488A31. Clean local map only; Studio manual user acceptance pending; no push.
+
+## Follow-up: wider SCP-682 walking routes
+- Branch fix/scp682-wide-walk; expands candidate destinations using oriented body bounds, accepts outer endpoints only with a full-stride safe return to the turning zone. Full-size model, placement capacity and walls unchanged. Seven suites passed, including 300 routes, expanded reach and eight-reptile crowd checks. Map SHA256 8AC40BB80F44C77BF3C5358B46B06FA842865C89800F2E79D77A6E71C8B26B9B. Local only; no push.

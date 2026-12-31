@@ -170,7 +170,8 @@ for _,size in {.85,1,1.30} do
     assert(P.inside(centered.x,centered.z,r,30,26,wallR))
     local yaw=if p.x<0 then -math.pi/2 else math.pi/2
     local b={r=r,wallR=wallR,quadruped=true,rig=true,step=m.scale*R.cycle,speed=2,route=P.rest(p.x,p.z,yaw,0,0)}
-    local now=0
+    local now=0 local maxZ,maxX=0,0
+    math.randomseed(86721)
     for i=1,100 do
         local route=assert(P.plan(b,{b},30,26,now,math.random))
         assert(route.length>=b.step and math.abs(route.delta/route.pairs)<=math.rad(11))
@@ -178,9 +179,12 @@ for _,size in {.85,1,1.30} do
             local x,z,heading=P.sample(route,route.at+(route.turn+route.duration)*j/30)
             assert(P.turnInside(x,z,wallR,30,26,heading,0),"visible reptile left chamber")
         end
+        maxZ=math.max(maxZ,math.abs(route.tz)) maxX=math.max(maxX,math.abs(route.tx))
         b.route=route
         now=route.at+route.turn+route.duration+1
     end
+    print("Expanded walking range",maxX,maxZ)
+    assert(maxZ>13-wallR-P.margin+.35 or maxX>15-wallR-P.margin+.35,"no expanded walking area")
 end
 print("PASS: frame, field scale, pen pickup clearance and 300 fenced routes")
 
