@@ -70,10 +70,12 @@ return function(gui,K,C)
             end
             session:add(releaseMovement)
             local master=clock.silver and options.sound and Audio.silver(screen)
+            if clock.gold and options.sound then master=Audio.gold(screen) end
+            local offset=clock.gold and clock.start[5] or 0
             local synced=false
             local function play(name,gain,pitch)
                 if synced then return end
-                if options.sound then Audio.play(screen,name,gain,pitch) end
+                if options.sound then Audio.play(screen,clock.gold and name=="crown" and "stamp" or name,gain,pitch) end
             end
             local function close() session:close() end
             session:connect(humanoid.Died,close)
@@ -110,16 +112,17 @@ return function(gui,K,C)
                 t=t+dt
                 if t>=clock.finish or not gui.Enabled or not screen.Parent or character~=player.Character
                     or character:FindFirstChild("HeldSCP") then close() return end
-                if master and t<clock.reveal and master.IsLoaded and t<master.TimeLength then
+                local elapsed=t-offset
+                if master and elapsed>=0 and t<clock.reveal and master.IsLoaded and elapsed<master.TimeLength then
                     if not synced then
                         for _,child in ipairs(screen:GetChildren()) do
                             if child:IsA("Sound") and child~=master then child:Stop() end
                         end
-                        master.TimePosition=t
+                        master.TimePosition=elapsed
                         master:Play()
                         synced=true
-                    elseif math.abs(master.TimePosition-t)>.14 then
-                        master.TimePosition=t
+                    elseif math.abs(master.TimePosition-elapsed)>.14 then
+                        master.TimePosition=elapsed
                     end
                 end
                 while cues[nextCue] and t>=cues[nextCue][1] do

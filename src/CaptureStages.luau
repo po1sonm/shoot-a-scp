@@ -1,4 +1,5 @@
 -- Absolute-time motion shared by the client and the Blender bake.
+local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
 local H,F,A,V=Color3.fromHex,CFrame.new,CFrame.Angles,Vector3.new
 local pi,sin,cos=math.pi,math.sin,math.cos
@@ -304,6 +305,7 @@ local function transform(t,clock,p,i,u,asp,shake)
         if i==2 then p.age=t-371/30+T.beats[2] end
         return silver(p,t,asp,shake)
     end
+    if clock.gold and i==5 then return Gold.pose(p,asp,shake) end
     local angle=.46*(1-drop)-.23*T.ease(drop)+.28*T.ease(rock)+(p.orbit or 0)
     local fov=39+4*(1-drop)+2*bloom+(p.fov or 0)
     local narrow=math.max(1,.94/math.max(.32,asp))
@@ -318,6 +320,7 @@ return function(clock,options,play)
     local max=math.min(#clock.start,#ranks)
     local sounded,locks,forging=1,0,false
     local low,charge=false,false
+    local fired=false
     return function(t,stage,u,aspect)
         stage=math.min(stage,max)
         local rank=ranks[stage]
@@ -329,6 +332,7 @@ return function(clock,options,play)
         end
         local peak=T.beats[stage]
         if clock.silver and stage==6 then peak=(718-540)/(844-540)*T.durations[6] end
+        if clock.gold and stage==5 then peak=T.gold.stamp end
         local since=age-peak
         local tone=H(rank[2])
         local result={size=rank[3],angle=0,x=0,y=0,depth=0,shade=0,flare=0}
@@ -408,24 +412,31 @@ return function(clock,options,play)
                 forging=true
                 if age<.12 then play("forge") end
             end
-            local wind=T.ease(u/.56)
-            local open=T.ease((u-.524)/.128)
-            local tension=wind*(1-open)
-            local crown=T.ease((u-.55)/.127)*(1-T.ease((u-.677)/.32))
-            result.size+=-.21*tension+.126*crown
-            result.angle=13*sin(2*pi*u)*sin(pi*u)-9*tension+9*crown
-            result.parallax=-.19*tension+.13*crown
-            result.depth=-.14*tension+.07*crown
-            result.lift=.44*tension+1.91*crown
-            result.yaw=-.48*tension+.31*crown
-            result.pitch=.13*tension-.23*crown
-            result.orbit=.34*tension-.21*crown
-            result.crane=1.35*tension-1.42*crown
-            result.pullback=1.58*tension+.78*crown
-            result.bank=options.shake and -.041*hit or 0
-            result.y=31*tension-32*crown
-            result.x=17*sin(pi*2*u)*tension+(options.shake and 10*hit or 0)
-            sparkle=sin(pi*T.unit((u-.53)/.30))^2
+            if clock.gold then
+                if not fired and age>=T.gold.fire then
+                    fired=true
+                    if age-T.gold.fire<.13 then play("cast") end
+                end
+            else
+                local wind=T.ease(u/.56)
+                local open=T.ease((u-.524)/.128)
+                local tension=wind*(1-open)
+                local crown=T.ease((u-.55)/.127)*(1-T.ease((u-.677)/.32))
+                result.size+=-.21*tension+.126*crown
+                result.angle=13*sin(2*pi*u)*sin(pi*u)-9*tension+9*crown
+                result.parallax=-.19*tension+.13*crown
+                result.depth=-.14*tension+.07*crown
+                result.lift=.44*tension+1.91*crown
+                result.yaw=-.48*tension+.31*crown
+                result.pitch=.13*tension-.23*crown
+                result.orbit=.34*tension-.21*crown
+                result.crane=1.35*tension-1.42*crown
+                result.pullback=1.58*tension+.78*crown
+                result.bank=options.shake and -.041*hit or 0
+                result.y=31*tension-32*crown
+                result.x=17*sin(pi*2*u)*tension+(options.shake and 10*hit or 0)
+                sparkle=sin(pi*T.unit((u-.53)/.30))^2
+            end
         elseif stage==6 then
             if not low then
                 low=true

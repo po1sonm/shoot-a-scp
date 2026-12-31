@@ -1,5 +1,5 @@
 -- Owner import: cinema/Exposure.wav, a single bank. Times are source seconds.
-local Audio={assetId=0,silverId=0}
+local Audio={assetId=0,silverId=0,goldId=0}
 -- Optional owner-authorized stereo master. Never wait for the CDN in the render loop.
 function Audio.silver(parent)
     if Audio.silverId<=0 then return end
@@ -7,6 +7,16 @@ function Audio.silver(parent)
     sound.Name="SilverPrint"
     sound.SoundId="rbxassetid://"..Audio.silverId
     sound.Volume=.68
+    sound.Parent=parent
+    return sound
+end
+-- Owner import: cinema/GoldenFrame/Goldstrike.wav. Starts on entry to stage 5.
+function Audio.gold(parent)
+    if Audio.goldId<=0 then return end
+    local sound=Instance.new("Sound")
+    sound.Name="Goldstrike"
+    sound.SoundId="rbxassetid://"..Audio.goldId
+    sound.Volume=.76
     sound.Parent=parent
     return sound
 end
@@ -21,6 +31,8 @@ local bank={
     epic={10,.89,.45,"impact",1.52},
     lock={11.1,.42,.25,"tap",1.83}, alloy={11.7,.8,.44,"impact",1.24},
     forge={12.7,.91,.32,"rise",.71}, crown={13.8,1.24,.49,"impact",.98},
+    -- Local mechanical fallback when the new master is not registered.
+    cast={11.1,.42,.29,"tap",.67}, stamp={11.1,.42,.31,"tap",.83},
     void={20.2,1.7,.21,"air",.53}, gravity={15.3,1.93,.36,"rise",.55},
     eclipse={17.5,2.45,.54,"impact",.68},
     tick={8.5,.075,.135,"click",2.22},
@@ -44,6 +56,8 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    cast={{"roll",.71,.98,.44,.74,.05,6,-3,-9},{"air",.49,1.58,.53,.42,.03,3,0,-6}},
+    stamp={{"click",.22,1.26,.86,.54,.07,0,1,-2},{"roll",.48,.88,.56,.45,.05,4,-3,0}},
     void={{"air",1.65,.84,.32,.61,.26,5,-5,-11}},
     gravity={{"air",1.69,.42,1.54,.75,.64,4,0,-8},{"roll",1.58,.40,1.93,.23,.06,0,-3,-9}},
     eclipse={{"tap",.40,.53,.30,.67,.02,5,-2,-7},{"air",1.98,1.54,.32,.80,.02,3,-4,-1},

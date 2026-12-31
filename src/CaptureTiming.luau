@@ -54,13 +54,15 @@ function T.pose(t)
 end
 -- From the white print's single wobble to the last earned stage.
 T.durations={0,.74,.92,1.14,1.32,2.52}
+-- This is a terminal result, never a detour in SilverPrint.
+T.gold={length=174/30,fire=57/30,stamp=114/30}
 T.locks={.12,.34,.56,.91}
 T.beats={0,.18,.25,.91,.84,1.87}
 function T.timeline(item)
     local n=#item.dice
     -- Only a server-earned Black Galactic print runs the approved 30 fps take.
     if item.tier==6 then
-        local optical=T.timeline({tier=5,dice=item.dice})
+        local optical=T.timeline({tier=5,dice=item.dice,opticalOnly=true})
         local last=190/30
         local marks={{0,0},{49/30,.42},{58/30,T.release},{72/30,.92},{87/30,T.catch},
             {94/30,1.46},{129/30,T.shutter},{142/30,T.roll},{last,optical.last},
@@ -86,14 +88,16 @@ function T.timeline(item)
     local base=printAt+T.wobble
     local start={base}
     local reveal=base
+    local gold=item.tier==5 and not item.opticalOnly
     for i=2,item.tier do
         start[i]=reveal
-        reveal+=T.durations[i]
+        reveal+=if gold and i==5 then T.gold.length else T.durations[i]
     end
-    return {last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,
+    return {gold=gold,last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,
         base=base,start=start,reveal=reveal,finish=reveal+T.readout}
 end
 function T.phase(clock,t)
+    if clock.gold and t>=clock.reveal then return 5,1 end
     if t<clock.base then return 1,0 end
     for i=#clock.start,2,-1 do
         if t>=clock.start[i] then
@@ -110,6 +114,7 @@ function T.dial(exposure,i,u)
     local first=exposure.steps[i-1].oneIn
     -- Continuous travel, with the highest velocity near each practical impact.
     local peak=T.beats[i]/T.durations[i]
+    if #exposure.steps==5 and i==5 then peak=T.gold.stamp/T.gold.length end
     if #exposure.steps==6 then
         if i==2 then peak=(371-323)/(382-323) end
         if i==6 then peak=(718-540)/(844-540) end

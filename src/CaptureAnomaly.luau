@@ -1,4 +1,5 @@
 -- All coordinates are in the contact plane, Y is the surface normal.
+local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
 local V,F,H,A=Vector3.new,CFrame.new,Color3.fromHex,CFrame.Angles
 local pi,sin,cos=math.pi,math.sin,math.cos
@@ -241,7 +242,9 @@ return function(draw,p,options)
     p.power=.42+p.light*1.76
     p.dark=0
     if i==6 then aperture(draw,p,intensity) end
-    if i==5 then solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end
+    if i==5 then
+        if p.clock.gold then Gold.draw(draw,p,options) else solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end
+    end
     if i==4 then foundry(draw,p,intensity) end
     if i==3 then spectrum(draw,p,intensity) end
     if i==2 then spring(draw,p,intensity) end

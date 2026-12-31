@@ -74,6 +74,9 @@
       "Staff": {
         "$path": "src/Staff.luau"
       },
+      "GoldenFrame": {
+        "$path": "src/GoldenFrame.luau"
+      },
       "CaptureAnomaly": {
         "$path": "src/CaptureAnomaly.luau"
       },

@@ -95,8 +95,12 @@ return function(screen,K,C,item,clock,options,play,skip)
             developed=true
             exit.TextLabel.Text="Дальше"
         end
+        -- Lower third clearance as the airborne print settles. Leave the
+        -- SilverPrint titles and every other result on their own marks.
+        local gold=clock.gold and stage==5
+        local margin=gold and 63*T.ease((fx.age-3.45)/.32)*(1-T.ease((fx.age-4.39)/1.4)) or 0
         badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,
-            fx.titleDrop or 0,fx.titleAngle)
+            (fx.titleDrop or 0)+margin,fx.titleAngle)
         caption.Visible=t>=clock.transfer and exposure~=nil
         if not caption.Visible then counter(nil,0) return end
         local rolling=stage>1 and show<0
@@ -110,8 +114,9 @@ return function(screen,K,C,item,clock,options,play,skip)
                 play("tick",.68+.26*sprint,.86+.044*stage+.19*phase)
             end
         end
+        if gold and rolling then caption.Visible=false end
         caption.Text=rolling and "Проявление" or description(exposure,stage)
         local sizePulse=.06*math.exp(-23*(t-lastTick))+.045*sprint
-        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse),H(inks[stage]),0)
+        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse)*(gold and rolling and .78 or 1),H(inks[stage]),gold and rolling and -30 or 0)
     end
 end

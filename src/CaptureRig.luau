@@ -1,6 +1,7 @@
 -- Temporary, client-only camera choreography. Never move the live server target.
 local R=game:GetService("ReplicatedStorage")
 local Models=require(R.Models)
+local Gold=require(script.Parent.GoldenFrame)
 local T=require(R.CaptureTiming)
 local Frame=require(R.CaptureFrame)
 local Stages=require(R.CaptureStages)
@@ -368,6 +369,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     local expose=optics(rig,subject,center,span,clock,options,base)
     local drawWorld=Frame.new(rig)
     drawWorld.base=base
+    local foundry=timeline.gold and Gold.emitters(rig,base,options)
     local stagePose=Stages(timeline,options,play)
     local dice=Dice(rig,item,clock,play,C,cam)
     local grade=Instance.new("ColorCorrectionEffect")
@@ -526,6 +528,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             drawWorld.base=base
             Frame.paper(drawWorld,p)
             Space(drawWorld,p,options)
+            if foundry and stage==5 then foundry(p) end
             drawWorld.finish(p)
             develop(p)
             local shot=base*p.camera
@@ -533,6 +536,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
                 -- Keep the SilverPrint take through the iris sequence.
                 -- Match the portrait only on the final approach to the readout.
                 local lock=if timeline.silver then T.ease((realTime-timeline.reveal+.6)/.6) else T.ease(p.drop)
+                if timeline.gold then lock*=1-T.ease((realTime-timeline.start[5])/.84)*(1-T.ease((realTime-timeline.reveal+.73)/.73)) end
                 shot=shot:Lerp(base*p.cf*CF(reptile.print.eye*p.size3),lock)
                 p.fov+=(39-p.fov)*lock
             end
@@ -549,7 +553,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             fov+=blend*(p.fov-fov)
             grade.Brightness=-p.dark+(options.flash and (p.flare or 0) or 0)
             grade.TintColor=H("FFFFFF"):Lerp(H("A18ACA"),p.dark*1.45)
-            fill.Color=p.ink
+            fill.Color=p.spill or p.ink
             fill.Range=10+4*p.size3
             fill.Brightness=blend*(options.flash and p.power or math.min(.42,p.power))
             lamp.CFrame=base*p.cf*CF(.7,.74,2.1)

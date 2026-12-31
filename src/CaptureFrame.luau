@@ -183,7 +183,7 @@ function Frame.new(parent)
         used=0
         if p.stage>=4 then
             metal=metal or rails(parent,#p.clock.start)
-            metal(artist.base*p.cf,p.size3,p.t,p.stage,p.u)
+            metal(artist.base*p.cf,p.size3,p.t,p.stage,p.gild or p.u)
         end
     end
     return artist

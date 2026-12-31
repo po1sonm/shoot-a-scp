@@ -16,7 +16,7 @@ local function create(class,parent)
     return p
 end
 local modules={CaptureTiming=T}
-for _,id in {"CaptureFrame","CaptureStages","CaptureAnomaly"} do
+for _,id in {"GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do
     local env={Instance={new=create},script={Parent=modules},require=function(m)return m end}
     for _,k in {"Color3","Vector3","CFrame","Enum"} do env[k]=rb[k] end
     local text=fs.readFile("src/"..id..".luau")
@@ -62,7 +62,7 @@ local function make(tier,reduced)
     return pose,c,events,C.exposure(item),play
 end
 local names={"","spring","spring epic","spring epic lock lock lock alloy",
-    "spring epic lock lock lock alloy forge crown","spring epic lock lock lock alloy forge crown void gravity eclipse"}
+    "spring epic lock lock lock alloy forge cast crown","spring epic lock lock lock alloy forge crown void gravity eclipse"}
 for tier=1,6 do
     local pose,c,events=make(tier,true)
     local still=pose(c.reveal+.16)
@@ -105,14 +105,15 @@ if not args[1] then return end
 local text=fs.readFile("src/CaptureUI.luau")
 local display=compiler.load(text:sub(text:find("local function display",1,true),
     text:find("local function description",1,true)-1).."\nreturn display")()
-local pose,clock,events,odds,play=make(6)
+local gold=args[2]=="gold"
+local pose,clock,events,odds,play=make(gold and 5 or 6)
 local frames={}
 local tick,previous=-1,""
 local function transform(cf)
     return {cf:GetComponents()}
 end
-for f=math.floor(clock.film*24),math.ceil(clock.finish*24)-1 do
-    local t=f/24
+for f=gold and 0 or math.floor(clock.film*24),gold and 194 or math.ceil(clock.finish*24)-1 do
+    local t=gold and clock.start[5]+f/30 or f/24
     local p=pose(t)
     local rolling=p.stage>1 and t<clock.reveal
     local s=display(T.dial(odds,p.stage,p.u),rolling)
@@ -123,12 +124,12 @@ for f=math.floor(clock.film*24),math.ceil(clock.finish*24)-1 do
     previous=s
     local frame={frame=f+1,stage=p.stage,cf=transform(p.cf),size=p.size3,fold=p.fold,
         camera=transform(p.camera),fov=p.fov,shade=p.dark,flare=p.flare,power=p.power,
-        counter=s,ink=p.ink:ToHex(),caption=p.title,pop=p.titleScale,boxes={}}
-    for _,b in ipairs(world) do
+        gild=p.gild,counter=s,ink=p.ink:ToHex(),caption=p.title,pop=p.titleScale,boxes={}}
+    for index,b in ipairs(world) do
         if b.Transparency<.988 then
             local q=b.Size
             table.insert(frame.boxes,{b.Name,transform(b.CFrame),q.X,q.Y,q.Z,b.Color:ToHex(),
-                1-b.Transparency,b.Material==rb.Enum.Material.Neon,b.Material==rb.Enum.Material.Metal})
+                1-b.Transparency,b.Material==rb.Enum.Material.Neon,b.Material==rb.Enum.Material.Metal,index})
         end
     end
     table.insert(frames,frame)

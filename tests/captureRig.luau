@@ -13,6 +13,7 @@ end}
 local made={}
 local function create(class,parent)
     local inst={ClassName=class,Parent=parent}
+    function inst:Emit(n) assert(n>0 and self.Parent and not self.Enabled) end
     function inst:Destroy() self.Parent=nil self.gone=true end
     table.insert(made,inst)
     return inst
@@ -43,25 +44,26 @@ local models={creature=model,camera=function()
 end}
 local r={Models=models}
 local env={RaycastParams={new=function()return {}end},script={Parent=r},game={GetService=function() return r end},require=function(m)return m end,workspace=world,Instance={new=create}}
-for _,k in {"Vector3","CFrame","Color3","Enum"} do env[k]=rb[k] end
+for _,k in {"Vector3","Vector2","CFrame","Color3","Enum","NumberRange","NumberSequence","NumberSequenceKeypoint","ColorSequence"} do env[k]=rb[k] end
 local function read(k)
     return compiler.load(fs.readFile("src/"..k..".luau"),{environment=env,injectGlobals=true})()
 end
 r.CaptureTiming=read("CaptureTiming")
-for _,k in {"CaptureFrame","CaptureStages","CaptureAnomaly"} do r[k]=read(k) end
+for _,k in {"GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do r[k]=read(k) end
 r.CaptureDice=function()return function()end end
 local rig=read("CaptureRig")
+for _,tier in {5,6} do
 for _,wide in {1920,2560} do
     useTile=wide==1920
     for _,skip in {false,true} do
         local cleanup={}
         local session={add=function(_,f) table.insert(cleanup,f) end}
         local camera={CFrame=F(),FieldOfView=70,CameraType=rb.Enum.CameraType.Custom,ViewportSize=rb.Vector2.new(wide,wide*9/16),Parent=world}
-        local item={dice={6},tier=6,size=1,kind=1}
+        local item={dice={tier},tier=tier,size=1,kind=1}
         local c=r.CaptureTiming.timeline(item)
         local tick,object=rig(session,actor,camera,item,F(4,4,-75),1,c,{flash=not skip,shake=not skip},nil,function()end,{})
         if skip then tick(0) tick(c.reveal+.16) else
-            for _,t in {0,.54,.92,1.3,1.5,c.last,c.beam-.15,c.beam,c.beam+.12,c.hit-.2,c.hit,c.hit+.079,c.hit+.49,c.film,c.film+.31,c.transfer-.03,c.transfer,c.start[2]+.268,c.reveal,c.finish-.01} do
+            for _,t in {0,.54,.92,1.3,1.5,c.last,c.beam-.15,c.beam,c.beam+.12,c.hit-.2,c.hit,c.hit+.079,c.hit+.49,c.film,c.film+.31,c.transfer-.03,c.transfer,c.start[2]+.268,c.start[5],c.start[5]+.85,c.start[5]+1.91,c.start[5]+3.82,c.reveal,c.finish-.01} do
                 tick(t)
                 assert(camera.FieldOfView>25 and camera.FieldOfView<100 and camera.CFrame.Position.Magnitude<200)
 
@@ -82,4 +84,5 @@ for _,wide in {1920,2560} do
         made={}
     end
 end
-print("PASS: mocked optical rig, tiled floor, bounds fallback, three contact shadows, skip and restored camera (offline, no Roblox client)")
+end
+print("PASS: mocked gold/silver optical rigs, tiled floor, bounds fallback, three contact shadows, skip and restored camera (offline, no Roblox client)")
