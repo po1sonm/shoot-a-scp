@@ -8,6 +8,7 @@ return function(K,C,profile,aiming)
     local Evasion=require(game:GetService("ReplicatedStorage"):WaitForChild("Evasion"))
     local bindShy=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk096"))
     local bindWalk=require(game:GetService("ReplicatedStorage"):WaitForChild("Walk049"))
+    local bindSmall=require(game:GetService("ReplicatedStorage"):WaitForChild("WalkSmall"))
     local curtains={}
     local function mist(y,z,size)
         local b=Instance.new("Part")
@@ -35,11 +36,17 @@ return function(K,C,profile,aiming)
         local start,duration,side=m:GetAttribute("Start"),m:GetAttribute("Duration"),m:GetAttribute("Side")
         if type(start)~="number" or type(duration)~="number" or duration<=0 or (side~=1 and side~=-1) then return end
         local rig=m:GetAttribute("WalkRig")
-        if rig~="SCP-049" and rig~="SCP-096" then return end
-        local sample=if rig=="SCP-096" then bindShy(m) else bindWalk(m)
+        local sample,speed
+        if rig=="SCP-999" or rig=="SCP-2295" then
+            local step
+            sample,step,speed=bindSmall(m)
+        elseif rig=="SCP-096" then sample=bindShy(m)
+        elseif rig=="SCP-049" then sample=bindWalk(m)
+        else return end
         if not sample then return end
         d.walk=sample d.start=start d.duration=duration d.side=side
-        d.maxStride=1.55*92/duration
+        -- Small idle-friendly creatures retain a bounded natural Walk cadence on fast lanes.
+        d.maxStride=if speed then speed*1.25 else 1.55*92/duration
     end
     local function add(m)
         if not m.PrimaryPart or models[m] then return end
@@ -108,6 +115,7 @@ return function(K,C,profile,aiming)
         if raw~=d.raw then d.route=http:JSONDecode(raw) d.raw=raw d.rest=false end
         local factory=m:FindFirstChild("PenWalk")
         local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif m:GetAttribute("WalkRig")=="SCP-999" or m:GetAttribute("WalkRig")=="SCP-2295" then bindSmall
             elseif m:GetAttribute("WalkRig")=="SCP-096" then bindShy elseif m.Name=="SCP-049" or m:GetAttribute("WalkRig")=="SCP-049" then bindWalk else nil
         if bind and not d.sample and now>=d.retry then
             local sample,_,_,_,turn=bind(m)

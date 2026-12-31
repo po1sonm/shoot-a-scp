@@ -2,7 +2,8 @@
 local R=game.ReplicatedStorage
 local P=require(R.Pen)
 local http=game:GetService("HttpService")
-local walks={[6]=require(R.Walk049),[13]=require(R.Walk096)}
+local small=require(R.WalkSmall)
+local walks={[4]=small,[5]=small,[6]=require(R.Walk049),[13]=require(R.Walk096)}
 local random=Random.new()
 local function roll() return random:NextNumber() end
 return function(C,G,A,tag)

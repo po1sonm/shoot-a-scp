@@ -23,7 +23,7 @@ local wheel=dm.Workspace.RewardWheelTerminal
 assert(wheel.InteractionAnchor.RewardWheelPrompt:IsA("ProximityPrompt"))
 assert(not dm:FindFirstChild("PenPlayProbe",true) and not dm:FindFirstChild("PlacementPreview",true))
 local terminal=world.Kiosk:FindFirstChild("TerminalScreen")
-assert(scripts==(terminal and 51 or 50) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
+assert(scripts==(terminal and 52 or 51) and dm.ReplicatedStorage.Evasion and dm.ReplicatedStorage.TrainingFX,tostring(scripts))
 assert(dm.ServerScriptService.AnomalyService and dm.ServerScriptService.AnomalyConfig)
 assert(dm.ReplicatedStorage.AnomalyFeed and dm.ReplicatedStorage.AnomalyHUD)
 assert(dm.ReplicatedStorage.CaptureAnomaly and dm.ReplicatedStorage.CaptureFrame and dm.ReplicatedStorage.CaptureStages)
@@ -34,6 +34,17 @@ for _,name in {"LocationClock","LocationArt","LocationAudio"} do
     assert(dm.ReplicatedStorage[name]:IsA("ModuleScript"),name)
 end
 assert(dm.ReplicatedStorage.Walk096 and dm.ReplicatedStorage.Specimens["SCP-096"].PrimaryPart)
+assert(dm.ReplicatedStorage.WalkSmall)
+for key,n in {["SCP-999"]=5,["SCP-2295"]=9} do
+    local specimen=assert(dm.ReplicatedStorage.Specimens:FindFirstChild(key))
+    assert(specimen.PrimaryPart and specimen.PrimaryPart:IsA("MeshPart") and specimen.PrimaryPart:FindFirstChild("Root"))
+    local bones=0
+    for _,v in specimen:GetDescendants() do
+        assert(not v:IsA("LuaSourceContainer"))
+        if v:IsA("Bone") then bones+=1 end
+    end
+    assert(bones==n and specimen:GetAttribute("WalkRig")==key)
+end
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
 assert(world.Landscape.Launch.CFrame.Position.Y>7)
@@ -69,6 +80,10 @@ print("Verified",scripts,"embedded sources, six pens, two zones, no QA probes")
 -- Exercise the exact server owner-plate factory/update code using Lune Roblox instances.
 -- Does not simulate Studio rendering: tween requests are recorded.
 local C=require("../src/Catalog")
+assert(C.species[4].key=="SCP-999" and C.species[5].key=="SCP-2295")
+assert(C.species[4].zone==1 and C.species[5].zone==1 and C.species[4].rarity==2 and C.species[5].rarity==2)
+assert(C.species[4].rate==3 and C.species[5].rate==4)
+assert(C.spawnWeights[1][4]==700 and C.spawnWeights[1][5]==520)
 local compiler=require("@lune/luau")
 local src=fs.readFile("src/Server.server.luau")
 local first=assert(src:find("-- Pen owner plates use",1,true))

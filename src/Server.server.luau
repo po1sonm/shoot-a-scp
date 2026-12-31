@@ -437,7 +437,9 @@ local function spawnTarget(lane,forcedKind)
     local kind=forcedKind or anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
-    local doctor=(kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil
+    local rig=model:GetAttribute("WalkRig")
+    local small=(rig=="SCP-999" or rig=="SCP-2295") and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Root",true)~=nil
+    local doctor=((kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil) or small
     model:ScaleTo(if doctor then size else size*1.5)
     if doctor then
         model:SetAttribute("Walk049",true)

@@ -20,6 +20,9 @@
       "Walk049": {
         "$path": "src/Walk049.luau"
       },
+      "WalkSmall": {
+        "$path": "src/WalkSmall.luau"
+      },
       "Action": {
         "$className": "RemoteEvent"
       },

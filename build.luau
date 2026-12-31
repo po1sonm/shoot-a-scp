@@ -20,6 +20,15 @@ if not specimens:FindFirstChild("SCP-096") then
     shy:SetAttribute("WalkRig","SCP-096")
     shy.Parent=specimens
 end
+-- The low-tier models have their own final, locally validated prefabs.
+for _,key in {"SCP-999","SCP-2295"} do
+    if not specimens:FindFirstChild(key) then
+        local model=rb.deserializeModel(fs.readFile("assets/"..key.."/Specimen.rbxm"))[1]
+        assert(model.Name==key and model.PrimaryPart and model.PrimaryPart:IsA("MeshPart") and model.PrimaryPart:FindFirstChild("Root"))
+        model:SetAttribute("WalkRig",key)
+        model.Parent=specimens
+    end
+end
 local env={Instance=rb.Instance,Vector3=rb.Vector3,CFrame=rb.CFrame,Color3=rb.Color3,Enum=rb.Enum}
 local world=luau.load(fs.readFile("src/World.luau"),{environment=env,injectGlobals=true})()(dm.Workspace,require("./src/Catalog"))
 local shopPath="assets/FoundationCameraShop/Kiosk.rbxm"

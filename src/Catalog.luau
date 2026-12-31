@@ -32,7 +32,7 @@ local C = {
     frames={{1,1,"Бумага","FFFCF2","CFD6DE"},{641,2,"Дерево","FFCB77","854123"},
         {866,3,"Серебро","FFFFFF","799ACB"},{961,4,"Золото","FFF691","EA8618"},
         {992,6,"Кристалл","68FFFF","803DF6"},{1000,10,"Сингулярность","E285FF","211157"}},
-    names={"Пиксель","Клякса","Бип","Пружок","Лимон","SCP-049","Глитч","Фантом",
+    names={"Пиксель","Клякса","Бип","SCP-999","SCP-2295","SCP-049","Глитч","Фантом",
         "Ирис","Кекс","Флюс","Огонёк","SCP-096","Мираж","Магма","Солнце"},
     colors={"6EB5FF","FD6779","FFDB30","93F229","FF9521","FF8CD1","20EAD7","9F60FF",
         "CC8EFF","F68236","61EEFC","FF415C","FFE150","2B9DFF","FF558A","FFC311"},
@@ -41,7 +41,7 @@ local C = {
 for i,name in ipairs(C.names) do
     local k=(i-1)%8+1
     local zone=math.ceil(i/8)
-    C.species[i]={key=if i==6 then "SCP-049" elseif i==13 then "SCP-096" else string.format("SCP-P%03d",i),name=name,zone=zone,
+    C.species[i]={key=if i==4 then "SCP-999" elseif i==5 then "SCP-2295" elseif i==6 then "SCP-049" elseif i==13 then "SCP-096" else string.format("SCP-P%03d",i),name=name,zone=zone,
         rarity=if zone==1 then ({1,1,1,2,2,3,3,4})[k] else ({2,2,3,4,5,6,7,8})[k],
         rate=if zone==1 then ({1,2,2,3,4,7,9,13})[k] else ({11,13,17,23,30,39,50,64})[k],
         color=C.colors[i],shape=k}
