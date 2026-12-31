@@ -60,7 +60,7 @@ return function(gui,hot,sight,page)
     note.Visible=false
     local badge=pixel(gui,0,0,225,39,"102124")
     badge.Name="DrinkStatus" badge.BackgroundTransparency=.12
-    badge.AnchorPoint=Vector2.new(.5,0) badge.Position=UDim2.new(.5,0,0,10)
+    badge.AnchorPoint=Vector2.new(1,.5) badge.Position=UDim2.new(1,-16,.5,0)
     local caption=text(badge,7,6,211,27,"BCE6DF")
     badge.Visible=false
     local d,orderCup,active,warning,untilTime

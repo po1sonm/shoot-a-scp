@@ -8,6 +8,7 @@ local fs=require("@lune/fs")
 local map=rb.deserializePlace(fs.readFile("SCPPhoto_Cinematic.rbxl"))
 local machine=map.Workspace.Patrol.SCP294
 local cups=map.ReplicatedStorage.DrinkCups
+assert(map.ReplicatedStorage.DrinkView.Source:find("badge.AnchorPoint=Vector2.new(1,.5) badge.Position=UDim2.new(1,-16,.5,0)",1,true),"buff HUD must be anchored right-middle")
 -- A cup is Y-up on the dispenser tray and must keep that axis in the hand.
 local source=map.ServerScriptService.DrinkService.Source
 local gx,gy,gz=source:match("tool%.Grip=CFrame%.new%(([%d%.%-]+),([%d%.%-]+),([%d%.%-]+)%)\r?\n")
