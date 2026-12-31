@@ -1,4 +1,4 @@
--- Render each confirmed d1000 in its existing Catalog band. No new roll.
+-- Render six-sided faces of the server-confirmed weighted roll. No new roll.
 local T=require(script.Parent.CaptureTiming)
 local V,CF,H=Vector3.new,CFrame.new,Color3.fromHex
 local q=math.pi/2

@@ -165,7 +165,7 @@ return function(C,roll)
                 best=math.max(best,dice[i])
             end
             local tier=C.tier(best)
-            local mult=C.frames[tier][2]
+            local mult=C.diceMultiplier(dice)
             local size=math.floor(t.size*100+.5)/100
             local base=math.max(1,math.floor(s.rate*size+.5))
             local rate=base*mult

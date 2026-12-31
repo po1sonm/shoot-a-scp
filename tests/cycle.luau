@@ -56,7 +56,7 @@ focus(1)
 test(not G.track(1,"hold",3,time+.1,token,true),"switch")
 focus(1)
 local one=complete(1)
-test(one.tier==1 and one.rate==1,"base")
+test(one.tier==1 and one.mult==2 and one.rate==2,"base")
 act("sell",0/0,time,false)
 act("train",1,time,false)
 act("train",2,time+1,false)
@@ -68,12 +68,12 @@ test(not G.returnPet(1,2) and G.returnPet(1,1) and not G.returnPet(1,1),"deliver
 act("sell",1,time,false)
 test(not place(G,1,2,1,1,true) and not place(G,1,1,1,1,false),"ownership and distance")
 test(not place(G,1,1,1,30,true) and place(G,1,1,1,1,true),"bounds")
-test(not place(G,1,1,1,2,true) and C.income(p)==1,"income once")
+test(not place(G,1,1,1,2,true) and C.income(p)==2,"income once")
 act("sell",1,time,false)
 act("batch",{1},time,false)
 act("capacity",2,time,false)
 act("all",0,time,false)
-for i,n in {641,866,961,992,1000} do
+for i,n in {121,301,651,881,991} do
     spawn(i+5) face=(n-.5)/1000
     focus(i+5)
     local it=complete(i+5)
@@ -88,7 +88,7 @@ for i,n in {641,866,961,992,1000} do
     else
         act("stash",it.id,time,true)
     end
-    test(it.tier==i+1 and it.rate==it.base*it.mult and it.dice[1]==n,"tier")
+    test(it.tier==i+1 and it.rate==it.base*it.mult and it.dice[1]==n and it.mult==C.diceMultiplier(it.dice),"tier")
 end
 act("favorite",2,time,true)
 local before=p.cash
