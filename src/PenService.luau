@@ -30,21 +30,24 @@ return function(C,G,A,tag)
         local b={r=r,x=pos.x,z=pos.z,model=model,step=.55,speed=1.05*1.2}
         local phase=0
         local factory=model:FindFirstChild("PenWalk")
-        local bind=if factory and factory:IsA("ModuleScript") then require(factory) else walks[v.kind]
+        local bind=if factory and factory:IsA("ModuleScript") then require(factory)
+            elseif v.kind==C.preview682 then require(R.Reptile).bind else walks[v.kind]
         if bind then
             local sample,step,speed,offset=bind(model)
             if sample then
                 b.step=step b.rig=true phase=offset
+                if v.kind==C.preview682 then b.quadruped=true end
                 b.speed=speed*(v.kind==13 and 1.25 or 1.2)
             end
         end
         items[v.id]=b
         local origin=pad.CFrame*CFrame.new(0,pad.Size.Y/2+foot,0)
-        model:PivotTo(origin*CFrame.new(b.x,0,b.z))
+        local yaw=if b.quadruped then (if b.x<0 then -math.pi/2 else math.pi/2) else 0
+        model:PivotTo(origin*CFrame.new(b.x,0,b.z)*CFrame.Angles(0,yaw,0))
         model:SetAttribute("PenOrigin",origin)
         model:SetAttribute("PetId",v.id)
         model:SetAttribute("Radius",r)
-        publish(b,P.rest(b.x,b.z,0,phase,now))
+        publish(b,P.rest(b.x,b.z,yaw,phase,now))
         local caption=tag(model.PrimaryPart,C.species[v.kind].name.." • "..C.rarity[C.species[v.kind].rarity][1].."\n+"..C.rateText(C.rate10(v)/10).."/с")
         caption.TextSize=14
         caption.TextColor3=Color3.fromHex(C.rarity[C.species[v.kind].rarity][2])
@@ -102,6 +105,9 @@ return function(C,G,A,tag)
         local now=workspace:GetServerTimeNow()
         snapshot(plot,now)
         local point=P.pick(pad.Size.X,pad.Size.Z,r,plot.items,people,roll)
+        if not point and v.kind==C.preview682 then
+            point=P.reptileSpot(pad.Size.X,pad.Size.Z,r,plot.items,people)
+        end
         if not point then return false,"Нет свободной точки. Сделай шаг и повтори" end
         point.revision=request.revision
         local ok,msg=G.place(uid,p.seat,id,point,true,{w=pad.Size.X,h=pad.Size.Z,r=r,others=plot.items})

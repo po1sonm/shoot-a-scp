@@ -428,19 +428,24 @@ local anomalies=require(script.Parent.AnomalyService)(C,require(script.Parent.An
     require(R.AnomalyFeed).zoneAt)
 local http=game:GetService("HttpService")
 local function ticket(lo,hi) return spawnRng:NextInteger(lo,hi) end
+local reptile=C.preview682 and require(R.Reptile)
 local function spawnTarget(lane,forcedKind)
     serial+=1
     local k=(lane-1)%8
     local zone=math.floor((lane-1)/8)
     local depth=27+54*math.floor(k/2)+216*zone
     local side=if k%2==0 then 1 else -1
-    local kind=forcedKind or anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
+    local special=reptile and lane==17
+    if special then depth=50 end
+    local kind=forcedKind or (special and C.preview682) or anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
     local model=A.creature(kind,1)
     local size=math.random(85,130)/100
     local rig=model:GetAttribute("WalkRig")
     local small=(rig=="SCP-999" or rig=="SCP-2295") and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Root",true)~=nil
     local doctor=((kind==6 or kind==13) and model.PrimaryPart:IsA("MeshPart") and model:FindFirstChild("Pelvis",true)~=nil) or small
-    model:ScaleTo(if doctor then size else size*1.5)
+    local is682=reptile and rig=="SCP-682"
+    if is682 then doctor=true end
+    model:ScaleTo(if is682 then reptile.fieldScale(size) elseif doctor then size else size*1.5)
     if doctor then
         model:SetAttribute("Walk049",true)
         model:SetAttribute("WalkRig",C.species[kind].key)
@@ -450,7 +455,8 @@ local function spawnTarget(lane,forcedKind)
     model:SetAttribute("Depth",depth)
     model:SetAttribute("Tone",C.species[kind].rarity)
     local duration=math.random(10,16)
-    local start=workspace:GetServerTimeNow()-math.random()*duration*.45
+    if is682 then duration=92*reptile.seconds/(reptile.cycle*model:GetScale()*1.18) end
+    local start=workspace:GetServerTimeNow()-(if special then .31 else math.random()*.45)*duration
     model:SetAttribute("Start",start)
     model:SetAttribute("Duration",duration)
     model:SetAttribute("Side",side)
@@ -459,10 +465,13 @@ local function spawnTarget(lane,forcedKind)
     local y=if doctor then model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(workspace:GetServerTimeNow()*5+serial))*.7
     model:PivotTo(CFrame.new(x,y,-depth)*CFrame.Angles(0,if doctor then side*math.pi/2 else math.pi-side*.65,0))
     model.Parent=targets
-    G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model,
+    -- Retire the long specimen before its snout reaches the trees at the lane edge.
+    local expires=start+duration*(if is682 then .74 else 1)
+    G.live[serial]={kind=kind,depth=depth,size=size,expires=expires,lane=lane,model=model,
         start=start,duration=duration,side=side,rarity=rarity,doctor=doctor}
 end
 for i=1,16 do spawnTarget(i) end
+if reptile then spawnTarget(17) end
 local function atDeck(pos)
     return math.abs(pos.X)<=48 and pos.Z>0 and pos.Z<=6.35 and math.abs(pos.Y-11)<5
 end
@@ -481,7 +490,8 @@ local function checkSample(p,t,sample,root)
     if typeof(o)~="Vector3" or typeof(d)~="Vector3" then return false end
     if not (math.abs(o.X)<=26.1 and math.abs(o.Y-14)<.2 and o.Z<=6.1 and o.Z>=6-C.range(p)+26.9
         and d.Z<-.28 and math.abs(d.Magnitude-1)<.01) then return false end
-    local delta=bodyPoint(t,t.model.PrimaryPart.Position-o,d)
+    local delta=if t.kind==C.preview682 then reptile.aim(t.model.PrimaryPart,o,d,t.side)-o
+        else bodyPoint(t,t.model.PrimaryPart.Position-o,d)
     local along=delta:Dot(d)
     local r=math.min(11,along*C.radius*1.35)
     return along>0 and (delta-d*along).Magnitude<=r+1.7,delta
@@ -638,7 +648,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             local stamp=Quality.viewTime(now,pl:GetNetworkPing())
             local u,v=Evasion.sample(stamp-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
             local yAt=if t.doctor then t.model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(stamp*5+id))*.7
-            local view=bodyPoint(t,Vector3.new(u,yAt,v)-aim.origin,aim.direction.Unit)
+            local view
+            if t.kind==C.preview682 then
+                local part=t.model.PrimaryPart
+                local shift=Vector3.new(u,yAt,v)-part.Position
+                view=reptile.aim(part,aim.origin-shift,aim.direction,t.side)+shift-aim.origin
+            else
+                view=bodyPoint(t,Vector3.new(u,yAt,v)-aim.origin,aim.direction.Unit)
+            end
             local x,y,composition=Quality.measure(t.model.PrimaryPart,view,aim.direction.Unit,t.kind==6)
             Quality.observe(f,now,x,y,composition,clear)
             if item then record=Quality.finish(p,f,item,view.Magnitude,clear) end

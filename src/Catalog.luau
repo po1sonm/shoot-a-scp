@@ -66,6 +66,14 @@ for id,s in ipairs(C.species) do
     local weight=if row then assert(row[#pool+1]) else math.max(1,math.round(10000*math.exp(-s.rarity*2.7/zone)))
     addWeight(pool,id,weight)
 end
+-- Dedicated unweighted lane in the offline 682 place. Do not steal a live catalog slot.
+if game and game.PlaceId==0 and game:GetService("RunService"):IsStudio()
+    and game.ReplicatedStorage:GetAttribute("Preview682")==true then
+    C.preview682=#C.species+1
+    local entry=table.clone(C.species[4]) -- same preview stats as before
+    entry.key,entry.name="SCP-682","Неуязвимая рептилия"
+    C.species[C.preview682]=entry
+end
 -- Derived once per event. The integer total normalizes the entire distribution.
 function C.eventPool(zone,percent)
     local pool={total=0}
@@ -77,7 +85,8 @@ end
 -- Sample space: one spawn in the species' zone, then the best of n d1000.
 -- Presentation metadata only. Never used to draw or credit an item.
 function C.exposure(item)
-    local pool=pools[C.species[item.kind].zone]
+    local pool=if item.kind==C.preview682 then {total=1,{id=item.kind,limit=1}}
+        else pools[C.species[item.kind].zone]
     local previous=0
     for _,entry in ipairs(pool) do
         if entry.id==item.kind then

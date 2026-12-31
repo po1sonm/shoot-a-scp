@@ -272,11 +272,32 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
     local subject=Models.creature(item.kind,1)
     -- Match the existing wild spawn scale, including the imported rig.
     local doctor=(item.kind==6 or item.kind==13) and subject.PrimaryPart:IsA("MeshPart") and subject:FindFirstChild("Pelvis",true)
-    local subjectScale=item.size*(doctor and 1 or 1.5)
+    local reptile=C.preview682 and item.kind==C.preview682 and require(R.Reptile)
+    if reptile then
+        -- The next spawn shares this depth and can walk directly through the
+        -- paper. Mask only this client's replacement until cleanup (also on skip).
+        local targets=workspace.Patrol.Targets
+        local function mask(part)
+            if not (part:IsA("BasePart") or part:IsA("BillboardGui")) then return end
+            local model=part:FindFirstAncestorOfClass("Model")
+            if not model or model:GetAttribute("WalkRig")~="SCP-682" then return end
+            if part:IsA("BillboardGui") then
+                local enabled=part.Enabled
+                part.Enabled=false
+                session:add(function() if part.Parent then part.Enabled=enabled end end)
+            else
+                skin[part]=part.LocalTransparencyModifier
+                part.LocalTransparencyModifier=1
+            end
+        end
+        session:connect(targets.DescendantAdded,mask)
+        for _,part in targets:GetDescendants() do mask(part) end
+    end
+    local subjectScale=if reptile then reptile.fieldScale(item.size) else item.size*(doctor and 1 or 1.5)
     subject:ScaleTo(subjectScale)
     -- Reuse the distance sampler on our clone only. Recover its phase from the
     -- recorded lane transform, then stop sampling when the exposure hits.
-    local walk=doctor and require(if item.kind==13 then R.Walk096 else R.Walk049)(subject)
+    local walk=if reptile then reptile.bind(subject) else doctor and require(if item.kind==13 then R.Walk096 else R.Walk049)(subject)
     local step=math.sign(impact.LookVector.X)
     local contactDistance=math.clamp(46+step*impact.Position.X,0,92)
     for _,b in ipairs(subject:GetDescendants()) do
@@ -292,7 +313,7 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
     local cf,extent=subject:GetBoundingBox()
     local center=cf.Position
     local offset=subject:GetPivot():ToObjectSpace(cf)
-    local span=math.max(extent.X,extent.Y,extent.Z)
+    local span=if reptile then extent.X else math.max(extent.X,extent.Y,extent.Z)
     local from=torso.Position+V(0,.62,0)
     local direction=(center-from).Unit
     local right=direction:Cross(Vector3.yAxis).Unit
@@ -367,13 +388,28 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
             -- Derive the neutral frame from the last rendered pose, including direct skips.
             local root=subject:GetPivot()*CF(offset.Position)
             for _,b in ipairs(subject:GetDescendants()) do
-                if b:IsA("BasePart") then
+                if reptile and b:IsA("Bone") then
+                    table.insert(relief,{b,b.Transform})
+                elseif not reptile and b:IsA("BasePart") then
                     table.insert(relief,{b,root:ToObjectSpace(b.CFrame),b.Size})
                 end
             end
         end
         local f=p.fold
         local target=base*p.cf
+        if reptile then
+            local printPose=reptile.print
+            local world=target:PointToWorldSpace(printPose.center*p.size3)
+            local rotation=impact.Rotation:Lerp(target.Rotation*printPose.rotation,f)
+            local scale=subjectScale+(printPose.scale*p.size3-subjectScale)*f
+            subject:ScaleTo(scale)
+            for _,v in relief do
+                local pose=v[2]:Lerp(CFrame.identity,f)
+                v[1].Transform=pose.Rotation+pose.Position*(scale/subjectScale)
+            end
+            subject:PivotTo(CF(center:Lerp(world,f))*rotation)
+            return
+        end
         local zoom=2.49*p.size3/span
         local facing=target.Rotation*CFrame.Angles(0,math.pi,0)
         local rotation=impact.Rotation:Lerp(facing,f)*CFrame.Angles(.22*math.sin(math.pi*f),0,-.38*math.sin(math.pi*f))
@@ -491,6 +527,11 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
             drawWorld.finish(p)
             develop(p)
             local shot=base*p.camera
+            if reptile then
+                local lock=T.ease(p.drop)
+                shot=shot:Lerp(base*p.cf*CF(reptile.print.eye*p.size3),lock)
+                p.fov+=(39-p.fov)*lock
+            end
             local aim=base:PointToWorldSpace(p.cf.Position)
             -- Keep the camera inside the lane when a wall blocks its path.
             local sight=shot.Position-aim
