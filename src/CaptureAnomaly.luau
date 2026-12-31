@@ -164,98 +164,58 @@ end
 
 -- The Observatory. A huge mechanical aperture at the far side of the
 -- capture pulls in light and matter. Only the operator's camera is graded.
-local function observatory(draw,p,intensity)
-    local u,t=p.u,p.age
-    local center=p.cf.Position
-    local rise=T.ease(u/.28)
-    local pull=T.ease((u-.17)/.54)
-    local strike=T.ease((u-.708)/.112)
-    local settle=T.ease((u-.842)/.158)
-    local gravity=pull*(1-strike)
-    local presence=rise*(1-T.ease((u-.745)/.151))
-    local flash=sin(pi*T.unit((t-1.812)/.326))^2
-    local lens=V(-1.3*sin(3*u),4.3+5.52*rise-3.23*strike,-7.3+1.28*gravity)
-    local eye=CFrame.lookAt(lens,center)*A(0,0,.12*sin(t*3))
-    p.dark=.35*rise+.16*gravity-.17*strike
-    p.power=.72+2.03*gravity+4.1*flash
-    local metal=Enum.Material.Metal
-    -- Faceted blades overlap on different axial planes. The pupil
-    -- contracts once, just before the negative snaps open.
-    for j=1,16 do
-        local a=2*pi*j/16
-        local iris=eye*A(0,0,a-t*.44-pull*1.82)
-        local aperture=2.85-.92*gravity
-        local c=iris*F(0,aperture,0)*A(.21+.26*gravity,.09,-.49-.22*gravity)
-        draw.box("Shutter",c,2.1,3.98,.44,j%2==0 and "231F4D" or "110E2C",presence,metal)
-        draw.box("Slit",c*F(.9,-.34,.235),.072,2.81,.057,j%2==0 and "9A72FF" or "74F9FF",presence*intensity,neon)
-        local tick=eye*A(0,0,a+t*.22)*F(0,5.1-.73*gravity,-.22)
-        draw.box("Index",tick,.25,j%4==0 and 1.56 or .62,.21,"CBA3FF",presence*intensity,neon)
+-- Twelve independent spindles and a travelling pupil, in the local impact plane.
+local function aperture(draw,p,intensity)
+    local f=p.t*30
+    local s=p.radius
+    local fade=T.ease((f-540)/26)*(1-T.ease((f-808)/29))
+    local snap=sin(pi*T.unit((f-716)/19))^2
+    p.dark=fade*(.24+.16*T.ease((f-651)/62)-.21*snap)*intensity
+    p.power+=intensity*(snap*3.1+fade*.36)
+    p.flare+=intensity==1 and .18*snap or 0
+    if s<.018 or fade<.003 then return end
+    local hub=p.aperture
+    local function panel(name,axis,x,y,z,w,h,d,paint,lit,angle)
+        draw.box(name,axis*F(x*s,y*s,z*s)*A(0,0,angle or 0),w*s,h*s,d*s,paint,
+            fade*(lit and intensity or 1),lit and neon or Enum.Material.Metal)
     end
-    draw.box("Pupil",eye*F(0,0,-.55)*A(0,0,pi/4),3.24,3.24,.32,"050518",presence,metal)
-    draw.box("Cornea",eye*F(0,0,.43),.32+gravity*.21,2.43-.87*gravity,.4,"E7D7FF",presence*intensity,neon)
-    for side=-1,1,2 do
-        for j=1,5 do
-            local wing=eye*F(side*(4+j*1.24),-j*j*.17,1.25*j)
-                *A(.21*j,.16*side,side*(.33+.36*gravity-j*.169))
-            local height=(8.7-j*.61)*presence
-            draw.box("Mantle",wing,1.44,height,.85,"110C29",presence,metal)
-            draw.box("Inlay",wing*F(-side*.56,.42,.46),.067,height*.72,.094,
-                j%2==0 and "657FFF" or "D373FF",presence*intensity*.89,neon)
+    for j=0,11 do
+        local axis=hub*A(0,0,j*pi/6+p.drive)
+        local accent=j%3==0 and "FFBF51" or "61ECFF"
+        panel("Orbit",axis,0,4.35,0,4.74,9,.78,"10112C")
+        panel("Crown",axis,0,p.yoke+1.01,0,3.05,3.9,.71,"1C2142",false,.27)
+        panel("Lightpipe",axis,0,p.yoke+1.55,.47,.41,3.27,.14,accent,true,-.16)
+        local leaf=axis*F(0,7.35*s,(1.34+.09*(j%2))*s)*A(0,0,p.wing)
+        panel("Leaf",leaf,0,-1.06,0,2.77,4.64,.27,j%2==0 and "36265F" or "233266")
+        panel("Knife",leaf,.88,-3.69,.13,1.42,3.17,.2,"273D66",false,.72)
+        panel("Filament",leaf,.87,-4.06,.29,.15,3.03,.076,accent,true,1.02)
+        panel("Hinge",leaf,0,0,.33,.79,.79,.18,"EB9951",false,pi/4)
+        panel("Pin",leaf,0,0,.49,.33,.33,.17,"FFF0A3",true)
+    end
+    local pupil=hub*F(p.pupil*s)
+    for j,color in ipairs({"73F9FF","235BBF","0A0924","B765FF","08071D"}) do
+        local w=({4.76,4.27,3.18,1.98,1.61})[j]*p.irisScale
+        for n=0,1 do
+            panel("Optic",pupil,0,0,j*.079,w*.92,w*.92,.082,color,j==1 or j==4,n*pi/4)
         end
     end
-    local beam=T.ease((u-.615)/.115)*(1-T.ease((u-.751)/.082))
-    -- Keep the filament behind the stock even during the spin.
-    local focus=center-V(0,0,1.34)
-    for j=1,3 do
-        draw.line("Eclipse",lens,focus,beam*(1.12-.33*j),
-            ({"7B28FF","63C8FF","FFF7FF"})[j],beam*intensity*(.13+.26*j),neon)
-    end
-    -- Kepler-like acceleration. Each ring genuinely crosses the depth plane.
-    -- The near arc breaks where it would obscure the subject.
-    for side=-1,1,2 do
-        local r=(6.92+.83*side)*(1-.55*gravity+.47*flash)
-        local orbit=F(center-V(0,0,.45))*A(.19*side+.14*sin(t*2),0,side*(.35+.19*pull))
-        local function point(j)
-            local a=j*pi/14+side*(.53*t+3.83*pull+1.92*strike)
-            return orbit:PointToWorldSpace(V(r*cos(a),0,r*sin(a)))
-        end
-        for j=1,28 do
-            local a,b=point(j),point(j+.89)
-            local mid=(a+b)*.5
-            local clearance=T.ease((math.abs(mid.X-center.X)-p.size3*2.35)/1.21)
-            local opacity=rise*(mid.Z>center.Z and clearance or 1)*(.78-.49*settle)
-            local color=side==1 and "63E8FF" or "DC86FF"
-            if mid.Y>.15 then
-                draw.line("Orbit",a,b,.054+.036*flash,color,opacity*intensity,neon)
-                if j%4==0 then
-                    local gem=F(mid)*A(t*2+j,-t*3,.56+j)
-                    draw.box("Satellite",gem,.43,.84,.43,color,opacity,metal)
-                    draw.box("Ice",gem*A(0,.64,0),.24,1.15,.24,"EEF3FF",opacity*intensity,neon)
-                end
-            end
+    panel("Catchlight",pupil,-.77*p.irisScale,1.03*p.irisScale,.52,.48*p.irisScale,.48*p.irisScale,.1,"FAFFFF",true)
+    -- Floor fragments rise, collapse into the pupil, then break out in two banks.
+    for j=1,24 do
+        local t=T.ease((f-569-j*2)/94)
+        local pull=T.ease((f-674-j%8)/41)
+        local scatter=T.ease((f-718)/43)
+        local a=j*2.39996+p.drive*1.63
+        local x=(j%2==0 and 1 or -1)*(5+j%6)
+        local q=V(x,.1,-j%4):Lerp(V(8*cos(a),9+6*sin(a),-4+2*sin(2*a)),t)
+        q=q:Lerp(pupil.Position,pull):Lerp(V(1.63*x,.24+j%7,-6+4*cos(a)),scatter)
+        local w=(.125+.043*(j%5))*(1-.76*pull+.9*scatter)
+        draw.box("SilverShard",F(q)*A(a,2*a,j),w,w*1.75,w*.64,j%2==0 and "BC93FF" or "70CFFF",
+            fade*intensity*t,neon)
+        if scatter>0 then
+            draw.line("Refraction",q,q:Lerp(pupil.Position,.19*(1-scatter)),.046,"8CEFFF",fade*(1-scatter)*intensity,neon)
         end
     end
-    -- Curved ground spokes and a receding wave produce lensing without
-    -- deforming the shared floor or sampling the player's screen.
-    for i=1,10 do
-        local function bend(j)
-            local r=1+j*1.57+flash*2.46
-            local a=i*pi/5+gravity*5.36/(.4+r*.42)+t*.29
-            return V(r*cos(a),.105+gravity*3.47/(.18+r),r*sin(a))
-        end
-        for j=1,4 do
-            draw.line("Lensing",bend(j),bend(j+1),.061,"986BFF",presence*intensity*.61,neon)
-        end
-        local base=bend(4)
-        local rail=F(base)*A(0,t+i,.16*cos(i+t))
-        local height=(4+2.2*(i%4))*rise*(1-.82*settle)
-        local alpha=(base.Z<0 or math.abs(base.X)>4.95) and rise or 0
-        draw.box("Aurora",rail*F(0,height*.5,0),.11,height,.14,i%2==0 and "7091FF" or "E95EFF",
-            alpha*intensity*(.34+.44*flash-.28*settle),neon)
-    end
-    local blast=T.unit((t-1.87)/.566)
-    draw.ring("Aftershock",F(0,.089,0),.6+12.6*(1-(1-blast)^3),.17,"CD9FFF",
-        sin(pi*blast^.58)*intensity,32,.951)
 end
 
 return function(draw,p,options)
@@ -280,7 +240,7 @@ return function(draw,p,options)
     local intensity=options.flash and 1 or .42
     p.power=.42+p.light*1.76
     p.dark=0
-    if i==6 then observatory(draw,p,intensity) end
+    if i==6 then aperture(draw,p,intensity) end
     if i==5 then solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end
     if i==4 then foundry(draw,p,intensity) end
     if i==3 then spectrum(draw,p,intensity) end

@@ -58,6 +58,25 @@ T.locks={.12,.34,.56,.91}
 T.beats={0,.18,.25,.91,.84,1.87}
 function T.timeline(item)
     local n=#item.dice
+    -- Only a server-earned Black Galactic print runs the approved 30 fps take.
+    if item.tier==6 then
+        local optical=T.timeline({tier=5,dice=item.dice})
+        local last=190/30
+        local marks={{0,0},{49/30,.42},{58/30,T.release},{72/30,.92},{87/30,T.catch},
+            {94/30,1.46},{129/30,T.shutter},{142/30,T.roll},{last,optical.last},
+            {211/30,optical.beam},{244/30,optical.hit},{274/30,optical.film},
+            {284/30,optical.transfer},{300/30,optical.printAt},{323/30,optical.base}}
+        local function motion(t)
+            for i=2,#marks do
+                local a,b=marks[i-1],marks[i]
+                if t<=b[1] then return a[2]+(b[2]-a[2])*T.unit((t-a[1])/(b[1]-a[1])) end
+            end
+            return optical.base+t-323/30
+        end
+        return {silver=true,optical=optical,motion=motion,last=last,beam=211/30,hit=244/30,
+            film=274/30,transfer=284/30,printAt=300/30,base=323/30,
+            start={323/30,323/30,382/30,423/30,490/30,540/30},reveal=844/30,finish=844/30+T.readout}
+    end
     local last=T.firstStop+(n-1)*T.stagger
     local beam=last+T.orbit
     local hit=beam+T.flight
@@ -77,7 +96,9 @@ end
 function T.phase(clock,t)
     if t<clock.base then return 1,0 end
     for i=#clock.start,2,-1 do
-        if t>=clock.start[i] then return i,T.unit((t-clock.start[i])/T.durations[i]) end
+        if t>=clock.start[i] then
+            return i,T.unit((t-clock.start[i])/((clock.start[i+1] or clock.reveal)-clock.start[i]))
+        end
     end
     return 1,1
 end
@@ -89,6 +110,10 @@ function T.dial(exposure,i,u)
     local first=exposure.steps[i-1].oneIn
     -- Continuous travel, with the highest velocity near each practical impact.
     local peak=T.beats[i]/T.durations[i]
+    if #exposure.steps==6 then
+        if i==2 then peak=(371-323)/(382-323) end
+        if i==6 then peak=(718-540)/(844-540) end
+    end
     -- Keep the whole pulse inside the interval even for the late fourth lock.
     local radius=math.min(.24,peak,1-peak)
     local f=.38*u+.62*T.ease((u-peak+radius)/(2*radius))

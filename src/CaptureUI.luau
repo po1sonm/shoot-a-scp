@@ -83,7 +83,8 @@ return function(screen,K,C,item,clock,options,play,skip)
     return function(t,fx)
         local bounds=root.AbsoluteSize
         scale.Scale=math.clamp(math.min(bounds.Y/897,bounds.X/984),.2,2.3)
-        local diceFade=T.ease((t-T.roll+.09)/.22)*(1-T.ease((t-clock.last-.42)/.26))
+        local optical=clock.motion and clock.motion(t) or t
+        local diceFade=T.ease((optical-T.roll+.09)/.22)*(1-T.ease((optical-(clock.optical or clock).last-.42)/.26))
         local show=t-clock.reveal
         if quality then quality(show,bounds,scale.Scale) end
         local stage,phase=T.phase(clock,t)

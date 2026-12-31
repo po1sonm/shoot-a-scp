@@ -19,10 +19,10 @@ for _,camera in C.cameras do
         assert(T.release<T.catch and T.catch<T.shutter and T.shutter<T.roll)
         assert(T.roll<clock.last and clock.last<clock.beam and clock.beam<clock.hit)
         near(clock.film-clock.hit,1)
-        near(clock.last,T.firstStop+(n-1)*T.stagger)
+        near(clock.last,tier==6 and 190/30 or T.firstStop+(n-1)*T.stagger)
         assert(clock.film<clock.transfer and clock.transfer<clock.reveal and clock.reveal<clock.finish)
         near(clock.finish-clock.reveal,2.07)
-        near(clock.base,7.24+(n-1)*T.stagger)
+        near(clock.base,tier==6 and 323/30 or 7.24+(n-1)*T.stagger)
         for kind,species in C.species do
             local e=C.exposure({kind=kind,tier=tier,dice=dice})
             assert(e.weight==C.spawnWeights[species.zone][(kind-1)%8+1])

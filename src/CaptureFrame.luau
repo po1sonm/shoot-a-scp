@@ -76,7 +76,7 @@ local function rails(parent,max)
             local melt=T.ease((coat-.82)/.18)
             local heat=math.max(0,sin(pi*coat))
             local void=stage==6 and T.ease((u-.23-.039*i)/.283) or 0
-            local impact=stage==6 and sin(pi*T.unit((u-.70)/.18))^2 or 0
+            local impact=stage==6 and sin(pi*T.unit((u-.56)/.094))^2 or 0
             local function color(j)
                 local alloy=H(steel[j]):Lerp(H(gold[j]),melt):Lerp(H("FFF9CB"),.17*heat)
                 return alloy:Lerp(H(cosmic[j]),void):Lerp(H(j%2==0 and "FF80F8" or "ADFFFF"),impact*.64)
@@ -192,7 +192,7 @@ end
 function Frame.paper(draw,p)
     local s,cf=p.size3,p.cf
     local appear=T.ease((p.fold-.11)/.66)
-    local dev=T.ease(p.drop)
+    local dev=p.aperture and p.drop or T.ease(p.drop)
     local function plate(name,x,y,z,w,h,d,c,alpha,angle)
         draw.box(name,cf*F(x*s,y*s,z*s)*(angle or CFrame.identity),
             w*s,h*s,d*s,c,appear*alpha,nil,name=="Stock")

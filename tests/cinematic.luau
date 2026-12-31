@@ -72,13 +72,24 @@ for tier=1,6 do
     local landed=draw(clock.printAt)
     assert(landed.gap==0 and draw(clock.printAt+.15).gap>.18)
     for i=2,tier do
-        for j=0,30 do draw(clock.start[i]+T.durations[i]*j/30) end
+        for j=0,30 do draw(clock.start[i]+((clock.start[i+1] or clock.reveal)-clock.start[i])*j/30) end
     end
     assert((seen.Octave==true)==(tier>=2))
     assert((seen.Prism==true)==(tier>=3))
     assert((seen.Press==true)==(tier>=4))
     assert((seen.SunBlade==true)==(tier>=5))
     assert((seen.Orbit==true)==(tier>=6))
+    if tier==6 then
+        local close=draw(714/30)
+        local wide=draw(741/30)
+        assert(close.irisScale<.12 and wide.irisScale>1 and wide.radius>1)
+        assert(wide.size3>close.size3*1.7 and wide.dark>0)
+        assert(seen.Leaf and seen.Pin and seen.Optic and seen.SilverShard)
+        assert(draw(clock.reveal).dark==0)
+        for _,k in {"last","beam","hit","film","transfer","printAt","base"} do
+            assert(math.abs(clock.motion(clock[k])-clock.optical[k])<.0001)
+        end
+    end
     local final=draw(clock.reveal+.16)
     assert((still.cf.Position-final.cf.Position).Magnitude<.001)
     assert(math.abs(still.size3-final.size3)<.001 and still.title==final.title)

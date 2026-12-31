@@ -209,7 +209,8 @@ local function optics(rig,subject,center,span,clock,options,surface)
     end
 end
 
-return function(session,character,cam,item,impact,index,clock,options,entry,play,C)
+return function(session,character,cam,item,impact,index,timeline,options,entry,play,C)
+    local clock=timeline.optical or timeline
     local torso=character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
     local rig=Instance.new("Folder")
     rig.Name="LocalExposure"
@@ -346,7 +347,7 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
     local expose=optics(rig,subject,center,span,clock,options,base)
     local drawWorld=Frame.new(rig)
     drawWorld.base=base
-    local stagePose=Stages(clock,options,play)
+    local stagePose=Stages(timeline,options,play)
     local dice=Dice(rig,item,clock,play,C,cam)
     local grade=Instance.new("ColorCorrectionEffect")
     grade.Name="LocalPrintExposure"
@@ -393,7 +394,8 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
             end
         end
     end
-    local function draw(t)
+    local function draw(realTime)
+        local t=timeline.motion and timeline.motion(realTime) or realTime
         local strike=T.unit((t-T.shutter)/.18)
         local beat=math.max(0,t-clock.hit)
         local recoil=math.sin(beat*18.6)*math.exp(-beat*6.2)*(1-T.ease(beat/.43))
@@ -466,7 +468,7 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
         fov+=8.2*T.ease((beat-.04)/.40)*(1-T.ease((beat-.63)/.42))
         if options.shake then fov-=2.2*recoil end
         -- A brief optical push behind the print. No server camera state changes.
-        if options.shake and clock.start[2] then
+        if options.shake and not timeline.silver and clock.start[2] then
             local dt=t-clock.start[2]-T.beats[2]
             if dt>=0 and dt<.31 then
                 local tap=math.exp(-14*dt)*math.sin(dt*44)*(1-T.ease(dt/.31))
@@ -479,9 +481,9 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
             view=entry.cf:Lerp(view,intro)
             fov=entry.fov+(fov-entry.fov)*intro
         end
-        local stage,phase=T.phase(clock,t)
-        local p=stagePose(t,stage,phase,aspect)
-        p.clock=clock
+        local stage,phase=T.phase(timeline,realTime)
+        local p=stagePose(realTime,stage,phase,aspect)
+        p.clock=timeline
         local diceShade=T.ease((t-T.roll+.06)/.22)*(1-T.ease((t-clock.last-.34)/.29))
         grade.Brightness=-.16*diceShade+(options.flash and t>=T.shutter and .55*(1-strike)^2 or 0)
         if t>=clock.film then
@@ -510,7 +512,7 @@ return function(session,character,cam,item,impact,index,clock,options,entry,play
             lamp.CFrame=base*p.cf*CF(.7,.74,2.1)
         end
         -- Ease back to the player's original view during the optional readout.
-        local home=T.ease((t-clock.finish+.48)/.45)
+        local home=T.ease((realTime-timeline.finish+.48)/.45)
         if home>0 then
             grade.Brightness*=1-home
             grade.TintColor=grade.TintColor:Lerp(H("FFFFFF"),home)

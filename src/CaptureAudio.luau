@@ -1,5 +1,15 @@
 -- Owner import: cinema/Exposure.wav, a single bank. Times are source seconds.
-local Audio={assetId=0}
+local Audio={assetId=0,silverId=0}
+-- Optional owner-authorized stereo master. Never wait for the CDN in the render loop.
+function Audio.silver(parent)
+    if Audio.silverId<=0 then return end
+    local sound=Instance.new("Sound")
+    sound.Name="SilverPrint"
+    sound.SoundId="rbxassetid://"..Audio.silverId
+    sound.Volume=.68
+    sound.Parent=parent
+    return sound
+end
 local bank={
     -- offset, duration, level, local fallback, fallback pitch
     turn={.10,.71,.29,"air",1.56}, catch={1,.17,.22,"tap",.91},

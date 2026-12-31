@@ -69,7 +69,10 @@ return function(gui,K,C)
                 actions:UnbindAction("ExposurePose")
             end
             session:add(releaseMovement)
+            local master=clock.silver and options.sound and Audio.silver(screen)
+            local synced=false
             local function play(name,gain,pitch)
+                if synced then return end
                 if options.sound then Audio.play(screen,name,gain,pitch) end
             end
             local function close() session:close() end
@@ -98,12 +101,27 @@ return function(gui,K,C)
             local cues={{T.release-.09,"turn"},{T.catch,"catch"},{T.shutter,"shutter"},
                 {T.roll,"spin"},{clock.beam-.51,"charge"},{clock.beam,"beam"},{clock.hit,"hit"},{clock.film,"fold"},
                 {clock.printAt,"paper"}}
+            if clock.silver then
+                cues[1][1],cues[2][1],cues[3][1],cues[4][1]=49/30,87/30,129/30,142/30
+            end
             local nextCue=1
             local function frame(dt)
                 if active~=session then return end
                 t=t+dt
                 if t>=clock.finish or not gui.Enabled or not screen.Parent or character~=player.Character
                     or character:FindFirstChild("HeldSCP") then close() return end
+                if master and t<clock.reveal and master.IsLoaded and t<master.TimeLength then
+                    if not synced then
+                        for _,child in ipairs(screen:GetChildren()) do
+                            if child:IsA("Sound") and child~=master then child:Stop() end
+                        end
+                        master.TimePosition=t
+                        master:Play()
+                        synced=true
+                    elseif math.abs(master.TimePosition-t)>.14 then
+                        master.TimePosition=t
+                    end
+                end
                 while cues[nextCue] and t>=cues[nextCue][1] do
                     local cue=cues[nextCue]
                     if t-cue[1]<.13 then play(cue[2]) end
