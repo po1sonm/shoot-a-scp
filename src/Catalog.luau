@@ -60,8 +60,8 @@ C.spawnWeights={
     {4700,2900,1450,560,235,100,40,15},
 }
 -- Collection and admin zone IDs remain unchanged. Physical sectors may share a pool.
-C.sectors={C.zones[1],C.zones[2],{"Биолаборатория",459,"CADDE9",haze=.33,pool=2}}
-C.optics.zones[3]=C.optics.zones[2]
+C.sectors={C.zones[1],C.zones[2],{"Биолаборатория",459,"CADDE9",haze=.33,pool=2},{"Карантин",675,"D6AB65",haze=.33,pool=2}}
+for id=3,#C.sectors do C.optics.zones[id]=C.optics.zones[C.sectors[id].pool] end
 local pools={}
 local function addWeight(pool,id,weight)
     assert(weight>0 and weight%1==0)
@@ -77,7 +77,7 @@ for id,s in ipairs(C.species) do
     local weight=if row then assert(row[#pool+1]) else math.max(1,math.round(10000*math.exp(-s.rarity*2.7/zone)))
     addWeight(pool,id,weight)
 end
-pools[3]=pools[C.sectors[3].pool]
+for id=3,#C.sectors do pools[id]=pools[C.sectors[id].pool] end
 -- Derived once per event. The integer total normalizes the entire distribution.
 function C.eventPool(zone,percent)
     local pool={total=0}
@@ -128,7 +128,7 @@ end
 local last=C.skill[#C.skill]
 local step=last[1]-C.skill[#C.skill-1][1]
 local extensions={}
-for i=1,4 do extensions[i]={last[1]+step*i,C.sectors[3][2]+54*(i-1)} end
+for i=1,4*(#C.sectors-2) do extensions[i]={last[1]+step*i,C.sectors[3][2]+54*(i-1)} end
 local function extra(p) return math.clamp(math.floor((p.xp-last[1])/step),0,#extensions) end
 function C.range(p)
     local ext=extensions[extra(p)]
@@ -150,7 +150,7 @@ end
 function C.comfort(p,zone)
     local band=C.optics.zones[zone]
     local lens=C.optics.lens[p.cam] or 0
-    local accessible=math.clamp((math.min(C.range(p),zone==3 and 3*C.length or last[2])-C.sectors[zone][2])/C.length,0,1)
+    local accessible=math.clamp((math.min(C.range(p),zone>=3 and zone*C.length or last[2])-C.sectors[zone][2])/C.length,0,1)
     return band[1]+lens*C.optics.lensNear,band[2]+lens+accessible*C.optics.rangeGrowth,band
 end
 function C.recover(start,lost,now)

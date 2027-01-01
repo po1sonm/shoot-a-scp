@@ -16,7 +16,7 @@ local transit=patrol:WaitForChild("Transit")
 local Evasion=require(game.ReplicatedStorage:WaitForChild("Evasion"))
 local bays=doors
 for _,b in doors do b.single=true end
-for _,name in {"SectorTwo","SectorThree"} do
+for _,name in {"SectorTwo","SectorThree","SectorFour"} do
     local logistics=patrol.Landscape:WaitForChild(name,10)
     if not logistics then continue end
     for _,door in logistics:GetChildren() do

@@ -18,7 +18,7 @@ local s=map.ServerScriptService.Server.Source
 local geometry=luau.load(s:sub(assert(s:find("local function geometry",1,true)),assert(s:find("local function place(t",1,true))-1).."return geometry",
     {environment={Vector3=r.Vector3,CFrame=r.CFrame},injectGlobals=true})()
 local tested=0
-for i=0,11 do
+for i=0,15 do
     local depth=27+54*i
     for _,side in {-1,1} do
         local a,b=gates[side*depth],gates[-side*depth]

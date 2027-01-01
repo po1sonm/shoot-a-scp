@@ -7,7 +7,7 @@ local E=require("../src/Evasion")
 local gameNew=require("../src/Game")
 local V=rb.Vector2.new
 local function part(file,a,b)
-    local src=fs.readFile("src/"..file..".luau")
+    local src=fs.readFile("src/"..file..".luau"):gsub("\r","")
     local i=assert(src:find(a,1,true))
     return src:sub(i,assert(src:find(b,i,true))-1)
 end

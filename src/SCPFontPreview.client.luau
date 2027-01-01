@@ -192,9 +192,11 @@ end
 gui.DescendantAdded:Connect(function(o) task.defer(attach,o) end)
 for _,o in ipairs(gui:GetDescendants()) do attach(o) end
 task.spawn(function()
- local lab=workspace:WaitForChild("Patrol"):WaitForChild("Landscape"):WaitForChild("SectorThree")
+ for _,sectorName in {"SectorThree","SectorFour"} do
+ local lab=workspace:WaitForChild("Patrol"):WaitForChild("Landscape"):WaitForChild(sectorName)
  lab.DescendantAdded:Connect(function(o) if o:IsA("TextLabel") then task.defer(attach,o) end end)
  for _,o in lab:GetDescendants() do if o:IsA("TextLabel") then attach(o) end end
+ end
 end)
 local pens=workspace:WaitForChild("Patrol"):WaitForChild("Pens")
 local terminal=require(game.ReplicatedStorage:WaitForChild("CameraTerminal"))

@@ -9,7 +9,7 @@ local cash=p.cash
 local map=r.deserializePlace(fs.readFile("SCPPhoto_Cinematic.rbxl"))
 local w=map.Workspace.Patrol.Landscape
 local sector=w.SectorThree
-assert(#C.sectors==3 and #C.zones==2 and #C.skill==10 and #C.species==16)
+assert(#C.sectors==4 and #C.zones==2 and #C.skill==10 and #C.species==16)
 assert(serde.encode("json",C.eventPool(2,{}))==serde.encode("json",C.eventPool(3,{})))
 for i,d in {459,513,567,621} do
     local threshold=80000+41000*i
@@ -28,8 +28,8 @@ for i,d in {459,513,567,621} do
     assert(G.returnPet(7,item.id))
     assert(G.act(7,"stash",item.id,start+4))
 end
-assert(not C.nextRange(p) and not G.act(7,"collect",3,60))
-assert(w.End.CFrame.Z==-654 and not w.SectorTwo:FindFirstChild("EndFacing"))
+assert(C.nextRange(p)[2]==675 and not G.act(7,"collect",3,60))
+assert(w.End.CFrame.Z==-870 and not w.SectorTwo:FindFirstChild("EndFacing"))
 assert(sector.Foundation.Size==r.Vector3.new(96,sector.Foundation.Size.Y,216))
 local count,physical,vessels,garage=0,0,0,0
 for _,o in sector:GetDescendants() do
@@ -40,7 +40,7 @@ for _,o in sector:GetDescendants() do
         else assert(not o.CanQuery and not o.CanTouch,o.Name) end
         if o.Name=="Vessel" then vessels+=1 end
         if o.Name=="Head" then assert(math.abs(o.CFrame.Y+o.Size.Y/2-41.76)<.001) end
-        if not o:IsDescendantOf(sector.EndFacing) and not o:IsDescendantOf(sector.Deck)
+        if not o:IsDescendantOf(w.SectorFour.EndFacing) and not o:IsDescendantOf(sector.Deck)
             and not o:IsDescendantOf(sector.Portals) and o.Name~="Foundation" then
             local cf=o.CFrame
             local width=math.abs(cf.XVector.X)*o.Size.X+math.abs(cf.YVector.X)*o.Size.Y+math.abs(cf.ZVector.X)*o.Size.Z
@@ -69,6 +69,7 @@ if file then
         end
     end
     require("../sector-three-build")(land)
+    require("../sector-four-build")(land)
     assert(r.serializeModel({base.Workspace})==r.serializeModel({map.Workspace}),"unrelated workspace edits")
     for _,n in {"AdminCore","AdminService","Profiles","DailyRewards","Evasion","Sight","Staff"} do
         assert(map:FindFirstChild(n,true).Source==base:FindFirstChild(n,true).Source,n)
