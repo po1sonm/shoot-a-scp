@@ -1,5 +1,5 @@
 -- Carrying is independent of placement. Only the server chooses a point.
-return function(gui,K,C,send,anchor,profile,sight,menu,close)
+return function(gui,K,C,send,anchor,profile,sight,menu,close,stationExitHeld)
     local pl=game.Players.LocalPlayer
     local run=game:GetService("RunService")
     local world=workspace.Patrol
@@ -60,7 +60,7 @@ return function(gui,K,C,send,anchor,profile,sight,menu,close)
         end
         local v=p and C.carried(p)
         local held=char and char:FindFirstChild("HeldSCP")
-        game:GetService("ProximityPromptService").Enabled=not (held or menu() or sight.active or sight.busy)
+        game:GetService("ProximityPromptService").Enabled=not (held or menu() or sight.active or sight.busy or (stationExitHeld and stationExitHeld()))
         local visible=v and held and held:GetAttribute("Item")==v.id and not sight.busy and not menu() and root~=nil
         dock.Visible=visible==true
         if pending and (not visible or os.clock()-pending>2) then pending=nil end

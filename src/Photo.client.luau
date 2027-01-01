@@ -67,6 +67,28 @@ local function close()
     pl:SetAttribute("DailyWindow",false)
     cash.Visible=true hud(true)
 end
+-- Station menu shortcut: consume the closing press through release so it cannot
+-- reopen a nearby ProximityPrompt in the same keypress.
+local stationExitPages={['Камеры']=true,['Загон']=true,['Манекен']=true}
+local stationExitHeld=false
+local stationInput=game:GetService("UserInputService")
+local function stationExitKey(_,state)
+    if state==Enum.UserInputState.Begin then
+        if stationExitHeld then return Enum.ContextActionResult.Sink end
+        if not stationExitPages[page] or stationInput:GetFocusedTextBox() then
+            return Enum.ContextActionResult.Pass
+        end
+        stationExitHeld=true
+        close()
+        return Enum.ContextActionResult.Sink
+    end
+    if not stationExitHeld then return Enum.ContextActionResult.Pass end
+    if state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then stationExitHeld=false end
+    return Enum.ContextActionResult.Sink
+end
+game:GetService("ContextActionService"):BindActionAtPriority("CloseStationMenu",stationExitKey,false,3200,Enum.KeyCode.E)
+stationInput.WindowFocusReleased:Connect(function() stationExitHeld=false end)
+-- End station menu shortcut.
 local function progress(parent,x,y,w,h,f,txt)
     local track=box(parent,x,y,w,h,"343440","16131B",12)
     if f>0 then box(track,0,0,math.max(10,w*f),h,"FBFF71","6FEE12",12,false) end
@@ -92,7 +114,7 @@ local function shop()
     local themeWidth=live and terminal:width() or 1020
     local viewWidth=themeWidth-20
     if live then win=terminal:window(close,themeWidth)
-    else win=K.window(center,1020,594,"Магазин камер",false,close) end
+    else win=K.window(center,1020,594,"Магазин камер",false,close,true) end
     local window=win
     local scroll=Strip.new(#C.cameras,cameraOffset,viewWidth)
     local viewport=K.new(window,"Frame",10,95,viewWidth,410)
@@ -321,7 +343,7 @@ end
 local petList=require(R:WaitForChild("Pets"))(K,C,card,send,notice,function(name) open(name) end)
 local placement
 local function training()
-    win=K.window(center,566,478,"Манекен",false,close)
+    win=K.window(center,566,478,"Манекен",false,close,true)
     local a=box(win,16,99,212,358,"48BDFF","4634A4")
     label(a,6,9,200,40,"Уровень "..p.dummy,26)
     preview(a,A.dummy(p.dummy),4,56,204,240)
@@ -346,7 +368,7 @@ local function training()
 end
 local lowFirst=false
 local function garden()
-    win=K.window(center,856,621,"Мой загон",false,close)
+    win=K.window(center,856,621,"Мой загон",false,close,true)
     local m=C.pens[p.capacity]
     icon(win,"Pen",19,91,55)
     local rows,weak,best=C.penView(p,lowFirst)
@@ -412,7 +434,7 @@ local function chamber()
     end,24)
 end
 function open(name,offer)
-    if not p or sight.active or sight.busy then return end
+    if not p or sight.active or sight.busy or (stationExitHeld and stationExitPages[name]) then return end
     if name=="Камеры" and page==name and terminal.session then return end
     if terminal then terminal:stop() end
     if win then win:Destroy() win=nil end
@@ -512,7 +534,7 @@ task.spawn(function()
     require(R:WaitForChild("DrinkView"))(gui,hot,sight,function() return page end,notice)
 end)
 terminal=require(R:WaitForChild("CameraTerminal")).new(pl,close,sight.option)
-placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close)
+placement=require(R:WaitForChild("Carry"))(gui,K,C,send,anchor,function() return p end,sight,function() return page end,close,function() return stationExitHeld end)
 for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"sound","Звук"}}) do
     local key=setting[1]
     local function title(change)
