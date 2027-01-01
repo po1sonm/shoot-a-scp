@@ -1,5 +1,5 @@
 -- Owner import: cinema/Exposure.wav, a single bank. Times are source seconds.
-local Audio={assetId=0,silverId=0,goldId=0}
+local Audio={assetId=0,silverId=0,goldId=0,steelId=0}
 -- Optional owner-authorized stereo master. Never wait for the CDN in the render loop.
 function Audio.silver(parent)
     if Audio.silverId<=0 then return end
@@ -19,6 +19,16 @@ function Audio.gold(parent)
     sound.Volume=.76
     sound.Parent=parent
     return sound
+end
+-- Publish the stereo mix with experience permission before setting steelId.
+function Audio.steel(parent)
+    if Audio.steelId<=0 then return end
+    local master=Instance.new("Sound")
+    master.Name="ColdPress"
+    master.SoundId="rbxassetid://"..Audio.steelId
+    master.Volume=.74
+    master.Parent=parent
+    return master
 end
 local bank={
     -- offset, duration, level, local fallback, fallback pitch
@@ -40,6 +50,7 @@ local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_e
     click="volume_slider.ogg",tap="action_jump_land.mp3",roll="action_footsteps_plastic.mp3"}
 -- Separate from Exposure.wav. Never route a forge impact into the generic blast slot.
 local hardware={
+    shear={0,.43,.42,"tap",.58}, rivet={0,.26,.4,"click",1.24},
     detent={0,.18,.35,"click",1.33}, ratchet={0,.23,.22,"tap",1.91},
     land={0,.41,.41,"roll",.69}, chip={0,.14,.18,"click",2.01},
     suction={0,1.03,.22,"rise",.58}, drive={0,.46,.29,"roll",.61},
@@ -62,6 +73,9 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    shear={{"roll",.53,1.14,.36,.78,.08,6,-3,-5},{"air",.85,1.96,.28,.66,0,4,-3,1},
+        {"click",.17,1.66,.58,.68,0,0,1,1},{"tap",.57,.79,.32,.88,0,6,-2,-5}},
+    rivet={{"roll",.24,2.13,.91,.68,.01,-4,1,0},{"tap",.47,1.5,.4,.7,0,3,-2,-2}},
     detent={{"tap",.16,1.4,.75,.73,.01,2,1,-1},{"roll",.12,2.1,1.09,.46,0,0,-1,1}},
     ratchet={{"roll",.31,1.03,2.21,.71,.18,-6,1,1},{"air",.19,2.3,.8,.42,0,-2,-1,1}},
     land={{"tap",.44,.55,.31,.89,.06,7,0,-7},{"air",.27,.73,.38,.45,.03,4,0,-8}},

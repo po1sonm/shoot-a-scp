@@ -16,7 +16,7 @@ local function create(class,parent)
     return p
 end
 local modules={CaptureTiming=T}
-for _,id in {"GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do
+for _,id in {"MetallicFrame","GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do
     local env={Instance={new=create},script={Parent=modules},require=function(m)return m end}
     for _,k in {"Color3","Vector3","CFrame","Enum"} do env[k]=rb[k] end
     local text=fs.readFile("src/"..id..".luau")
@@ -61,7 +61,7 @@ local function make(tier,reduced)
     end
     return pose,c,events,C.exposure(item),play
 end
-local names={"","spring","spring epic","spring epic lock lock lock alloy",
+local names={"","spring","spring epic","spring epic lock lock lock ratchet detent suction rivet shear drive land chip detent",
     "spring epic lock lock lock detent forge ratchet cast detent detent land chip suction ratchet crown drive land iris chip detent","spring epic lock lock lock alloy forge crown void gravity eclipse"}
 for tier=1,6 do
     local pose,c,events=make(tier,true)
@@ -130,20 +130,43 @@ for n=0,259 do
     if n==190 then assert(p.titleScale<.01,"title over nameplate") end
 end
 print("PASS: SilverPrint handoff, five frame-accurate light/sound accents, macro clearance")
+local steelTake,press,markers=make(4)
+local accents={[41]="ratchet",[54]="detent",[57]="suction",[70]="rivet",[82]="shear",
+    [91]="drive",[112]="land",[122]="chip",[134]="detent"}
+for n=0,155 do
+    local p=steelTake(press.start[4]+n/30)
+    if accents[n] then
+        local cue=markers[#markers]
+        assert(cue[2]==accents[n] and math.abs((cue[1]-press.start[4])*30-n)<1e-5,"late marker at "..n)
+    end
+    if n==82 or n==112 then assert(p.flare>=.12 and p.gap==0) end
+    if n==96 then assert(p.gap>3 and p.size3>2.2) end
+    if n==155 then assert(p.dark==0 and p.gap==0 and p.title=="METALLIC FRAME") end
+    for _,part in ipairs(world) do
+        if part.Transparency<.985 and part.Material==rb.Enum.Material.Metal then
+            local cf,x=part.CFrame,part.Size
+            local ext=(math.abs(cf.RightVector.Y)*x.X+math.abs(cf.UpVector.Y)*x.Y+math.abs(cf.LookVector.Y)*x.Z)*.5
+            assert(cf.Y+.001>=ext,part.Name.." penetrates ground at "..n)
+        end
+    end
+end
+assert(seen.Fork and seen.Piston and seen.Spark and seen.Damask and seen.Wake)
+print("PASS: steel contact, aperture clearance, nine markers, launched and seated")
 if not args[1] then return end
 local text=fs.readFile("src/CaptureUI.luau")
 local display=compiler.load(text:sub(text:find("local function display",1,true),
     text:find("local function description",1,true)-1).."\nreturn display")()
+local steel=args[2]=="steel"
 local gold=args[2]=="gold"
-local pose,clock,events,odds,play=make(gold and 5 or 6)
+local pose,clock,events,odds,play=make(steel and 4 or gold and 5 or 6)
 local frames={}
 local tick,previous=-1,""
 local function transform(cf)
     return {cf:GetComponents()}
 end
 local pickup=math.round(T.gold.lead*30)
-for f=gold and -pickup or math.floor(clock.film*24),gold and math.round(T.gold.length*30)+20 or math.ceil(clock.finish*24)-1 do
-    local t=gold and math.max(clock.start[4],clock.start[5]+f/30) or f/24
+for f=steel and 0 or gold and -pickup or math.floor(clock.film*24),steel and math.round(T.steel.length*30)+20 or gold and math.round(T.gold.length*30)+20 or math.ceil(clock.finish*24)-1 do
+    local t=steel and clock.start[4]+f/30 or gold and math.max(clock.start[4],clock.start[5]+f/30) or f/24
     local p=pose(t)
     local rolling=p.stage>1 and t<clock.reveal
     local s=display(T.dial(odds,p.stage,p.u),rolling)

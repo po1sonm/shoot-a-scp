@@ -1,6 +1,9 @@
 # SCP Photo · Кинематограф захвата
 
-[[Start]] · [[GoldenFrame|Golden Frame · просмотр пятой ступени]] · [[Exposure|Первая версия]] · [[Economy]] · [[Server]] · [[QA]]
+[[Start]] · [[MetallicFrame|Metallic Frame · четвёртая ступень на согласовании]] · [[GoldenFrame|Golden Frame · просмотр пятой ступени]] · [[Exposure|Первая версия]] · [[Economy]] · [[Server]] · [[QA]]
+
+> [!example] 1 января 2027 · отдельная ветка
+> [[MetallicFrame|Холодный пресс]] доступен для просмотра в `feature/maxon-metallic-frame`. Новый финал включается только для максимальной грани 4 на d6. Старая таблица d1000 ниже описывает предыдущую версию. [Ролик со звуком](../cinema/MetallicFrame/MetallicFrame.mp4) · [Сцена](../cinema/MetallicFrame/ColdPress.blend).
 
 > [!info] Текущая версия
 > [[#Физический отпечаток после main e1754ab · 30 декабря 2026|Шесть физических ступеней]] · [[#Сборка с мастерством фото и свободным загоном|Совместимость с main]]. [SCPPhoto_Cinematic.rbxl](../SCPPhoto_Cinematic.rbxl) · [Blender-превью](../cinema/Exposure.mp4). Первые разделы сохраняют историю хронометража и звука. Описания экранного снимка и старые результаты сборки относятся к архивным версиям.

@@ -1,6 +1,7 @@
 -- Temporary, client-only camera choreography. Never move the live server target.
 local R=game:GetService("ReplicatedStorage")
 local Models=require(R.Models)
+local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(R.CaptureTiming)
 local Frame=require(R.CaptureFrame)
@@ -369,6 +370,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     local expose=optics(rig,subject,center,span,clock,options,base)
     local drawWorld=Frame.new(rig)
     drawWorld.base=base
+    local coolant=timeline.steel and Steel.emitters(rig,base,options)
     local foundry=timeline.gold and Gold.emitters(rig,base,options)
     local stagePose=Stages(timeline,options,play)
     local dice=Dice(rig,item,clock,play,C,cam)
@@ -382,7 +384,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     fill.Brightness=0
     fill.Range=13
     local secondary
-    if timeline.gold and options.flash then
+    if (timeline.gold or timeline.steel) and options.flash then
         secondary=Instance.new("PointLight",strip(rig,"FFFFFF"))
         secondary.Range=22
         secondary.Brightness=0
@@ -535,6 +537,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             drawWorld.base=base
             Frame.paper(drawWorld,p)
             Space(drawWorld,p,options)
+            if coolant and stage==4 then coolant(p) end
             if foundry and stage==5 then foundry(p) end
             drawWorld.finish(p)
             develop(p)
@@ -543,7 +546,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
                 -- Keep the SilverPrint take through the iris sequence.
                 -- Match the portrait only on the final approach to the readout.
                 local lock=if timeline.silver then T.ease((realTime-timeline.reveal+.6)/.6) else T.ease(p.drop)
-                if timeline.gold then lock*=1-T.ease((realTime-timeline.start[4])/.71)*(1-T.ease((realTime-timeline.reveal+.73)/.73)) end
+                if timeline.gold or timeline.steel then lock*=1-T.ease((realTime-timeline.start[4])/.71)*(1-T.ease((realTime-timeline.reveal+.73)/.73)) end
                 shot=shot:Lerp(base*p.cf*CF(reptile.print.eye*p.size3),lock)
                 p.fov+=(39-p.fov)*lock
             end
@@ -564,6 +567,11 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             fill.Range=10+4*p.size3
             fill.Brightness=blend*(options.flash and p.power or math.min(.42,p.power))
             lamp.CFrame=base*p.cf*CF(.7,.74,2.1)
+            if secondary and timeline.steel and stage==4 then
+                secondary.Parent.CFrame=base*CF(0,.92+p.gap*.7,-1.34)
+                secondary.Color=p.spill
+                secondary.Brightness=math.max(0,p.power-.42)*1.48
+            end
             if secondary and stage==5 then
                 local f=p.age*30
                 local sweep=T.ease((f-119)/26)

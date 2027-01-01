@@ -1,5 +1,11 @@
 # Максон · эффекты и звук событий
 
+## Metallic Frame · 1 января 2027 · на согласовании
+
+- `feature/maxon-metallic-frame` от `6fb6103`. Сделан только третий постановочный ролик, итоговый металл для четвёртой ступени. Общие рейки и проводка камеры из SilverPrint и GoldenFrame переходят в двусторонний пресс, выброс пара, подъём и тяжёлую посадку. Остальные результаты сохраняют прежние переходы.
+- [MetallicFrame.mp4](../../cinema/MetallicFrame/MetallicFrame.mp4) · [ColdPress.blend](../../cinema/MetallicFrame/ColdPress.blend) · [ColdPress.wav](../../cinema/MetallicFrame/ColdPress.wav) · [Rime.flipbook.png](../../cinema/MetallicFrame/Rime.flipbook.png) · [Монтаж и подключение](../../Obsidian/MetallicFrame.md). Сцену открывать вместе с WAV и PNG. Готовый звук есть в ролике. Для Roblox нужны разрешённые ID мастера и атласа, до их подключения работают запасные эффекты.
+- Проверены рендер, звук после кодирования, самостоятельное открытие сцены, переходы, шансы, пропуск, камера, очистка и сборка с сохранением карты. В исходном плейсе одна запись AdminCore отстаёт от исходника. Права не менял. Studio, Player, замеры FPS и мультиклиенты не запускал. Слияние ждёт одобрения.
+
 ## Golden Frame · 31 декабря 2026 · одобрено для main
 
 - Ветка `feature/maxon-golden-frame`, вторая редакция после `1b945e4`. Для конечного золота подхвачены кадры 423–493 предыдущего монтажа, движение снимка и оптики, звук защёлок. Два разных по масштабу удара, посадка, наезд, механический объектив и финальная выдержка. [GoldenFrame.mp4](../../cinema/GoldenFrame/GoldenFrame.mp4) · [Goldstrike.wav](../../cinema/GoldenFrame/Goldstrike.wav) · [тайминг и подключение](../../Obsidian/GoldenFrame.md).

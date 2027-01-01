@@ -49,10 +49,10 @@ local function read(k)
     return compiler.load(fs.readFile("src/"..k..".luau"),{environment=env,injectGlobals=true})()
 end
 r.CaptureTiming=read("CaptureTiming")
-for _,k in {"GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do r[k]=read(k) end
+for _,k in {"MetallicFrame","GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do r[k]=read(k) end
 r.CaptureDice=function()return function()end end
 local rig=read("CaptureRig")
-for _,tier in {5,6} do
+for _,tier in {4,5,6} do
 for _,wide in {1920,2560} do
     useTile=wide==1920
     for _,skip in {false,true} do
@@ -62,8 +62,9 @@ for _,wide in {1920,2560} do
         local item={dice={tier},tier=tier,size=1,kind=1}
         local c=r.CaptureTiming.timeline(item)
         local tick,object=rig(session,actor,camera,item,F(4,4,-75),1,c,{flash=not skip,shake=not skip},nil,function()end,{})
+        local take=c.start[5] or c.start[4]
         if skip then tick(0) tick(c.reveal+.16) else
-            for _,t in {0,.54,.92,1.3,1.5,c.last,c.beam-.15,c.beam,c.beam+.12,c.hit-.2,c.hit,c.hit+.079,c.hit+.49,c.film,c.film+.31,c.transfer-.03,c.transfer,c.start[2]+.268,c.start[5],c.start[5]+.85,c.start[5]+1.91,c.start[5]+3.82,c.reveal,c.finish-.01} do
+            for _,t in {0,.54,.92,1.3,1.5,c.last,c.beam-.15,c.beam,c.beam+.12,c.hit-.2,c.hit,c.hit+.079,c.hit+.49,c.film,c.film+.31,c.transfer-.03,c.transfer,c.start[2]+.268,take,take+.85,take+1.91,take+82/30,take+112/30,take+3.82,c.reveal,c.finish-.01} do
                 tick(t)
                 assert(camera.FieldOfView>25 and camera.FieldOfView<100 and camera.CFrame.Position.Magnitude<200)
 
@@ -85,4 +86,4 @@ for _,wide in {1920,2560} do
     end
 end
 end
-print("PASS: mocked gold/silver optical rigs, tiled floor, bounds fallback, three contact shadows, skip and restored camera (offline, no Roblox client)")
+print("PASS: mocked metal/gold/silver optical rigs, tiled floor, bounds fallback, three contact shadows, skip and restored camera (offline, no Roblox client)")

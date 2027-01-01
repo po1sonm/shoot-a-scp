@@ -1,4 +1,5 @@
 -- All coordinates are in the contact plane, Y is the surface normal.
+local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
 local V,F,H,A=Vector3.new,CFrame.new,Color3.fromHex,CFrame.Angles
@@ -246,6 +247,13 @@ return function(draw,p,options)
         if p.clock.gold then Gold.draw(draw,p,options) else solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end
     end
     if i==4 then
+        if p.clock.steel then
+            local pickup={cf=p.cf,size3=p.size3,stage=4,u=p.railPhase,age=p.railPhase*T.durations[4]}
+            if p.age*30<67 then foundry(draw,pickup,intensity) end
+            Gold.catches(draw,pickup,intensity)
+            Steel.draw(draw,p,options)
+            return
+        end
         foundry(draw,p,intensity)
         if p.clock.gold then Gold.catches(draw,p,intensity) end
     end

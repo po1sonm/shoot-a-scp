@@ -1,4 +1,5 @@
 -- Absolute-time motion shared by the client and the Blender bake.
+local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
 local H,F,A,V=Color3.fromHex,CFrame.new,CFrame.Angles,Vector3.new
@@ -268,6 +269,8 @@ local function silver(p,t,asp,shake)
 end
 local sizes={1,1.14,1.31,1.4,1.53,1.76}
 local function transform(t,clock,p,i,u,asp,shake)
+    local phase=u
+    if clock.steel and i==4 then u=T.unit((t-clock.start[4])/T.gold.lead) end
     local f=T.ease((t-clock.film)/T.collapse)
     local drop=T.unit((t-clock.transfer)/T.develop)
     local rock=T.unit((t-clock.printAt)/T.wobble)
@@ -321,7 +324,21 @@ local function transform(t,clock,p,i,u,asp,shake)
     local eye=aim+V(sin(angle)*range,step*(1.17+1.6*(1-drop))+(p.crane or 0),cos(angle)*range)
     p.camera=CFrame.lookAt(eye,aim)*A(0,0,(p.bank or 0)+.025*settle)
     p.fov=fov
-    if clock.gold and i==4 then
+    if clock.steel and i==4 then
+        local frame=p.age*30
+        local feed=T.unit(frame/67)
+        p.railPhase=feed -- rail extrusion uses the same 67 frames as the GoldenFrame pickup
+        if frame<49 then
+            local hand=silver({stage=4,u=feed},(423+frame)/30,asp,shake)
+            Gold.match(p,hand,T.ease(feed/.32))
+            -- Clearance for the incoming bottom rail while it's edge-on.
+            local lip=.32*math.sin(pi*T.unit((frame-23)/9))^2
+            p.cf+=V(0,lip,0)
+            p.gap+=lip
+        end
+        if frame>34 then Steel.pose(p,asp,shake,Gold.match) end
+        p.u=phase
+    elseif clock.gold and i==4 then
         -- Preserve the incoming Epic pose, then join the authored SilverPrint dolly.
         p.age=u*T.durations[4]
         local hand=silver({stage=4,u=u},(423+67*u)/30,asp,shake)
@@ -344,7 +361,16 @@ return function(clock,options,play)
             age=u*T.durations[stage]
             if stage==2 then age=t-371/30+T.beats[2] end
         end
-        if clock.gold and stage==4 then age=u*T.durations[4] end
+        local phase=u
+        if clock.steel and stage==4 then
+            u=T.unit(age*30/67)
+            while Steel.cues[nextAccent] and age*30+.00001>=Steel.cues[nextAccent][1] do
+                local cue=Steel.cues[nextAccent]
+                if age*30-cue[1]<3 then play(cue[2],cue[3],cue[4]) end
+                nextAccent+=1
+            end
+        end
+        if (clock.gold or clock.steel) and stage==4 then age=u*T.durations[4] end
         local peak=T.beats[stage]
         if clock.silver and stage==6 then peak=(718-540)/(844-540)*T.durations[6] end
         if clock.gold and stage==5 then peak=T.gold.stamp end
@@ -492,7 +518,7 @@ return function(clock,options,play)
         end
         if sounded<stage and since>=0 then
             sounded=stage
-            if since<.13 then play(clock.gold and stage==4 and "detent" or rank[4]) end
+            if since<.13 then play((clock.gold or clock.steel) and stage==4 and "detent" or rank[4]) end
         end
         result.title=since>=0 and rank[1] or prev[1]
         local intro=T.ease((since+.085)/.15)
@@ -528,6 +554,6 @@ return function(clock,options,play)
         result.light=sparkle
         result.flare=options.flash and sparkle*.075 or 0
         result.lift=result.lift or math.max(0,-result.y*.014)
-        return transform(t,clock,result,stage,u,aspect,options.shake)
+        return transform(t,clock,result,stage,phase,aspect,options.shake)
     end
 end
