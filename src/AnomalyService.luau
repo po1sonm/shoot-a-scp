@@ -113,7 +113,7 @@ return function(C,config,now,randomInteger,zoneAt)
         local e=self:active(location,t)
         if not e or e.rewardSeconds==0 or location>C.zone(p)
             or zoneAt(originZ,C.length)~=location then return 0 end
-        local amount=math.floor(item.rate*e.rewardSeconds+.5)
+        local amount=C.multiply(item.rate,e.rewardSeconds)
         p.cash=C.adjust(p.cash,amount)
         return amount
     end

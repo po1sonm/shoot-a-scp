@@ -7,7 +7,7 @@ local G=require("../src/Game")(C,math.random)
 local serde=require("@lune/serde")
 local fs=require("@lune/fs")
 local compiler=require("@lune/luau")
-local view=compiler.load(fs.readFile("src/DailyWheel.luau"),{environment={Color3=require("@lune/roblox").Color3},injectGlobals=true})()
+local view=compiler.load(fs.readFile("src/DailyWheel.luau"),{environment={Color3=require("@lune/roblox").Color3,script={Parent={Catalog=C}},require=function(module) assert(module==C) return C end},injectGlobals=true})()
 local t,roll,draws=1900000000,1,0
 local function clock() return t end
 local function draw(a,b) assert(a==1 and b==100) draws+=1 return roll end
@@ -42,6 +42,12 @@ end
 for i,n in {30,22,18,12,8,5,4,1} do assert(n==counts[i]) end
 -- Grant each sector at different levels and incomes, including a player one XP
 -- from the next level and a max-level player. Expectations are independent of cfg.
+local function lenses(count)
+    local owned={}
+    for i=1,count do owned[tostring(i)]=true end
+    return owned
+end
+-- Explicit purchase chains for the original uncapped fixtures. Test the ceiling separately.
 local cases={
     {xp=0,pen={},cash={10,0,30,0,100,0,40,120},rewardXP={0,1,0,3,0,6,2,7}},
     {xp=219,pen={{rate=7},{rate=11}},cash={180,0,540,0,1800,0,720,2160},rewardXP={0,5,0,13,0,27,9,32}},
@@ -50,7 +56,7 @@ local cases={
 }
 for _,case in ipairs(cases) do
     for i,ticket in ipairs({1,31,53,71,83,91,96,100}) do
-        local profile={cash=30,xp=case.xp,pen=case.pen}
+        local profile={cash=30,xp=case.xp,pen=case.pen,owned=lenses(if case.xp==0 then 1 elseif case.xp<1600 then 2 elseif case.xp<80000 then 3 else 5)}
         local wheel=new(C,cfg,clock,function() return ticket end)
         local preview=wheel.preview(profile).sectors[i]
         assert(preview.cash==case.cash[i] and preview.xp==case.rewardXP[i],("preview sector %d at XP %d"):format(i,case.xp))
@@ -65,7 +71,7 @@ end
 -- Class bonuses are passive pen income only, not a second boost to wheel prizes.
 -- Same eight actual embedded-sector payouts as the pre-class case above.
 for _,rank in {"C","B","A","S"} do
-    local profile={cash=30,xp=219,pen={{rate=7,quality={rank=rank}},{rate=11,quality={rank=rank}}}}
+    local profile={cash=30,xp=219,owned=lenses(2),pen={{rate=7,quality={rank=rank}},{rate=11,quality={rank=rank}}}}
     assert(C.baseIncome(profile)==18)
     if rank~="C" then assert(C.income(profile)>C.baseIncome(profile)) end
     local wheel=new(C,cfg,clock,function() return 100 end)
@@ -74,12 +80,13 @@ for _,rank in {"C","B","A","S"} do
     end
 end
 print("PASS: identical daily cash/XP sector amounts for C/B/A/S at equal base income")
+assert(view.amount({cash="1750000000000000000000000",xp=5})=="+$1.75Sp  +5 XP")
 assert(view.amount({cash=720,xp=9})=="+$720  +9 XP")
 assert(view.amount({cash=0,xp=13})=="+13 XP")
 assert(view.amount({cash=180,xp=0})=="+$180")
 
 local wheel=new(C,cfg,clock,function() return 100 end)
-local changing={cash=30,xp=39,pen={{rate=3}}}
+local changing={owned=lenses(2),cash=30,xp=39,pen={{rate=3}}}
 local preview=wheel.preview(changing).sectors[8]
 assert(preview.cash==360 and preview.xp==7)
 changing.xp=40
@@ -141,6 +148,8 @@ assert(p.daily.nextFree==0 and p.cash==before and not D.stage(p,"free",3))
 p.cash="9876543211234567890123456789"
 p.xp=80000
 p.pen={{rate=7},{rate=11}}
+assert(D.preview(p).sectors[8].cash==600)
+p.owned=lenses(2)
 local rich=D.stage(p,"free",4)
 D.write(write,7,p,false)
 assert(p.cash=="9876543211234567890123458949" and rich.result.xp==7380)

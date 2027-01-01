@@ -326,7 +326,10 @@ local function index()
     local known=p.seen[tostring(selected)]
     card(detail,8,8,252,133,selected,1,not known)
     label(detail,0,141,268,40,known and C.species[selected].name or "???",30)
-    label(detail,0,181,268,28,known and (rarity(selected)[1].."  •  "..C.money(C.species[selected].rate).."/с ×1") or "???",20,known and rarity(selected)[2] or "A5A4B5")
+    local rate=C.species[selected].rate
+    local lab=C.zone(p)>=3 and C.species[selected].zone==C.sectors[3].pool
+    local extra=lab and ("  ·  БЛ "..C.money(C.multiply(rate,C.economy[3].baseFactor))) or ""
+    label(detail,0,181,268,28,known and (rarity(selected)[1].."  •  "..C.money(rate).."/с"..extra) or "???",lab and 16 or 20,known and rarity(selected)[2] or "A5A4B5")
     if known then
         QualityUI.best(K,detail,QualityUI.record(p,selected))
     else
@@ -335,7 +338,7 @@ local function index()
     local bonus=box(win,716,401,268,193,"373641","15121B",17,"484554")
     icon(bonus,"Coins",12,11,82)
     label(bonus,108,11,151,37,"За зону",21)
-    label(bonus,106,48,151,45,"+"..C.money(zone*C.zoneReward),31,"8EFF61")
+    label(bonus,106,48,151,45,"+"..C.money(C.collectionRewards[zone]),31,"8EFF61")
     label(bonus,0,92,268,35,C.zones[zone][1],23)
     local claimed=p.claimed[tostring(zone)]
     button(bonus,10,127,248,56,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
@@ -360,10 +363,11 @@ local function training()
         if p.hand then notice("Убери SCP в альбом") return end
         close() send("practice",p.seat)
     end,21)
-    local nextDummy=C.dummy[p.dummy+1]
+    local quoted=p.dummy
+    local nextDummy=C.dummy[quoted+1]
     label(win,244,339,306,39,nextDummy and ("После улучшения "..nextDummy[1].." XP  (+"..(nextDummy[1]-perShot)..")") or "Манекен улучшен полностью",18,"FFE678")
     button(win,247,395,300,62,nextDummy and "gold" or "gray",nextDummy and "Улучшить "..C.money(C.dummy[p.dummy][2]) or "Максимум",function()
-        if nextDummy then send("dummy",p.seat) end
+        if nextDummy then send("dummy",p.seat,quoted) end
     end)
 end
 local lowFirst=false
@@ -383,7 +387,7 @@ local function garden()
         label(win,544,88,296,29,gain and ("№"..weak.id.." → №"..best.id.."  "..gain) or "Загон заполнен",19,"FFD27A")
         label(win,544,118,296,28,#p.bag>=C.capture.limit and "Сначала освободи место в альбоме" or "«Забрать» освободит место",16)
     elseif best and not p.hand then
-        button(win,553,93,280,49,"lime","В руки  №"..best.id.."  ·  "..C.species[best.kind].name.."  "..C.rateText(C.rate10(best)/10).."/с",function()
+        button(win,553,93,280,49,"lime","В руки  №"..best.id.."  ·  "..C.species[best.kind].name.."  "..C.itemRateText(best).."/с",function()
             send("carry",best.id)
         end,16)
     end
@@ -395,7 +399,7 @@ local function garden()
             card(b,6,7,80,78,v.kind,v.mut)
             label(b,88,4,106,22,(v.favorite and "★ " or "").."№"..v.id,15,"FFDD8B")
             label(b,88,25,106,30,C.species[v.kind].name,17)
-            label(b,90,55,104,42,C.rateText(C.rate10(v)/10).."/с",19,"8FFF56")
+            label(b,90,55,104,42,C.itemRateText(v).."/с",19,"8FFF56")
             QualityUI.instance(K,b,v.quality,C.bonusText(v))
             button(b,7,124,184,46,"red","Забрать",function() send("take",v.id) end,16)
         else
@@ -406,16 +410,18 @@ local function garden()
             K.hit(b,function() if locked then notice("Нажми «Расширить»") else open("Альбом") end end)
         end
     end
-    local more=p.capacity<#C.pens
+    local quoted=p.capacity
+    local more=quoted<#C.pens
     button(win,17,544,350,60,more and "gold" or "gray",more and "Расширить "..C.money(m[2]) or "Максимум",function()
-        if more then send("capacity",p.seat) end
+        if more then send("capacity",p.seat,quoted) end
     end)
     button(win,380,544,218,60,"blue","Питомцы",function() open("Альбом") end)
     button(win,611,544,228,60,"blue","К загону",function() close() send("home") end)
 end
 local function chamber()
     local t=getmetatable(terminal)
-    local current,upgrade=C.pens[p.capacity],C.pens[p.capacity+1]
+    local quoted=p.capacity
+    local current,upgrade=C.pens[quoted],C.pens[quoted+1]
     win=terminal:window(close,760)
     local function line(y,caption,value)
         t.label(win,30,y,355,44,caption,22,"90BBB8",true)
@@ -430,7 +436,7 @@ local function chamber()
     t.label(win,381,360,341,44,upgrade and ("ЦЕНА  "..C.money(current[2])) or "МАКСИМАЛЬНЫЙ УРОВЕНЬ",21,"D4E7E5")
     t.button(win,26,441,338,78,"blue","УПРАВЛЕНИЕ SCP",function() open("Слоты") end,23)
     t.button(win,385,441,349,78,upgrade and "gold" or "gray",upgrade and "УЛУЧШИТЬ" or "МАКСИМУМ",function()
-        if upgrade then send("capacity",p.seat) end
+        if upgrade then send("capacity",p.seat,quoted) end
     end,24)
 end
 function open(name,offer)
@@ -525,7 +531,7 @@ local function bar()
     for i=1,n do
         local v=p.bag[#p.bag-i+1]
         local b=card(hot,x+i*53,-61,48,49,v.kind,v.mut)
-        label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.rateText(C.rate10(v)/10).."/с",12,"92FF63")
+        label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.itemRateText(v).."/с",12,"92FF63")
         K.hit(b,function() slot=v.id open("Альбом") end)
     end
 end

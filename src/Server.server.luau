@@ -710,6 +710,11 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         state(pl,"Подойди к табличке своего загона")
         return
     end
+    -- A double-click carries the same quoted level. Only one request can spend.
+    if (op=="dummy" or op=="capacity") and aim~=p[op] then
+        state(pl,"Уровень изменился, проверь цену")
+        return
+    end
     if op=="practice" then
         if id~=p.seat or p.hand then state(pl,"Сначала освободи руки") return end
         practice(pl,p,true)

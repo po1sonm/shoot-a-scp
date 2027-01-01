@@ -1,5 +1,6 @@
 -- Presentation only. The server sends both the priced legend and the selected index.
 local Wheel={}
+local C=require(script.Parent.Catalog)
 local H=Color3.fromHex
 local size=384
 local surface
@@ -41,7 +42,8 @@ function Wheel.ease(u)
 end
 function Wheel.amount(r)
     if r.cash==0 then return "+"..r.xp.." XP" end
-    return "+$"..r.cash..(r.xp>0 and ("  +"..r.xp.." XP") or "")
+    local amount=C.money(r.cash)
+    return "+"..amount..(r.xp>0 and ("  +"..r.xp.." XP") or "")
 end
 function Wheel.mount(gui,K,send,close,option)
     local audio=require(script.Parent.CaptureAudio)
@@ -93,10 +95,10 @@ function Wheel.mount(gui,K,send,close,option)
     label(right,419,0,86,32,"ШАНС",16,"89AFBF")
     local rows,badges,sectorAmounts={},{},{}
     local function icons(parent,r,x,y,d)
-        if r.cash>0 and r.xp>0 then
+        if r.cash~=0 and r.xp>0 then
             K.icon(parent,"Coins",x-d*.16,y,d*.85)
             K.icon(parent,"XP",x+d*.34,y+d*.18,d*.81)
-        else K.icon(parent,r.cash>0 and "Coins" or "XP",x,y,d) end
+        else K.icon(parent,r.cash~=0 and "Coins" or "XP",x,y,d) end
     end
     local function populate(sectors)
         if #rows>0 then return end

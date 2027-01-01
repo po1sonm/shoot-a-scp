@@ -114,67 +114,97 @@ act("batch",{5},time,false)
 local raw=serde.encode("json",G.leave(1))
 local restored=new(C,math.random).join(1,serde.decode("json",raw))
 test(restored.hand==5 and C.carried(restored).id==5 and restored.cash==p.cash and restored.serial==p.serial and restored.bag[1].mult==p.bag[1].mult,"save")
--- Progress through actual purchases from a fresh profile. No balance edits.
-G=new(C,function() return 2 end)
-p=G.join(1)
-time,token=0,0
-local ticks,photos,training=0,0,0
-for cam=2,5 do
-    local spec=C.cameras[cam]
-    while p.cash<spec[2] do
-        test(ticks<4800,"excessive grind")
-        local i=photos+1
-        spawn(i,27,1+photos%8)
-        focus(i)
-        local it=complete(i)
-        photos+=1
-        test(G.returnPet(1,it.id),"delivery")
-        if photos<=2 then test(place(G,1,1,it.id,photos,true),"placed")
-        else act("stash",it.id,time,true) act("sell",it.id,time,true) end
-        time+=1
+local function route(C,legacy)
+    -- Progress through actual purchases from a fresh profile. No balance edits.
+    G=new(C,function() return 2 end)
+    p=G.join(1)
+    time,token=0,0
+    local ticks,photos,training=0,0,0
+    for cam=2,5 do
+        local spec=C.cameras[cam]
+        while p.cash<spec[2] do
+            test(ticks<4800,"excessive grind")
+            local i=photos+1
+            spawn(i,27,1+photos%8)
+            focus(i)
+            local it=complete(i)
+            photos+=1
+            test(G.returnPet(1,it.id),"delivery")
+            if legacy then
+                if photos<=2 then test(place(G,1,1,it.id,photos,true),"placed")
+                else act("stash",it.id,time,true) act("sell",it.id,time,true) end
+            else
+                -- Same worst dice, schedule and time limit, but actually use the new pen.
+                if p.capacity<3 and p.cash>=C.pens[p.capacity][2] then act("capacity",1,time,true) end
+                local slot=#p.pen+1
+                if slot>C.pens[p.capacity][1] then
+                    local weakest=p.pen[1]
+                    for _,v in p.pen do if v.rate<weakest.rate then weakest=v end end
+                    if it.rate>weakest.rate then
+                        slot=1+(weakest.position.x+9)/6+4*(weakest.position.z+4)/7
+                        act("take",weakest.id,time,true)
+                        act("sell",weakest.id,time,true)
+                    else
+                        act("stash",it.id,time,true)
+                        act("sell",it.id,time,true)
+                    end
+                end
+                if p.hand then test(place(G,1,1,it.id,slot,true),"placed") end
+            end
+            time+=1
 
-        for _=1,4 do G.tick(p) ticks+=1 end
+            for _=1,4 do G.tick(p) ticks+=1 end
+        end
+        test(C.zone(p)==1 and p.xp==0,"no XP from wild")
+        act("camera",cam,time,true)
     end
-    test(C.zone(p)==1 and p.xp==0,"no XP from wild")
-    act("camera",cam,time,true)
+    test(C.zone(p)==1 and C.range(p)==92 and p.cam==5,"cameras never unlock")
+    act("train",1,time,false)
+    G.drill(1,true)
+    test(not G.track(1,"begin",-2,time+1,token+1,true),"foreign")
+    test(not G.track(1,"begin",-1,time+1,token+1,false),"invalid sample")
+    while C.zone(p)==1 do
+        time+=1.2
+        focus(-1) complete(-1)
+        training+=1
+        test(training<=160 and p.xp==10*training,"practice only")
+    end
+    G.drill(1,false)
+    test(not G.track(1,"begin",-1,time+1,token+1,true),"not in practice")
+    test(C.zone(p)==2 and C.range(p)==257 and training==160,"unlocked")
+    print("Conservative route:",photos,"captures,",training,"drills,",ticks,"income ticks,",p.xp,"XP, cash",p.cash)
+    act("collect",1,time,true)
+    act("collect",1,time,false)
+    act("quest",0,time,true)
+    for id=101,103 do
+        spawn(id,243,9)
+        focus(id)
+        local item=complete(id)
+        test(G.returnPet(1,item.id),"yellow delivery")
+        act("stash",item.id,time,true)
+        test(#item.dice==4,"dice")
+    end
+    act("quest",0,time,true) act("quest",0,time,false)
+    act("camera",1,time,true)
+    test(C.zone(p)==2 and C.range(p)==257,"downgrade")
+    act("camera",5,time,true)
+    -- Endgame boundary tests, separate from the economy simulation.
+    p.cash=3e7 p.xp=80000
+    if not legacy then
+        p.cash=0
+        for i=6,#C.cameras do p.cash=C.adjust(p.cash,C.cameras[i][2]) end
+        for i=p.capacity,#C.pens-1 do p.cash=C.adjust(p.cash,C.pens[i][2]) end
+        for i=1,#C.dummy-1 do p.cash=C.adjust(p.cash,C.dummy[i][2]) end
+    end
+    for i=6,#C.cameras do act("camera",i,time,true) end
+    for i=p.capacity+1,#C.pens do act("capacity",1,time,true) end
+    for i=2,#C.dummy do act("dummy",1,time,true) end
+    act("capacity",1,time,false) act("dummy",1,time,false)
+    test(C.pens[p.capacity][1]==8,"max")
+    if not legacy then test(p.cash==0,"exact purchases") end
+    spawn(5000,405,16) focus(5000) local last=complete(5000)
+    test(#last.dice==8 and last.rate==last.base*last.mult,"final camera")
 end
-test(C.zone(p)==1 and C.range(p)==92 and p.cam==5,"cameras never unlock")
-act("train",1,time,false)
-G.drill(1,true)
-test(not G.track(1,"begin",-2,time+1,token+1,true),"foreign")
-test(not G.track(1,"begin",-1,time+1,token+1,false),"invalid sample")
-while C.zone(p)==1 do
-    time+=1.2
-    focus(-1) complete(-1)
-    training+=1
-    test(training<=160 and p.xp==10*training,"practice only")
-end
-G.drill(1,false)
-test(not G.track(1,"begin",-1,time+1,token+1,true),"not in practice")
-test(C.zone(p)==2 and C.range(p)==257 and training==160,"unlocked")
-print("Conservative route:",photos,"captures,",training,"drills,",ticks,"income ticks,",p.xp,"XP, cash",p.cash)
-act("collect",1,time,true)
-act("collect",1,time,false)
-act("quest",0,time,true)
-for id=101,103 do
-    spawn(id,243,9)
-    focus(id)
-    local item=complete(id)
-    test(G.returnPet(1,item.id),"yellow delivery")
-    act("stash",item.id,time,true)
-    test(#item.dice==4,"dice")
-end
-act("quest",0,time,true) act("quest",0,time,false)
-act("camera",1,time,true)
-test(C.zone(p)==2 and C.range(p)==257,"downgrade")
-act("camera",5,time,true)
--- Endgame boundary tests, separate from the economy simulation.
-p.cash=3e7 p.xp=80000
-for i=6,#C.cameras do act("camera",i,time,true) end
-for i=2,#C.pens do act("capacity",1,time,true) end
-for i=2,#C.dummy do act("dummy",1,time,true) end
-act("capacity",1,time,false) act("dummy",1,time,false)
-test(C.pens[p.capacity][1]==8,"max")
-spawn(5000,405,16) focus(5000) local last=complete(5000)
-test(#last.dice==8 and last.rate==last.base*last.mult,"final camera")
+route(require("./support/legacyEconomy")(C),true)
+route(C,false)
 print(checks,"checks passed")

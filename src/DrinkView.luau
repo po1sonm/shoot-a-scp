@@ -9,9 +9,7 @@ local function clock(seconds)
     local n=math.max(0,math.ceil(seconds))
     return string.format("%02d:%02d",n//60,n%60)
 end
-local function cash(n)
-    return "$"..tostring(n):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","")
-end
+local cash=require(R.Catalog).money
 local function object(kind,parent,props)
     local o=Instance.new(kind)
     for k,v in props do o[k]=v end

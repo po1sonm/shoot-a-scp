@@ -42,6 +42,10 @@ return function(C,roll)
                 while #p.pen>8 do table.insert(p.bag,table.remove(p.pen)) end
                 for _,list in {p.pen,p.bag} do
                     for _,v in list do
+                        -- Preserve the original value. Never reprice a saved pet from today's catalog.
+                        if v.rate~=nil then v.rate=C.balance(v.rate) end
+                        if v.base~=nil then v.base=C.balance(v.base) end
+                        if v.price~=nil then v.price=C.balance(v.price) end
                         v.photoMultiplier=C.photoBonus(v.quality)
                         if list==p.bag then v.slot=nil v.position=nil end
                     end
@@ -66,16 +70,17 @@ return function(C,roll)
         return p
     end
     local function spend(p,price)
-        if price<0 then return false end
-        local remaining=C.adjust(p.cash,-price)
+        local remaining=C.subtract(p.cash,price)
         if not remaining then return false end
         p.cash=remaining
         return true
     end
     function G.tick(p)
-        local amount=C.income10(p)+(p.incomeRemainder or 0)
-        p.incomeRemainder=amount%10
-        p.cash=C.adjust(p.cash,math.floor(amount/10))
+        -- Existing saves store tenths, including half a tenth during SCP-294.
+        local total=C.adjust(C.income20(p),2*(p.incomeRemainder or 0))
+        local amount,r=C.divide(total,20)
+        p.incomeRemainder=r/2
+        p.cash=C.adjust(p.cash,amount)
     end
     -- No client operation can pass the private proof required to award a photo.
     local proof={}
@@ -149,7 +154,7 @@ return function(C,roll)
         end
         local sum,matched=0,0
         for _,it in p.bag do
-            if set[it.id] and it.id~=p.hand and not it.favorite then sum+=it.price matched+=1 end
+            if set[it.id] and it.id~=p.hand and not it.favorite then sum=C.adjust(sum,it.price) matched+=1 end
         end
         if matched~=#ids then return false,"Проверь выбор" end
         for j=#p.bag,1,-1 do if set[p.bag[j].id] then table.remove(p.bag,j) end end
@@ -178,11 +183,11 @@ return function(C,roll)
             end
             local tier=C.tier(best)
             local mult=C.diceMultiplier(dice)*C.drinkFactor(p,"luck")
-            local size=math.floor(t.size*100+.5)/100
-            local base=math.max(1,math.floor(s.rate*size+.5))
-            local rate=math.round(base*mult)
+            local size100=math.round(t.size*100)
+            local sector=t.sector or s.zone
+            local base,rate,price=C.newRate(s,sector,size100,mult)
             p.serial+=1
-            local item={id=p.serial,kind=t.kind,rate=rate,base=base,price=rate*C.capture.sale,size=size,
+            local item={id=p.serial,kind=t.kind,sector=sector,rate=rate,base=base,price=price,size=size100/100,
                 tier=tier,mult=mult,mut=if tier>=5 then 4 elseif tier>=4 then 3 elseif tier>=2 then 2 else 1,dice=dice}
             table.insert(p.bag,item)
             p.seen[tostring(t.kind)]=true
@@ -236,8 +241,8 @@ return function(C,roll)
             end
         elseif op=="collect" and C.zones[id] and not p.claimed[tostring(id)] and C.count(p,id)==8 then
             p.claimed[tostring(id)]=true
-            p.cash=C.adjust(p.cash,C.zoneReward*id)
-            return true,"Коллекция • +"..C.money(C.zoneReward*id)
+            p.cash=C.adjust(p.cash,C.collectionRewards[id])
+            return true,"Коллекция • +"..C.money(C.collectionRewards[id])
         elseif op=="quest" and C.zone(p)>=2 then
             if p.quest==0 then p.quest=1 return true,"Снимки в каньоне • "..C.questGoal end
             if p.quest==1 and p.score==C.questGoal then p.quest=2 p.cash=C.adjust(p.cash,C.questReward) return true,"Награда • +"..C.money(C.questReward) end
@@ -263,7 +268,7 @@ return function(C,roll)
                     if b then item.position={x=b.x,z=b.z} end
                 end
                 p.penRevision+=1
-                return true,"В загоне • +"..C.rateText(C.rate10(v)/10).."/с",v
+                return true,"В загоне • +"..C.itemRateText(v).."/с",v
             end
         end
         return false,"Питомец недоступен"

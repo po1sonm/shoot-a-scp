@@ -89,9 +89,9 @@ function A.apply(C,G,actor,spec)
         if not int(p.serial,0,1e9-1) then return false,"Лимит идентификаторов" end
         local s=C.species[valid.kind]
         local frame=C.frames[valid.tier]
-        local rate=s.rate*frame[2]
+        local rate=C.multiply(s.rate,frame[2])
         p.serial+=1
-        table.insert(p.bag,{id=p.serial,kind=valid.kind,rate=rate,base=s.rate,price=rate*C.capture.sale,
+        table.insert(p.bag,{id=p.serial,kind=valid.kind,rate=rate,base=s.rate,price=C.multiply(rate,C.capture.sale),
             size=1,tier=valid.tier,mult=frame[2],mut=if valid.tier>=5 then 4 elseif valid.tier>=4 then 3 elseif valid.tier>=2 then 2 else 1,
             dice={frame[1]}})
         p.seen[tostring(valid.kind)]=true
