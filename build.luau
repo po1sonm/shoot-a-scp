@@ -58,6 +58,7 @@ if fs.isFile(wheelPath) then
 end
 require("./safe-zone-build")(world,rb,fs)
 require("./sector-build")(world.Landscape)
+require("./sector-two-build")(world.Landscape)
 local chamberPath="assets/Containment/Chambers.rbxm"
 if fs.isFile(chamberPath) then
     local pens=rb.deserializeModel(fs.readFile(chamberPath))[1]

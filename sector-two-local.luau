@@ -1,0 +1,16 @@
+-- Build from the measured StationExitFont snapshot without reimporting unrelated scripts.
+local r=require("@lune/roblox")
+local fs=require("@lune/fs")
+local serde=require("@lune/serde")
+local args=require("@lune/process").args
+local src=assert(args[1],"expected original StationExitFont RBXL path")
+local file=assert(args[2],"expected new output RBXL path")
+assert(not fs.isFile(file) and file:lower():match("%.rbxl$"),"choose a new .rbxl file")
+local original=fs.readFile(src)
+local measure=serde.decode("json",fs.readFile("assets/SectorTwo/measurements.json"))
+assert(measure.base==serde.hash("sha256",original),"different original map")
+local map=r.deserializePlace(original)
+local sector=require("./sector-two-build")(map.Workspace.Patrol.Landscape)
+map.StarterPlayer.StarterPlayerScripts.SectorDoors.Source=fs.readFile("src/SectorDoors.client.luau")
+fs.writeFile(file,r.serializePlace(map))
+fs.writeFile("assets/SectorTwo/SectorTwo.rbxm",r.serializeModel({sector}))
