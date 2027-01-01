@@ -116,7 +116,7 @@ function K.preview(p,model,x,y,w,h,hidden)
     if hidden then v.ImageColor3=Color3.new(0,0,0) end
     return v
 end
-function K.window(parent,w,h,title,red,close,closeKey)
+function K.window(parent,w,h,title,red,close)
     local b=K.panel(parent,-w/2,-h/2,w,h,"201E26","11111B",22,nil,true)
     b.Name="Window"
     local bar=K.panel(b,0,0,w,78,red and "FF8566" or "6CD8FF",red and "D53231" or "237BEC",20)
@@ -125,7 +125,7 @@ function K.window(parent,w,h,title,red,close,closeKey)
         shine.BackgroundTransparency=.87 shine.Rotation=25
     end
     K.label(bar,25,1,w-113,73,title,42,nil,true)
-    K.button(bar,w-68,10,56,56,"red",closeKey and "× E" or "×",close,closeKey and 24 or 46)
+    K.button(bar,w-68,10,56,56,"red","×",close,46)
     local s=Instance.new("UIScale",b) s.Scale=.93
     tween:Create(s,TweenInfo.new(.17,Enum.EasingStyle.Back),{Scale=1}):Play()
     return b

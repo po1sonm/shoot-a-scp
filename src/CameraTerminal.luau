@@ -296,7 +296,7 @@ function Terminal:start(screen,mount,chamber)
     local intro=overlay(self.gui,"10191B")
     intro.BackgroundTransparency=1
     session.intro=intro
-    local cancel=Terminal.button(intro,0,0,128,44,"gray","Закрыть [E]",self.close,18)
+    local cancel=Terminal.button(intro,0,0,128,44,"gray","Закрыть",self.close,18)
     cancel.AnchorPoint=Vector2.new(1,1) cancel.Position=UDim2.new(1,-18,1,-24)
     local skip=Terminal.button(intro,0,0,148,44,"blue","Пропустить",reveal,18)
     skip.AnchorPoint=Vector2.new(1,1) skip.Position=UDim2.new(1,-158,1,-24)
@@ -366,7 +366,7 @@ function Terminal:window(close,width)
     content.ZIndex=2
     Terminal.label(content,22,10,480,26,(session.chamber and "БЛОК 0"..session.chamber or "CAM-01").."   /   ФОНД SCP",17,"78B4AF",true)
     Terminal.label(content,22,40,width-205,39,session.chamber and "КАМЕРА СОДЕРЖАНИЯ" or "КАТАЛОГ КАМЕР",31,"CCEBE7",true)
-    Terminal.button(content,width-184,24,168,49,"blue","Закрыть [E]",close,21)
+    Terminal.button(content,width-184,24,168,49,"blue","Закрыть",close,21)
     Terminal.panel(content,14,86,width-28,2,"4D8884")
     session.status=Terminal.label(content,20,559,width-40,32,session.message or "",19,"ABDCD3",true)
     return content

@@ -114,7 +114,7 @@ local function shop()
     local themeWidth=live and terminal:width() or 1020
     local viewWidth=themeWidth-20
     if live then win=terminal:window(close,themeWidth)
-    else win=K.window(center,1020,594,"Магазин камер",false,close,true) end
+    else win=K.window(center,1020,594,"Магазин камер",false,close) end
     local window=win
     local scroll=Strip.new(#C.cameras,cameraOffset,viewWidth)
     local viewport=K.new(window,"Frame",10,95,viewWidth,410)
@@ -343,7 +343,7 @@ end
 local petList=require(R:WaitForChild("Pets"))(K,C,card,send,notice,function(name) open(name) end)
 local placement
 local function training()
-    win=K.window(center,566,478,"Манекен",false,close,true)
+    win=K.window(center,566,478,"Манекен",false,close)
     local a=box(win,16,99,212,358,"48BDFF","4634A4")
     label(a,6,9,200,40,"Уровень "..p.dummy,26)
     preview(a,A.dummy(p.dummy),4,56,204,240)
@@ -368,7 +368,7 @@ local function training()
 end
 local lowFirst=false
 local function garden()
-    win=K.window(center,856,621,"Мой загон",false,close,true)
+    win=K.window(center,856,621,"Мой загон",false,close)
     local m=C.pens[p.capacity]
     icon(win,"Pen",19,91,55)
     local rows,weak,best=C.penView(p,lowFirst)
