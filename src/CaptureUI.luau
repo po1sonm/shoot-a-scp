@@ -97,8 +97,13 @@ return function(screen,K,C,item,clock,options,play,skip)
         end
         -- Lower third clearance as the airborne print settles. Leave the
         -- SilverPrint titles and every other result on their own marks.
-        local gold=clock.gold and stage==5
-        local margin=gold and 52*T.ease(fx.age/.32)*(1-T.ease((fx.age-5.73)/.67)) or 0
+        local terminal=(clock.gold and stage==5) or (clock.steel and stage==4)
+        local margin=0
+        if terminal then
+            local tail=clock.steel and .69 or .67
+            local hold=clock.steel and T.steel.length-tail or 5.73
+            margin=(clock.steel and 43 or 52)*T.ease(fx.age/.32)*(1-T.ease((fx.age-hold)/tail))
+        end
         badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,
             (fx.titleDrop or 0)+margin,fx.titleAngle)
         caption.Visible=t>=clock.transfer and exposure~=nil
@@ -114,9 +119,9 @@ return function(screen,K,C,item,clock,options,play,skip)
                 play("tick",.68+.26*sprint,.86+.044*stage+.19*phase)
             end
         end
-        if gold and rolling then caption.Visible=false end
+        if terminal and rolling then caption.Visible=false end
         caption.Text=rolling and "Проявление" or description(exposure,stage)
         local sizePulse=.06*math.exp(-23*(t-lastTick))+.045*sprint
-        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse)*(gold and rolling and .78 or 1),H(inks[stage]),gold and rolling and -30 or 0)
+        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse)*(terminal and rolling and .78 or 1),H(inks[stage]),terminal and rolling and -30 or 0)
     end
 end

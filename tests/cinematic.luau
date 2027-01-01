@@ -16,7 +16,7 @@ local function create(class,parent)
     return p
 end
 local modules={CaptureTiming=T}
-for _,id in {"GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do
+for _,id in {"MetallicFrame","GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do
     local env={Instance={new=create},script={Parent=modules},require=function(m)return m end}
     for _,k in {"Color3","Vector3","CFrame","Enum"} do env[k]=rb[k] end
     local text=fs.readFile("src/"..id..".luau")
@@ -61,7 +61,7 @@ local function make(tier,reduced)
     end
     return pose,c,events,C.exposure(item),play
 end
-local names={"","spring","spring epic","spring epic lock lock lock alloy",
+local names={"","spring","spring epic","spring epic ratchet field suction drive suction rivet shear anvil strike drive ratchet suction quench chip hone detent",
     "spring epic lock lock lock detent forge ratchet cast detent detent land chip suction ratchet crown drive land iris chip detent","spring epic lock lock lock alloy forge crown void gravity eclipse"}
 for tier=1,6 do
     local pose,c,events=make(tier,true)
@@ -78,7 +78,8 @@ for tier=1,6 do
     end
     assert((seen.Octave==true)==(tier>=2))
     assert((seen.Prism==true)==(tier>=3))
-    assert((seen.Press==true)==(tier>=4))
+    assert((seen.Press==true)==(tier>=5))
+    assert((seen.Pole==true)==(tier==4))
     assert((seen.SunBlade==true)==(tier>=5))
     assert((seen.Orbit==true)==(tier>=6))
     if tier==6 then
@@ -130,20 +131,62 @@ for n=0,259 do
     if n==190 then assert(p.titleScale<.01,"title over nameplate") end
 end
 print("PASS: SilverPrint handoff, five frame-accurate light/sound accents, macro clearance")
+local steelTake,press,markers=make(4)
+local accents={[23]="field",[76]="rivet",[90]="shear",[102]="anvil",[112]="strike",
+    [120]="drive",[144]="suction",[154]="quench",[164]="chip",[181]="hone",[198]="detent"}
+for n=0,T.steel.read do
+    local p=steelTake(press.start[4]+n/30)
+    if accents[n] then
+        local cue=markers[#markers]
+        assert(cue[2]==accents[n] and math.abs((cue[1]-press.start[4])*30-n)<1e-5,"late marker at "..n)
+    end
+    for i,stamp in T.steel.strikes do
+        if n==stamp then
+            local axis=p.rails[i].axis
+            assert(math.abs(axis.Position.Magnitude-math.sqrt((i%2==0 and 181 or 217)^2+36))<.001)
+            assert(p.flare>.05 and p.gap>0)
+        end
+    end
+    if n==154 then assert(p.flare>=.30 and p.gap==0) end
+    if n==142 then assert(p.gap>7 and p.size3>2.08) end
+    if n==T.steel.read then assert(p.dark==0 and p.gap==0 and p.title=="METALLIC FRAME") end
+    for _,part in ipairs(world) do
+        if part.Transparency<.985 and part.Material==rb.Enum.Material.Metal then
+            local cf,x=part.CFrame,part.Size
+            local ext=(math.abs(cf.RightVector.Y)*x.X+math.abs(cf.UpVector.Y)*x.Y+math.abs(cf.LookVector.Y)*x.Z)*.5
+            assert(cf.Y+.001>=ext,part.Name.." penetrates ground at "..n)
+        end
+    end
+end
+assert(seen.Bow and seen.Stream and seen.Pole and seen.Spark and seen.Damask and seen.Wake)
+assert(seen.Forging and seen.Rib and seen.ArcTrack and seen.Scintilla)
+local muted,paused,skipped=make(4,true)
+for _,n in {0,20,45,77,91,103,114,146,155,201} do
+    local before=muted(paused.start[4]+n/30)
+    assert(before.flare==0)
+    local count=#skipped
+    muted(paused.start[4]+n/30)
+    assert(#skipped==count,"a repeated frame played a second impact")
+end
+local count=#skipped
+muted(paused.reveal+.16)
+assert(#skipped==count,"late impact after skip")
+print("PASS: four magnetic strikes, pickup, launch and ground support")
 if not args[1] then return end
 local text=fs.readFile("src/CaptureUI.luau")
 local display=compiler.load(text:sub(text:find("local function display",1,true),
     text:find("local function description",1,true)-1).."\nreturn display")()
+local steel=args[2]=="steel"
 local gold=args[2]=="gold"
-local pose,clock,events,odds,play=make(gold and 5 or 6)
+local pose,clock,events,odds,play=make(steel and 4 or gold and 5 or 6)
 local frames={}
 local tick,previous=-1,""
 local function transform(cf)
     return {cf:GetComponents()}
 end
 local pickup=math.round(T.gold.lead*30)
-for f=gold and -pickup or math.floor(clock.film*24),gold and math.round(T.gold.length*30)+20 or math.ceil(clock.finish*24)-1 do
-    local t=gold and math.max(clock.start[4],clock.start[5]+f/30) or f/24
+for f=steel and 0 or gold and -pickup or math.floor(clock.film*24),steel and math.round(T.steel.length*30)+20 or gold and math.round(T.gold.length*30)+20 or math.ceil(clock.finish*24)-1 do
+    local t=steel and clock.start[4]+f/30 or gold and math.max(clock.start[4],clock.start[5]+f/30) or f/24
     local p=pose(t)
     local rolling=p.stage>1 and t<clock.reveal
     local s=display(T.dial(odds,p.stage,p.u),rolling)

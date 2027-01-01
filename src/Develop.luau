@@ -71,7 +71,8 @@ return function(gui,K,C)
             session:add(releaseMovement)
             local master=clock.silver and options.sound and Audio.silver(screen)
             if clock.gold and options.sound then master=Audio.gold(screen) end
-            local offset=clock.gold and clock.start[4] or 0
+            if clock.steel and options.sound then master=Audio.steel(screen) end
+            local offset=(clock.steel or clock.gold) and clock.start[4] or 0
             local synced=false
             local function play(name,gain,pitch)
                 if synced then return end

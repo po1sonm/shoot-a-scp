@@ -46,7 +46,7 @@ local function rails(parent,max)
         end
         rails[i]=rail
     end
-    return function(frame,scale,t,stage,u)
+    return function(frame,scale,t,stage,u,flight)
         local build=stage==4 and u or 1
         local k=scale*.01
         local function shape(p,cf,x,y,z,color,alpha)
@@ -60,13 +60,14 @@ local function rails(parent,max)
             -- Each exact contact time is also an audio marker. The extrusion
             -- starts edge-on, rolls into its seat, then latches over the seam.
             local age=build*T.durations[4]
-            local dt=age-T.locks[i]
+            local bar=flight and flight[i]
+            local dt=bar and bar.dt or age-T.locks[i]
             local duration=i==1 and T.locks[1] or i==4 and .36 or .29
-            local progress=T.ease(1+dt/duration)
-            local length=r.length*(.36+.64*progress)
+            local progress=bar and bar.alpha or T.ease(1+dt/duration)
+            local length=bar and r.length or r.length*(.36+.64*progress)
             local inset=1-T.ease(1+dt/math.min(duration,.17))
             local seat=sin(pi*T.unit(dt/.16))^2
-            local axis=r.axis*F(0,31*inset-2.8*seat,6-48*inset)
+            local axis=bar and bar.axis or r.axis*F(0,31*inset-2.8*seat,6-48*inset)
                 *CFrame.Angles((i%2==0 and 1 or -1)*1.34*inset,0,0)
             local origin=axis*F(-r.length*.5,0,0)
             local shine=(t*.86+i*.27)%1
@@ -91,7 +92,7 @@ local function rails(parent,max)
                 local light=math.max(0,cos(t*4+i*pi/2+j*.64))^6
                 local base=stage==5 and H(steel[b[6]]) or color(b[6])
                 shape(r.layers[j],cf,coldLength,b[3],b[4],base:Lerp(H("FFFFFF"),light*.34),
-                    coldLength>.03 and T.unit(progress*5) or 0)
+                    coldLength>.03 and (bar and progress or T.unit(progress*5)) or 0)
                 if r.gild then
                     local goldCF=origin*F(length*.5-sign*coldLength*.5,b[1],b[2])*CFrame.Angles(b[5],0,0)
                     local lightGold=H(gold[b[6]]):Lerp(H("FFFFFF"),light*.34)
@@ -183,7 +184,7 @@ function Frame.new(parent)
         used=0
         if p.stage>=4 then
             metal=metal or rails(parent,#p.clock.start)
-            metal(artist.base*p.cf,p.size3,p.t,p.stage,p.gild or p.u)
+            metal(artist.base*p.cf,p.size3,p.t,p.stage,p.gild or p.u,p.rails)
         end
     end
     return artist

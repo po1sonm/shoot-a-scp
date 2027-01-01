@@ -57,6 +57,8 @@ T.durations={0,.74,.92,1.14,1.32,2.52}
 -- This is a terminal result, never a detour in SilverPrint.
 -- Terminal gold borrows only frames 423..490 of the existing metallic take.
 T.gold={lead=67/30,length=192/30,fire=27/30,stamp=119/30,crest=148/30}
+-- Magnetic Forge has its own ending. The pickups inside tiers 5 and 6 stay intact.
+T.steel={length=207/30,read=207,land=154,strikes={112,76,102,90}}
 T.locks={.12,.34,.56,.91}
 T.beats={0,.18,.25,.91,.84,1.87}
 function T.timeline(item)
@@ -90,14 +92,16 @@ function T.timeline(item)
     local start={base}
     local reveal=base
     local gold=item.tier==5 and not item.opticalOnly
+    local steel=item.tier==4
     for i=2,item.tier do
         start[i]=reveal
-        reveal+=if gold and i==4 then T.gold.lead elseif gold and i==5 then T.gold.length else T.durations[i]
+        reveal+=if steel and i==4 then T.steel.length elseif gold and i==4 then T.gold.lead elseif gold and i==5 then T.gold.length else T.durations[i]
     end
-    return {gold=gold,last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,
+    return {steel=steel,gold=gold,last=last,beam=beam,hit=hit,film=film,transfer=transfer,printAt=printAt,
         base=base,start=start,reveal=reveal,finish=reveal+T.readout}
 end
 function T.phase(clock,t)
+    if clock.steel and t>=clock.reveal then return 4,1 end
     if clock.gold and t>=clock.reveal then return 5,1 end
     if t<clock.base then return 1,0 end
     for i=#clock.start,2,-1 do
@@ -115,6 +119,12 @@ function T.dial(exposure,i,u)
     local first=exposure.steps[i-1].oneIn
     -- Continuous travel, with the highest velocity near each practical impact.
     local peak=T.beats[i]/T.durations[i]
+    if #exposure.steps==4 and i==4 then
+        local f=u*T.steel.length*30
+        local travel=.26*u+.16*T.ease((f-14)/52)+.25*T.ease((f-138)/26)+.05*T.ease((f-174)/30)
+        for _,n in ipairs(T.steel.strikes) do travel+=.07*T.ease((f-n+5)/10) end
+        return math.clamp(first*(last/first)^travel,first,last)
+    end
     if #exposure.steps==5 and i==5 then
         local f=u*T.gold.length*30
         local travel=.28*u+.23*T.ease((f-18)/28)+.33*T.ease((f-99)/35)+.16*T.ease((f-134)/34)

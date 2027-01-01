@@ -1,5 +1,11 @@
 # Максон · эффекты и звук событий
 
+## Metallic Frame · 2 января 2027 · на согласовании
+
+- Отдельная ветка `feature/maxon-magnetic-forge` от `01920c0`. Обновлена только конечная четвёртая ступень. Четыре профиля притягиваются, запираются по очереди, поднимают снимок и ударяют в землю. Переходы в GoldenFrame и SilverPrint сохранены.
+- [Клип](../../cinema/MetallicFrame/MetallicFrame.mp4) · [Blender](../../cinema/MetallicFrame/MagneticForge.blend) · [Стереомастер](../../cinema/MetallicFrame/MagneticForge.wav) · [Кадры, ассеты, импорт и проверки](../../Obsidian/MetallicFrame.md). Для Roblox ожидаются разрешённые ID стереомастера и четырёх текстур. Три опубликованных ID из main сохранены.
+- Проверены MP4 со звуком, повторное открытие сцены, сборка с 60 скриптами и офлайн-сценарии Lune. Studio, Player, FPS и мультиклиенты не запускались. В main не переносить до одобрения.
+
 ## Golden Frame · 31 декабря 2026 · одобрено для main
 
 - Ветка `feature/maxon-golden-frame`, вторая редакция после `1b945e4`. Для конечного золота подхвачены кадры 423–493 предыдущего монтажа, движение снимка и оптики, звук защёлок. Два разных по масштабу удара, посадка, наезд, механический объектив и финальная выдержка. [GoldenFrame.mp4](../../cinema/GoldenFrame/GoldenFrame.mp4) · [Goldstrike.wav](../../cinema/GoldenFrame/Goldstrike.wav) · [тайминг и подключение](../../Obsidian/GoldenFrame.md).
