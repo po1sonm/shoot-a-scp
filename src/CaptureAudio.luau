@@ -1,5 +1,5 @@
 -- Owner import: cinema/Exposure.wav, a single bank. Times are source seconds.
-local Audio={assetId=0,silverId=0,goldId=0}
+local Audio={assetId=0,silverId=0,goldId=117611277201875}
 -- Optional owner-authorized stereo master. Never wait for the CDN in the render loop.
 function Audio.silver(parent)
     if Audio.silverId<=0 then return end
