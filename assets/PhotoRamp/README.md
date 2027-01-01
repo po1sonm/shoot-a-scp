@@ -1,0 +1,3 @@
+# Shooting platform
+
+The original Blender/GLB source is 96 x 12 studs. The exact placed Roblox model (`PhotoRamp.rbxm`) scales the original MeshPart only along depth to 14 studs, matching the floor's 12 x 14 tile grid. The original published mesh and texture assets are reused. The two invisible colliders are resized/recomputed rather than stretched at their old angle. The operating surface remains Y=8.7, width 96, drop edge Z=0, safe-zone approach Z=14. The legacy 16 arrows, six steps, strip and launch have been replaced; PhotoRail, original floor collider, mob zones and shooting scripts are preserved. The underlying source and map AdminCore now match exactly, including the already approved fifth user. No test hooks are included.

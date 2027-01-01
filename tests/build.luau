@@ -62,7 +62,7 @@ for key,n in {["SCP-999"]=5,["SCP-2295"]=9} do
 end
 assert(#world.Pens:GetChildren()==6)
 assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
-assert(world.Landscape.Launch.CFrame.Position.Y>7)
+local launch = assert(world.Landscape.PhotoRamp.Launch); assert(launch.CanCollide and math.abs(launch.CFrame.Position.Y + launch.Size.Y / 2 - 8.7) < .002)
 assert(dm.ReplicatedStorage.AdminControl:IsA("RemoteFunction") and dm.ServerScriptService.AdminCore and dm.ServerScriptService.AdminService and dm.StarterPlayer.StarterPlayerScripts.Admin)
 assert(dm.ServerScriptService.Lease and dm.ReplicatedStorage.Staff)
 local legacyShops={world.Market}
