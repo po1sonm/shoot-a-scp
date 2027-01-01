@@ -103,8 +103,8 @@ return function(C,roll)
         if drill then
             if id~=-p.seat or drill~=p.seat then return reject("Чужой манекен") end
         else
-            if not t or now>=t.expires then return reject("Цель потеряна") end
-            if t.depth>C.range(p) or C.species[t.kind].zone>C.zone(p) then return reject("Вне дальности") end
+            if not t or (t.start and now<t.start) or now>=t.expires then return reject("Цель потеряна") end
+            if t.depth>C.range(p) or (t.sector or 1)>C.zone(p) or C.species[t.kind].zone>C.zone(p) then return reject("Вне дальности") end
         end
         if type(token)~="number" or token%1~=0 or token<1 or token>2^31 then return reject("Повторите попытку") end
         if op=="begin" then
@@ -135,7 +135,7 @@ return function(C,roll)
             G.timers[uid]=f.start
             local zone=C.zone(p)
             p.xp+=amount
-            return true,if zone~=C.zone(p) then "Открыт "..C.zones[2][1] else "+"..amount.." XP  •  "..C.range(p).." м",nil,true
+            return true,if zone~=C.zone(p) then "Открыт "..C.sectors[C.zone(p)][1] else "+"..amount.." XP  •  "..C.range(p).." м",nil,true
         end
         return G.act(uid,"photo",id,now,proof)
     end
@@ -164,9 +164,9 @@ return function(C,roll)
         if op=="photo" then
             if p.hand or now-G.timers[uid]<C.capture.cooldown then return false,"Руки заняты" end
             local t=G.live[id]
-            if not t or now>=t.expires then return false,"Объект ушёл" end
+            if not t or (t.start and now<t.start) or now>=t.expires then return false,"Объект ушёл" end
             local s=C.species[t.kind]
-            if t.depth>C.range(p) or s.zone>C.zone(p) then return false,"За пределами дальности" end
+            if t.depth>C.range(p) or (t.sector or 1)>C.zone(p) or s.zone>C.zone(p) then return false,"За пределами дальности" end
             if #p.bag>=C.capture.limit then return false,"Альбом полон" end
             G.live[id]=nil
             G.timers[uid]=now
@@ -187,7 +187,7 @@ return function(C,roll)
             table.insert(p.bag,item)
             p.seen[tostring(t.kind)]=true
             p.hand=item.id G.pending[uid]=item.id
-            if s.zone==2 and p.quest==1 then p.score=math.min(C.questGoal,p.score+1) end
+            if (t.sector or s.zone)==2 and p.quest==1 then p.score=math.min(C.questGoal,p.score+1) end
             return true,"Снимок",item
         elseif op=="camera" and C.cameras[id] then
             if p.hand then return false,"Сначала убери SCP в альбом" end

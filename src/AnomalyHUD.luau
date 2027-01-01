@@ -115,7 +115,7 @@ return function(gui,K,C,sight,profile,menu,notice)
             strip.BackgroundColor3=accent rail.BackgroundColor3=accent
             box.UIStroke.Color=accent
             sector.TextColor3=accent timer.TextColor3=accent
-            sector.Text="ФОНД SCP  /  "..C.zones[e.location][1]
+            sector.Text="ФОНД SCP  /  "..C.sectors[e.location][1]
             title.Text=(if e.phase=="warning" then "Скоро · " else "")..def[1]
             desc.Text=if ending then "Завершено · режим штатный" else def[3]..
                 (if e.rewardSeconds>0 then " · +"..e.rewardSeconds.." с дохода" else "")

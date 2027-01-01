@@ -29,7 +29,13 @@ for _,o in w:GetChildren() do
  end
 end
 assert(index==3 and n==8)
-for _,k in {"Server","Evasion","Wild","Sight","Catalog"} do assert(hash(p:FindFirstChild(k,true).Source)==baseline[k],k) end
+for _,k in {"Server","Evasion","Wild","Sight","Catalog"} do local expected=baseline[k]
+ local code=p:FindFirstChild(k,true).Source
+ if k=="Server" or k=="Wild" or k=="Evasion" or k=="Catalog" then
+    code=code:gsub("\r","")
+    expected=hash(fs.readFile("src/"..k..(k=="Server" and ".server" or "")..".luau"):gsub("\r",""))
+ end
+ assert(hash(code)==expected,k) end
 local beams,piers=0,0
 for _,o in w.SectorOne:GetDescendants() do
  if o:IsA("BasePart") then

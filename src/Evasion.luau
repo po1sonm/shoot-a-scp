@@ -62,4 +62,61 @@ function E.sample(age,duration,side,depth,rarity,move)
     end
     return side*(46-math.clamp(distance,0,92)),z,turn
 end
+
+-- Route.X/Z: parked pivot distances behind entry/exit. Y: last safe
+-- centre distance for leaving the doorway axis with the entire body clear.
+function E.schedule(born,duration,route,long)
+    local limit=long and 23 or 46
+    local start=born+1+(route.X-limit)*duration/92
+    return start,start+duration+(route.Z-limit)*duration/92+.18
+end
+
+function E.route(age,duration,side,depth,rarity,move,route,long)
+    if age>=0 and age<=duration then
+        local x,z,turn=E.sample(age,duration,side,depth,rarity,move)
+        if long then
+            x,z=long.laneX(x,age,duration,side),long.laneZ(z,side)
+        end
+        return x,z,turn,0
+    end
+    local entering=age<0
+    local distance=(entering and -age or age-duration)*92/duration
+    local limit=long and 23 or 46
+    local u=1
+    if long then
+        -- Match the half-speed patrol at the join and full speed at the jamb.
+        local span=route.Y-limit
+        local t=math.clamp(distance/span,0,1)
+        distance-=.5*span*t*(1-t)^2
+        u=t*t*(3-2*t)
+    end
+    local x=math.min(limit+distance,entering and route.X or route.Z)
+    return (entering and side or -side)*x,-depth+(long and side*10.5*(1-u) or 0),0,u
+end
+
+function E.opening(now,born,start,duration,incoming,seconds,x,clear)
+    if incoming then
+        if now<start then return math.clamp((now-born)/seconds,0,1) end
+        return x>=clear and 1 or 0
+    end
+    return (now>=start+duration-1.6 or x>=clear-7) and 1 or 0
+end
+
+-- One replaceable deadline per directed lane. No delayed callbacks survive
+-- an admin replacement. Consume before invoking the spawn factory.
+function E.queue(random)
+    local deadlines={}
+    return {
+        wait=function(lane,now)
+            -- Allow one slow frame and model construction before the 3s deadline.
+            deadlines[lane]=now+math.min(random(1,3),2.92)
+        end,
+        cancel=function(lane) deadlines[lane]=nil end,
+        tick=function(now,spawn)
+            for lane,at in deadlines do
+                if now>=at then deadlines[lane]=nil spawn(lane) end
+            end
+        end,
+    }
+end
 return E

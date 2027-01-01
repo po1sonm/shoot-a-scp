@@ -384,11 +384,47 @@ local anomalies=require(script.Parent.AnomalyService)(C,require(script.Parent.An
 local http=game:GetService("HttpService")
 local function ticket(lo,hi) return spawnRng:NextInteger(lo,hi) end
 local reptile=require(R.Reptile)
+local transit=Instance.new("Folder")
+transit.Name="Transit"
+transit.Parent=world
+local gates={}
+for _,p in world.Landscape:GetDescendants() do
+    if p.Name=="Gate" and p:IsA("BasePart") and p.Parent.Name=="Portal" then
+        gates[math.sign(p.Position.X)*math.round(-p.Position.Z)]=p
+    end
+end
+local interval=Random.new()
+local pending=Evasion.queue(function(a,b) return interval:NextNumber(a,b) end)
+local function geometry(model,side,yaw,entry,exit)
+    local pivot=model:GetPivot()
+    local rotation=CFrame.Angles(0,yaw,0)
+    local front,back,bottom=0,0,0
+    for _,p in model:GetDescendants() do
+        if p:IsA("BasePart") and p.Transparency<1 then
+            local cf=rotation*pivot:ToObjectSpace(p.CFrame)
+            local h=p.Size*.5
+            local radius=math.abs(cf.XVector.X)*h.X+math.abs(cf.YVector.X)*h.Y+math.abs(cf.ZVector.X)*h.Z
+            local low=cf.Y-math.abs(cf.XVector.Y)*h.X-math.abs(cf.YVector.Y)*h.Y-math.abs(cf.ZVector.Y)*h.Z
+            front=math.max(front,radius-side*cf.X)
+            back=math.max(back,radius+side*cf.X)
+            bottom=math.min(bottom,low)
+        end
+    end
+    -- Rear liners end at |X| <= 52.1. Include animation travel beyond bind pose.
+    local a,b=math.abs(entry.Position.X),math.abs(exit.Position.X)
+    return Vector3.new(a+6.5+front,b-.4-math.max(front,back),b+6.5+back),
+        entry.Position.Y-entry.Size.Y*.5-bottom
+end
+local function place(t,now,id)
+    local x,z,turn=Evasion.route(now-t.start,t.duration,t.side,t.depth,t.rarity,t.move,t.route,t.long)
+    local y=t.floor+(t.doctor and 0 or math.abs(math.sin(now*5+id))*.7)
+    t.model:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,t.yaw+turn,0))
+end
 local function spawnTarget(lane,forcedKind)
     serial+=1
     local k=(lane-1)%8
     local zone=math.floor((lane-1)/8)
-    local depth=27+54*math.floor(k/2)+216*zone
+    local depth=27+54*math.floor(k/2)+C.length*zone
     local side=if k%2==0 then 1 else -1
     local kind=forcedKind or anomalies:spawnKind(zone+1,ticket,workspace:GetServerTimeNow())
     local model=A.creature(kind,1)
@@ -405,25 +441,37 @@ local function spawnTarget(lane,forcedKind)
     end
     
     model.Name=tostring(serial)
-    model:SetAttribute("Depth",depth)
     model:SetAttribute("Tone",C.species[kind].rarity)
     local duration=math.random(10,16)
-    local start=workspace:GetServerTimeNow()-math.random()*duration*.45
+    local entry,exit=assert(gates[side*depth]),assert(gates[-side*depth])
+    assert(math.abs(entry.Position.Z-exit.Position.Z)<.001)
+    depth=-entry.Position.Z
+    model:SetAttribute("Depth",depth)
+    local yaw=if doctor then side*math.pi/2 else math.pi-side*.65
+    local route,floor=geometry(model,side,yaw,entry,exit)
+    if not doctor then floor=math.max(3,floor) end
+    local born=workspace:GetServerTimeNow()
+    local start,removeAt=Evasion.schedule(born,duration,route,is682)
+    model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    model:SetAttribute("Born",born)
+    model:SetAttribute("Route",route)
+    model:SetAttribute("Floor",floor)
     model:SetAttribute("Start",start)
     model:SetAttribute("Duration",duration)
     model:SetAttribute("Side",side)
-    local rarity=C.species[kind].rarity
-    local age=workspace:GetServerTimeNow()-start
-    local x=Evasion.sample(age,duration,side,depth,rarity)
-    if is682 then x=reptile.laneX(x,age,duration,side) end
-    local y=if doctor then model.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(workspace:GetServerTimeNow()*5+serial))*.7
-    local z=if is682 then reptile.laneZ(-depth,side) else -depth
-    model:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,if doctor then side*math.pi/2 else math.pi-side*.65,0))
-    model.Parent=targets
-    G.live[serial]={kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model,
-        start=start,duration=duration,side=side,rarity=rarity,doctor=doctor}
+    local t={sector=zone+1,kind=kind,depth=depth,size=size,expires=start+duration,lane=lane,model=model,
+        start=start,duration=duration,side=side,rarity=C.species[kind].rarity,doctor=doctor,
+        route=route,removeAt=removeAt,long=is682 and reptile,yaw=yaw,floor=floor}
+    place(t,born,serial)
+    pending.cancel(lane)
+    G.live[serial]=t
+    model.Parent=transit
 end
-for i=1,16 do spawnTarget(i) end
+for i=1,8*#C.sectors do pending.wait(i,workspace:GetServerTimeNow()) end
+local function retire(t)
+    t.model:Destroy()
+    pending.wait(t.lane,workspace:GetServerTimeNow())
+end
 local function atDeck(pos)
     return math.abs(pos.X)<=48 and pos.Z>0 and pos.Z<=6.35 and math.abs(pos.Y-11)<5
 end
@@ -458,15 +506,20 @@ local function checkSample(p,t,sample,root,stamp,id,finish)
         else bodyPoint(t,part.Position-o,d)
     -- Bounded server rewind follows Wild. Preserve SCP-682's body/animated tail
     -- ray and separated shortened lane while enforcing the new focus aperture.
-    local u,v=Evasion.sample(stamp-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
-    local y=if t.doctor then part.Size.Y/2 else 3+math.abs(math.sin(stamp*5+id))*.7
+    local u,v=Evasion.sample(math.max(0,stamp-t.start),t.duration,t.side,t.depth,t.rarity,t.move)
+    local y=if t.doctor then t.floor or part.Size.Y/2 else (t.floor or 3)+math.abs(math.sin(stamp*5+id))*.7
     local view
     if is682 then
         u,v=reptile.laneX(u,stamp-t.start,t.duration,t.side),reptile.laneZ(v,t.side)
         local shift=Vector3.new(u,y,v)-part.Position
         view=reptile.aim(part,o-shift,d,t.side)+shift-o
     else
-        view=bodyPoint(t,Vector3.new(u,y,v)-o,d)
+        local center=Vector3.new(u,y,v)
+        if part.PivotOffset then
+            local yaw=t.yaw or t.side*math.pi/2
+            center+=CFrame.Angles(0,yaw,0):VectorToWorldSpace(part.PivotOffset:Inverse().Position)
+        end
+        view=bodyPoint(t,center-o,d)
     end
     local slack=if finish then 0 else C.optics.sampleSlack
     if not inFrame(delta,d,slack) and not inFrame(view,d,slack) then return false end
@@ -490,8 +543,7 @@ local function drillSample(p,sample,root)
     return (o-eye).Magnitude<.25 and math.abs(d.Magnitude-1)<.01 and d:Dot((target-eye).Unit)>.989
 end
 local function award(target)
-    target.model:Destroy()
-    task.delay(1,spawnTarget,target.lane)
+    retire(target)
 end
 -- Isolated admin adapter uses the existing profile, HUD and lane lifecycle.
 require(script.Parent.AdminService)(C,G,{
@@ -555,17 +607,16 @@ require(script.Parent.AdminService)(C,G,{
     spawn=function(kind)
         local species=C.species[kind]
         if not species then return false,"Неизвестный SCP" end
-        local id,lane,old
+        local lane=(species.zone-1)*8+1
+        local id,old
         for key,t in G.live do
-            if math.floor((t.lane-1)/8)+1==species.zone and (not lane or t.lane<lane) then
-                id,lane,old=key,t.lane,t
-            end
+            if t.lane==lane then id,old=key,t break end
         end
-        if not old then return false,"Свободная зона недоступна" end
-        -- Replace exactly one existing lane. Build first, so failure preserves the old target.
         spawnTarget(lane,kind)
-        G.live[id]=nil
-        old.model:Destroy()
+        if old then
+            G.live[id]=nil
+            old.model:Destroy()
+        end
         return true,"SCP появился в зоне "..species.zone
     end,
 })
@@ -601,6 +652,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             if key~="origin" and key~="direction" and key~="token" then G.cancel(uid) return end
         end
         local t=G.live[id]
+        if t and (t.model.Parent~=targets or now<t.start or now>=t.expires) then t=nil end
         local valid,view
         local attempt=G.focus[uid]
         if op=="lost" then
@@ -626,11 +678,11 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             local f=G.focus[uid] or attempt
             local x,y,composition=Quality.measure(t.model.PrimaryPart,view,aim.direction.Unit,t.kind==6)
             Quality.observe(f,now,x,y,composition,valid)
-            if item then record=Quality.finish(p,f,item,view.Magnitude,valid) end
+            if item then record=Quality.finish(p,f,item,view.Magnitude,valid,t.sector) end
         end
         if item then
             local impact=t.model:GetPivot()
-            local bonus=anomalies:reward(p,item,G.pending[uid],aim.origin.Z,now)
+            local bonus=anomalies:reward(p,item,G.pending[uid],aim.origin.Z,now,t.sector)
             award(t)
             -- Presentation data is not part of the player's saved inventory.
             local shown=table.clone(item)
@@ -738,6 +790,9 @@ task.spawn(function()
         end
     end
 end)
+game:GetService("RunService").Heartbeat:Connect(function()
+    pending.tick(workspace:GetServerTimeNow(),spawnTarget)
+end)
 local nextRoute=0
 while task.wait(.05) do
     local now=workspace:GetServerTimeNow()
@@ -753,19 +808,13 @@ while task.wait(.05) do
         end
     end
     for id,t in G.live do
-        local m=t.model
-        if now>=t.expires then
+        if now>=t.removeAt then
             G.live[id]=nil
-            m:Destroy()
-            task.defer(spawnTarget,t.lane)
+            retire(t)
         else
-            local x,z,turn=Evasion.sample(now-t.start,t.duration,t.side,t.depth,t.rarity,t.move)
-            if t.kind==C.reptile then
-                x,z=reptile.laneX(x,now-t.start,t.duration,t.side),reptile.laneZ(z,t.side)
-            end
-            local y=if t.doctor then m.PrimaryPart.Size.Y/2 else 3+math.abs(math.sin(now*5+id))*.7
-            local yaw=if t.doctor then t.side*math.pi/2 else math.pi-t.side*.65
-            m:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,yaw+turn,0))
+            place(t,now,id)
+            local folder=if now>=t.start and now<t.expires then targets else transit
+            if t.model.Parent~=folder then t.model.Parent=folder end
         end
     end
 end

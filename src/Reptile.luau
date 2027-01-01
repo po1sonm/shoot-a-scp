@@ -256,11 +256,23 @@ function R.bind(model)
             solve(parent,a,b,c,upper,lower,foot,goal)
         end
     end
-    local function sample(distance)
+    local function sample(distance,tuck)
         local t=distance/stride
         pose(t)
         local dist=math.abs((t-R.rest+.5)%1-.5)
         if dist<.045 then plant(smooth(1-dist/.045)) end
+        -- Only wild doorway travel passes a blend. Draw both pairs of limbs
+        -- inward rigidly in Core space, retaining authored stride and pad height.
+        if tuck and tuck>0 then
+            local spine=pivot*bones.Root.CFrame*bones.Root.Transform*bones.Spine.CFrame*bones.Spine.Transform
+            local rump=spine*bones.Haunch.CFrame*bones.Haunch.Transform
+            for _,li in limbs do
+                local arm=li[1]
+                local frame=(li[5] and rump or spine)*arm.CFrame
+                local inset=-math.sign(li[4].X)*.22*scale*tuck
+                arm.Transform=arm.Transform+frame:VectorToObjectSpace(V(inset,0,0))
+            end
+        end
     end
     local function turn(phase,u,angle,pairs)
         -- Opposite diagonal paws take turns. Counter-rotate the planted pair about

@@ -22,6 +22,7 @@ return function(G,p,workspace,cam,input,clock,root,latency,blocked)
     local pl={GetNetworkPing=function() return 2*latency end}
     local occluded=blocked=="blocked"
     local function visible() return not occluded end
+    local targets=workspace.Patrol.Targets
     local training=false
     local uid,limit,blend=1,432,1
     local S={active=true}
@@ -46,7 +47,7 @@ return function(G,p,workspace,cam,input,clock,root,latency,blocked)
     return follow,result,checkSample
 end
 ]],{environment={Quality=Quality,C=C,Evasion=E,Vector2=rb.Vector2,Vector3=rb.Vector3,Color3=rb.Color3,
-    Enum=rb.Enum,UDim2=rb.UDim2,task={delay=function() end}},injectGlobals=true})()
+    Enum=rb.Enum,UDim2=require("./support/offsets"),task={delay=function() end}},injectGlobals=true})()
 local function signal()
     return {Connect=function(self,f) self.fire=f end}
 end
@@ -66,6 +67,7 @@ local function trial(camId,kind,mode,bodyHeight,hz,touch,latency)
     G.live[1]=t
     local clock=function() return now end
     local world={GetServerTimeNow=clock,Patrol={Targets={GetChildren=function() return {m} end}}}
+    m.Parent=world.Patrol.Targets
     local eye=rb.Vector3.new(0,14,if kind==13 then -156 else 6)
     local cam={CFrame=rb.CFrame.lookAt(eye,eye+rb.Vector3.new(0,-.155,-1)),ViewportSize=V(1029,645)}
     local scale=cam.ViewportSize.Y/(2*math.tan(math.rad(34)))

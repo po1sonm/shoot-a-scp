@@ -61,7 +61,7 @@ for key,n in {["SCP-999"]=5,["SCP-2295"]=9} do
     assert(bones==n and specimen:GetAttribute("WalkRig")==key)
 end
 assert(#world.Pens:GetChildren()==6)
-assert(world.Landscape.Zone1 and world.Landscape.Zone2 and not world.Landscape:FindFirstChild("Zone3"))
+assert(world.Landscape.Zone1 and world.Landscape.Zone2 and world.Landscape.SectorThree:GetAttribute("SectorId")==3)
 local launch = assert(world.Landscape.PhotoRamp.Launch); assert(launch.CanCollide and math.abs(launch.CFrame.Position.Y + launch.Size.Y / 2 - 8.7) < .002)
 assert(dm.ReplicatedStorage.AdminControl:IsA("RemoteFunction") and dm.ServerScriptService.AdminCore and dm.ServerScriptService.AdminService and dm.StarterPlayer.StarterPlayerScripts.Admin)
 assert(dm.ServerScriptService.Lease and dm.ReplicatedStorage.Staff)
@@ -89,7 +89,7 @@ for _,k in legacyShops do
     end
     assert(roofs==9)
 end
-print("Verified",scripts,"embedded sources, six pens, two zones, no QA probes")
+print("Verified",scripts,"embedded sources, six pens, three zones, no QA probes")
 
 
 -- Exercise the exact server owner-plate factory/update code using Lune Roblox instances.

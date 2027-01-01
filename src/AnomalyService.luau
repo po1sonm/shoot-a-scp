@@ -105,11 +105,11 @@ return function(C,config,now,randomInteger,zoneAt)
         return C.spawnKind(location,draw,pool)
     end
     -- Only called with the item returned by Game.track and its validated final ray.
-    function service:reward(p,item,pending,originZ,t)
+    function service:reward(p,item,pending,originZ,t,sector)
         if not item or pending~=item.id or p.hand~=item.id or p.bag[#p.bag]~=item
             or (paid[p] or 0)>=item.id then return 0 end
         paid[p]=item.id
-        local location=C.species[item.kind].zone
+        local location=sector or C.species[item.kind].zone
         local e=self:active(location,t)
         if not e or e.rewardSeconds==0 or location>C.zone(p)
             or zoneAt(originZ,C.length)~=location then return 0 end

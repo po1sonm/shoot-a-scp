@@ -88,14 +88,14 @@ return function(C,cfg)
         q.x,q.y,q.last,q.composition,q.accuracy=x,y,now,composition,accuracy
     end
     -- Consume once, after the existing server transaction awards this item.
-    function Q.finish(p,f,item,range,visible)
+    function Q.finish(p,f,item,range,visible,sector)
         local q=f and f.quality
         if not q or not item or q.time<=0 or p.hand~=item.id or p.bag[#p.bag]~=item or item.quality then return end
         f.quality=nil
         local weight=cfg.finalWeight
         local composition=unit((1-weight)*q.area/q.time+weight*q.composition)
         local focus=unit(q.tracking/q.time)
-        local distance=Q.distance(p,C.species[item.kind].zone,range)
+        local distance=Q.distance(p,sector or C.species[item.kind].zone,range)
         local result=if visible then Q.result(composition*100,focus*100,distance) else Q.result(0,0,0)
         item.quality=result
         item.photoMultiplier=C.photoBonus(result)

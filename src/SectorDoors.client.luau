@@ -12,33 +12,13 @@ for _,door in sector:GetChildren() do
             a=left.CFrame,b=right.CFrame,amount=0})
     end
 end
-local elapsed=0
-local connection=game:GetService("RunService").Heartbeat:Connect(function(dt)
-    elapsed+=dt
-    if elapsed<1/30 then return end
-    local active=targets:GetChildren()
-    for _,door in doors do
-        local goal=0
-        for _,target in active do
-            if target:GetAttribute("Depth")==door.depth and target.PrimaryPart then
-                goal=math.max(goal,math.clamp((door.side*target.PrimaryPart.Position.X-29)/10,0,1))
-            end
-        end
-        if goal~=door.amount then
-            local t=door.amount+math.clamp(goal-door.amount,-elapsed*2,elapsed*4)
-            local offset=6.7*t*t*(3-2*t)
-            door.left.CFrame=door.a*CFrame.new(offset,0,0)
-            door.right.CFrame=door.b*CFrame.new(-offset,0,0)
-            door.amount=t
-        end
-    end
-    elapsed=0
-end)
-script.Destroying:Connect(function() connection:Disconnect() end)
--- Sector 02 uses the same replicated lanes. Do not assign routes or retime targets.
-local logistics=patrol.Landscape:WaitForChild("SectorTwo",10)
-local bays={}
-if logistics then
+local transit=patrol:WaitForChild("Transit")
+local Evasion=require(game.ReplicatedStorage:WaitForChild("Evasion"))
+local bays=doors
+for _,b in doors do b.single=true end
+for _,name in {"SectorTwo","SectorThree"} do
+    local logistics=patrol.Landscape:WaitForChild(name,10)
+    if not logistics then continue end
     for _,door in logistics:GetChildren() do
         local depth=door:GetAttribute("Depth")
         if not depth then continue end
@@ -56,35 +36,32 @@ if logistics then
         table.insert(bays,b)
     end
 end
-local radii=setmetatable({},{__mode="k"})
-local function updateBay(b,active,dt)
-    local request,occupied=false,false
-    for _,target in active do
-        if target:GetAttribute("Depth")~=b.depth or not target.PrimaryPart then continue end
-        local radius=radii[target]
-        if not radius then
-            local size=target:GetExtentsSize()
-            radius=math.max(size.X,size.Z)*.5
-            radii[target]=radius
-        end
-        local x=target.PrimaryPart.Position.X*b.side
-        -- 682 uses a half-length path with an intentional 10.5-stud lateral offset.
-        local short=target:GetAttribute("WalkRig")=="SCP-682"
-        local limit=short and 23 or 46
-        local clearance=limit-x
-        local margin=math.min(radius,limit*.42)
-        local approach=clearance-margin
-        if approach<= (short and 6 or 13) then request=true end
-        if approach<=3 then occupied=true end
+-- Both travel directions can request the same aperture at once.
+local function updateBay(b,active,dt,now)
+    local goal=0
+    local seconds=b.single and .25 or .72
+    for _,m in active do
+        if m:GetAttribute("Depth")~=b.depth then continue end
+        local born,start,duration=m:GetAttribute("Born"),m:GetAttribute("Start"),m:GetAttribute("Duration")
+        local route,side=m:GetAttribute("Route"),m:GetAttribute("Side")
+        if not (born and start and duration and route and side) then continue end
+        local x=m:GetPivot().X*b.side
+        goal=math.max(goal,Evasion.opening(now,born,start,duration,side==b.side,seconds,x,route.Y))
     end
-    b.hold=request and .38 or math.max(0,b.hold-dt)
-    local goal=b.hold>0 and 1 or 0
     if b.amount==goal then return end
-    -- A new target can first replicate at the plane of an already occupied gate.
-    local t=occupied and 1 or b.amount+math.clamp(goal-b.amount,-dt/.94,dt/.72)
+    local t=b.amount+math.clamp(goal-b.amount,-dt/(b.single and .5 or .94),dt/seconds)
+    if goal>t then
+        for _,m in active do
+            if m:GetAttribute("Depth")==b.depth and m:GetAttribute("Route")
+                and m:GetPivot().X*b.side>=m:GetAttribute("Route").Y then t=goal break end
+        end
+    end
     b.amount=t
     local smooth=t*t*(3-2*t)
-    if b.shutter then
+    if b.single then
+        b.left.CFrame=b.a*CFrame.new(6.7*smooth,0,0)
+        b.right.CFrame=b.b*CFrame.new(-6.7*smooth,0,0)
+    elseif b.shutter then
         b.shutter:PivotTo(b.base+Vector3.new(0,13.63*smooth,0))
     else
         b.left:PivotTo(b.a*CFrame.new(6.7*smooth,0,0))
@@ -93,10 +70,12 @@ local function updateBay(b,active,dt)
 end
 
 
--- Evaluate after replicated positions update. No change to Sector 01's heartbeat.
+-- Evaluate after replicated positions update.
 local run=game:GetService("RunService")
 run:BindToRenderStep("LogisticsDoors",Enum.RenderPriority.Last.Value-1,function(dt)
     local active=targets:GetChildren()
-    for _,bay in bays do updateBay(bay,active,math.min(dt,.1)) end
+    for _,m in transit:GetChildren() do table.insert(active,m) end
+    local now=workspace:GetServerTimeNow()
+    for _,bay in bays do updateBay(bay,active,math.min(dt,.1),now) end
 end)
 script.Destroying:Connect(function() run:UnbindFromRenderStep("LogisticsDoors") end)

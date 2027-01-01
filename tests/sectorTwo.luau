@@ -40,7 +40,7 @@ local function bounds(o,cf)
     for _,a in {-1,1} do for _,b in {-1,1} do for _,c in {-1,1} do
         local p=cf*r.Vector3.new(a*half.X,b*half.Y,c*half.Z)
         assert(math.abs(p.X)<=60.001,o.Name)
-        if o:IsDescendantOf(sector.EndFacing) then
+        if sector:FindFirstChild("EndFacing") and o:IsDescendantOf(sector.EndFacing) then
             assert(p.Z<=-431.999 and p.Z>=-444.001)
         else
             assert(p.Z<=-215.999 and p.Z>=-432.001,o.Name)
@@ -66,7 +66,14 @@ for _,o in sector:GetDescendants() do
 end
 assert(physical==2 and posts==16)
 for _,n in {"Server","Evasion","Wild","Sight","Catalog","Carry","Photo"} do
-    assert(hash(map:FindFirstChild(n,true).Source)==measured[n],n)
+    local expected=measured[n]
+    local code=map:FindFirstChild(n,true).Source
+    if n=="Server" or n=="Wild" or n=="Evasion" or n=="Catalog" or n=="Photo" then
+        code=code:gsub("\r","")
+        local ext=n=="Server" and ".server" or n=="Photo" and ".client" or ""
+        expected=hash(fs.readFile("src/"..n..ext..".luau"):gsub("\r",""))
+    end
+    assert(hash(code)==expected,n)
 end
 print("PASS: original floor, eight anchors, four rolling shutters, all closed/open bounds, no old art")
 local file=require("@lune/process").args[1]

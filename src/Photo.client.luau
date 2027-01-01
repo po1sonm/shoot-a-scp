@@ -353,7 +353,7 @@ local function training()
     label(win,300,109,245,40,"Навык "..C.level(p),27,"96EDFF")
     label(win,246,162,302,32,"Дальность  "..range,20)
     progress(win,247,205,300,36,f,points)
-    local nextSkill=C.skill[C.level(p)+1]
+    local nextSkill=C.nextRange(p)
     local perShot=C.dummy[p.dummy][1]
     label(win,241,243,312,27,nextSkill and ("До повышения  "..(nextSkill[1]-p.xp).." XP") or "Максимальная дальность",17,"B8F4FF")
     button(win,247,277,300,54,"lime","Тренировка • +"..perShot.." XP/кадр",function()

@@ -4,7 +4,7 @@ local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
 local C=require("../src/Catalog")
 local T=require("../src/CaptureTiming")
-local U,V=rb.UDim2,rb.Vector3
+local U,V=require("./support/offsets"),rb.Vector3
 local modules={CaptureTiming=T}
 local counter,badge,info,caption,stats
 local solid={}
@@ -46,7 +46,7 @@ for _,key in {"GoldenFrame","CaptureAnomaly","CaptureFrame","CaptureStages","Cap
     local env={workspace={CurrentCamera=cam},require=function(x)return x end,
         script={Parent=modules},Instance={new=node}}
     for _,k in {"Color3","CFrame","Vector2","Vector3","UDim2","ColorSequence","ColorSequenceKeypoint",
-        "Enum","NumberSequence","NumberSequenceKeypoint"} do env[k]=rb[k] end
+        "Enum","NumberSequence","NumberSequenceKeypoint"} do env[k]=if k=="UDim2" then require("./support/offsets") else rb[k] end
     modules[key]=luau.load(fs.readFile("src/"..key..".luau"),{environment=env,injectGlobals=true})()
 end
 -- Project the actual exterior corners at the readout, including the rail locks.

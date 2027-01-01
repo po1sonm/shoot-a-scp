@@ -61,7 +61,7 @@ local function run(name)
         UserSettings=function()return {GetService=function()return {SavedQualityLevel={Value=8}} end} end,
         Instance={new=node},script={Destroying=signal("end")},warn=function(msg) err=msg end}
     for _,k in {"Color3","Vector2","Vector3","CFrame","UDim2","Enum","NumberRange","NumberSequence",
-        "NumberSequenceKeypoint","ColorSequence"} do env[k]=rb[k] end
+        "NumberSequenceKeypoint","ColorSequence"} do env[k]=if k=="UDim2" then require("./support/offsets") else rb[k] end
     return compiler.load(fs.readFile("src/"..name..".luau"),{environment=env,injectGlobals=true})()
 end
 R.AnomalyFeed=run("AnomalyFeed")

@@ -177,7 +177,7 @@ end
 local watched=setmetatable({},{__mode="k"})
 local function attach(label)
  if watched[label] or not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
- local surface=label:FindFirstAncestor("ContainmentDisplay")
+ local surface=label:FindFirstAncestor("ContainmentDisplay") or label:FindFirstAncestor("BioSign")
  local crt=label:FindFirstAncestor("DrinkCRT")
  if not (surface or crt or (studio and (label:FindFirstAncestor("CameraTerminal") or label:FindFirstAncestor("CameraTerminalBoot")))) then return end
  watched[label]=true
@@ -191,6 +191,11 @@ local function attach(label)
 end
 gui.DescendantAdded:Connect(function(o) task.defer(attach,o) end)
 for _,o in ipairs(gui:GetDescendants()) do attach(o) end
+task.spawn(function()
+ local lab=workspace:WaitForChild("Patrol"):WaitForChild("Landscape"):WaitForChild("SectorThree")
+ lab.DescendantAdded:Connect(function(o) if o:IsA("TextLabel") then task.defer(attach,o) end end)
+ for _,o in lab:GetDescendants() do if o:IsA("TextLabel") then attach(o) end end
+end)
 local pens=workspace:WaitForChild("Patrol"):WaitForChild("Pens")
 local terminal=require(game.ReplicatedStorage:WaitForChild("CameraTerminal"))
 local success,mark=pcall(terminal.signContent)

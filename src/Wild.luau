@@ -2,6 +2,7 @@ return function(K,C,profile,aiming)
     local run=game:GetService("RunService")
     local tween=game:GetService("TweenService")
     local targets=workspace:WaitForChild("Patrol"):WaitForChild("Targets")
+    local transit=targets.Parent:WaitForChild("Transit")
     local zone=C.zones[2]
     local H=Color3.fromHex
     local models={}
@@ -18,10 +19,14 @@ return function(K,C,profile,aiming)
         b.Size=size b.Position=Vector3.new(0,y,-z) b.Transparency=1 b.Parent=workspace
         return b
     end
-    for i=1,5 do
-        curtains[i]=mist(14,C.length+i*7,Vector3.new(96,29,.05))
+    for id=2,#C.sectors do
+        for i=1,5 do
+            local curtain=mist(14,(id-1)*C.length+i*7,Vector3.new(96,29,.05))
+            curtain.Color=H(C.sectors[id][3])
+            curtains[curtain]=id
+        end
     end
-    local open=false
+    local open=1
     local function mask(m,v)
         for _,part in m:GetDescendants() do
             if part:IsA("BasePart") then
@@ -56,13 +61,14 @@ return function(K,C,profile,aiming)
         if not m.PrimaryPart or models[m] then return end
         local depth=m:GetAttribute("Depth")
         local tone=m:GetAttribute("Tone")
-        if not depth or not tone then return end
-        local dark=depth>C.length and not open
+        if not depth or not tone or not m:GetAttribute("Route") or not m:GetAttribute("Floor")
+            or not m:GetAttribute("Start") or not m:GetAttribute("Duration") or not m:GetAttribute("Side") then return end
+        local dark=depth>C.length*open
         local tag=Instance.new("BillboardGui")
         tag.Name="Unknown" tag.Size=UDim2.fromOffset(148,44)
         tag.StudsOffsetWorldSpace=Vector3.new(0,4.3,0)
         tag.MaxDistance=106 tag.Parent=m.PrimaryPart
-        tag.Enabled=not dark
+        tag.Enabled=false
         local d={label=tag,depth=depth,tone=tone,start=m:GetAttribute("Start"),duration=m:GetAttribute("Duration"),side=m:GetAttribute("Side")}
         tryWildWalk(m,d,os.clock())
         models[m]=d
@@ -80,27 +86,36 @@ return function(K,C,profile,aiming)
         if dark then
             mask(m,1)
             d.blur=mist(3,depth,Vector3.new(5,5,4))
-            d.blur.Shape=Enum.PartType.Ball d.blur.Color=H("9A6037") d.blur.Transparency=.56
+            d.blur.Shape=Enum.PartType.Ball d.blur.Color=H("9A6037") d.blur.Transparency=1
         end
     end
-    targets.ChildRemoved:Connect(function(m)
-        local d=models[m]
-        if d and d.blur then d.blur:Destroy() end
-        models[m]=nil
-    end)
+    for _,folder in {targets,transit} do
+        folder.ChildAdded:Connect(add)
+        folder.ChildRemoved:Connect(function(m)
+            task.defer(function()
+                if m.Parent==targets or m.Parent==transit then return end
+                local d=models[m]
+                if d then
+                    if d.blur then d.blur:Destroy() end
+                    d.label:Destroy()
+                    models[m]=nil
+                end
+            end)
+        end)
+    end
     local function gate(unlocked)
         open=unlocked
-        for _,b in curtains do
-            tween:Create(b,TweenInfo.new(.8),{Transparency=unlocked and 1 or 1-zone.haze*.64}):Play()
+        for b,id in curtains do
+            tween:Create(b,TweenInfo.new(.8),{Transparency=id<=open and 1 or 1-C.sectors[id].haze*.64}):Play()
         end
         for m,d in models do
             if d.depth<=C.length then continue end
             if d.blur then d.blur:Destroy() end
             d.label:Destroy() models[m]=nil
-            if unlocked then mask(m,0) end
+            if d.depth<=open*C.length then mask(m,0) end
         end
     end
-    gate(false)
+    gate(1)
     local Pen=require(game.ReplicatedStorage.Pen)
     local pets={}
     local pens=workspace.Patrol.Pens
@@ -143,21 +158,26 @@ return function(K,C,profile,aiming)
             if not m.PrimaryPart then continue end
             local move=m:GetAttribute("Dodge")
             if d.start and d.duration and d.side then
-                local x,z,turn=Evasion.sample(now-d.start,d.duration,d.side,d.depth,d.tone,move)
+                local age=now-d.start
+                local active=m.Parent==targets and age>=0 and age<d.duration
+                if active~=d.active then
+                    d.active=active
+                    d.label.Enabled=active and not d.blur
+                    if d.blur then d.blur.Transparency=active and .56 or 1 end
+                end
+                local long=m:GetAttribute("WalkRig")=="SCP-682"
+                local x,z,turn,tuck=Evasion.route(age,d.duration,d.side,d.depth,d.tone,move,m:GetAttribute("Route"),long and reptile)
+                local rig=m:GetAttribute("Walk049")
+                local y=m:GetAttribute("Floor")+(rig and 0 or math.abs(math.sin(now*5+tonumber(m.Name)))*.7)
+                local pos=Vector3.new(x,y,z)
+                local yaw=if rig then d.side*math.pi/2 else math.pi-d.side*.65
+                m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,yaw+turn,0))
                 if d.walk then
-                    if d.reptile then
-                        x,z=reptile.laneX(x,now-d.start,d.duration,d.side),reptile.laneZ(z,d.side)
-                    end
-                    local pos=Vector3.new(x,m.PrimaryPart.Size.Y/2,z)
-                    m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,d.side*math.pi/2+turn,0))
                     -- Drive each rig sampler by actual ground travel.
                     -- A dash is a long step, not a 5x speed-up of the walk loop.
                     d.stride=if d.reptile then 46-d.side*x elseif d.prev then d.stride+math.min((pos-d.prev).Magnitude,d.maxStride*dt) else 46-d.side*x
                     d.prev=pos
-                    d.walk(d.stride)
-                elseif not m:GetAttribute("Walk049") then
-                    local y=3+math.abs(math.sin(now*5+tonumber(m.Name)))*.7
-                    m:PivotTo(CFrame.new(x,y,z)*CFrame.Angles(0,math.pi-d.side*.65+turn,0))
+                    if long then d.walk(d.stride,tuck) else d.walk(d.stride) end
                 end
             end
         end
@@ -168,21 +188,23 @@ return function(K,C,profile,aiming)
         if elapsed<.065 then return end
         elapsed=0
         local p=profile()
-        if p and (C.zone(p)>1)~=open then gate(not open) end
+        if p and C.zone(p)~=open then gate(C.zone(p)) end
         local now=os.clock()
         local compact=aiming()
-        for _,m in targets:GetChildren() do
-            if not models[m] then add(m) end
-            local d=models[m]
-            if d and m.PrimaryPart then
-                if d.compact~=compact then
-                    d.compact=compact
-                    d.value.Visible=not compact
-                    d.label.Size=UDim2.fromOffset(compact and 100 or 148,compact and 19 or 44)
-                    d.rarity.Size=UDim2.fromOffset(compact and 100 or 148,compact and 19 or 22)
+        for _,folder in {transit,targets} do
+            for _,m in folder:GetChildren() do
+                if not models[m] then add(m) end
+                local d=models[m]
+                if d and m.PrimaryPart then
+                    if d.compact~=compact then
+                        d.compact=compact
+                        d.value.Visible=not compact
+                        d.label.Size=UDim2.fromOffset(compact and 100 or 148,compact and 19 or 44)
+                        d.rarity.Size=UDim2.fromOffset(compact and 100 or 148,compact and 19 or 22)
+                    end
+                    tryWildWalk(m,d,now)
+                    if d.blur then d.blur.Position=m.PrimaryPart.Position end
                 end
-                tryWildWalk(m,d,now)
-                if d.blur then d.blur.Position=m.PrimaryPart.Position end
             end
         end
     end)
