@@ -2,7 +2,7 @@
 
 [[Cinematic|Кинематограф захвата]] · [[GoldenFrame]] · [[QA]] · [Статус Максона](../team/status/maxon.md)
 
-**2 января 2027 · на согласовании**. Ветка `feature/maxon-magnetic-forge`, основа `main` @ `01920c0`. Это отдельная концовка четвёртой ступени. [Клип со звуком](../cinema/MetallicFrame/MetallicFrame.mp4) · [Сцена](../cinema/MetallicFrame/MagneticForge.blend) · [Стереомастер](../cinema/MetallicFrame/MagneticForge.wav) · [Сборка ветки](../SCPPhoto_Cinematic.rbxl).
+**2 января 2027 · одобрено для main**. Ветка `feature/maxon-magnetic-forge`, основа `main` @ `01920c0`. Это отдельная концовка четвёртой ступени. [Клип со звуком](../cinema/MetallicFrame/MetallicFrame.mp4) · [Сцена](../cinema/MetallicFrame/MagneticForge.blend) · [Стереомастер](../cinema/MetallicFrame/MagneticForge.wav) · [Сборка ветки](../SCPPhoto_Cinematic.rbxl).
 
 ## Что смотреть
 
@@ -67,4 +67,4 @@ lune run tests/metallic
 
 Два прохода по кадрам помогли убрать проваливание фрагментов в пол, усилить толщину профилей и отделить силуэт от дыма. После правки затухания проверен декодированный MP4. 228 кадров, 1280×720, 30 кадров/с, 7,60 с, H.264 + AAC stereo. Корреляция с WAV без сдвига 0,99768. Пик 0,8632. Уровень на кадре 172 около −65 dBFS. Проверены все четыре атаки и падение. Упакованная сцена заново открыта через bpy.
 
-Офлайн прошли `build`, `metallic`, `golden`, `cinematic`, `captureRig`, `print`, `exposure`, `sectorThree`, `gateRoutes`, `photoRamp` и `labDoors`. Проверены 60 скриптов, три района, шесть загонов, проекции 1080p и 1440p, 1–8 кубиков, пропуск, перемотка, очистка и изоляция более высоких ступеней. Lune предупреждает о неизвестном типе свойства `Terrain.VoxelGridAssetContentMap`. Сравнение сериализованных деревьев после чтения прошло. Рендер Blender и проверки Lune не заменяют просмотр в Roblox. Studio, Player, мультиклиенты и замеры FPS не запускались. Слияние в main ждёт согласования.
+Офлайн прошли `build`, `metallic`, `golden`, `cinematic`, `captureRig`, `print`, `exposure`, `sectorThree`, `gateRoutes`, `photoRamp` и `labDoors`. Проверены 60 скриптов, три района, шесть загонов, проекции 1080p и 1440p, 1–8 кубиков, пропуск, перемотка, очистка и изоляция более высоких ступеней. Lune предупреждает о неизвестном типе свойства `Terrain.VoxelGridAssetContentMap`. Сравнение сериализованных деревьев после чтения прошло. Рендер Blender и проверки Lune не заменяют просмотр в Roblox. Studio, Player, мультиклиенты и замеры FPS не запускались. Версия 5dcc887 одобрена для main 2 января 2027.
