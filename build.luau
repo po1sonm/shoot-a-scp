@@ -48,6 +48,13 @@ if fs.isFile(shopPath) then
     world.Kiosk:Destroy()
     kiosk.Parent=world
 end
+local boothPath="assets/FoundationIntakeBooth/IntakeBooth.rbxm"
+if fs.isFile(boothPath) then
+    local booth=rb.deserializeModel(fs.readFile(boothPath))[1]
+    assert(booth.Name=="Market" and booth:FindFirstChild("Seller") and booth:FindFirstChild("Header") and booth:FindFirstChild("FoundationIntakeBooth"))
+    world.Market:Destroy()
+    booth.Parent=world
+end
 local wheelPath="assets/RewardWheelTerminal/RewardWheelTerminal.rbxm"
 if fs.isFile(wheelPath) then
     local old=dm.Workspace:FindFirstChild("RewardWheelTerminal")

@@ -65,7 +65,7 @@ assert(world.Landscape.Zone1 and world.Landscape.Zone2 and world.Landscape.Secto
 local launch = assert(world.Landscape.PhotoRamp.Launch); assert(launch.CanCollide and math.abs(launch.CFrame.Position.Y + launch.Size.Y / 2 - 8.7) < .002)
 assert(dm.ReplicatedStorage.AdminControl:IsA("RemoteFunction") and dm.ServerScriptService.AdminCore and dm.ServerScriptService.AdminService and dm.StarterPlayer.StarterPlayerScripts.Admin)
 assert(dm.ServerScriptService.Lease and dm.ReplicatedStorage.Staff)
-local legacyShops={world.Market}
+local legacyShops={}
 if terminal then
     assert(dm.ReplicatedStorage.CameraTerminal:IsA("ModuleScript"))
     assert(world.Kiosk.Shop:IsA("BasePart") and not terminal.CanCollide)
@@ -80,6 +80,22 @@ if terminal then
     assert(meshes==13)
 else
     table.insert(legacyShops,world.Kiosk)
+end
+do
+    local market=world.Market
+    assert(market.Seller:IsA("BasePart") and market.Header:IsA("BasePart"))
+    assert(market.Seller.CFrame.Position==rb.Vector3.new(60,12,16))
+    local booth=assert(market:FindFirstChild("FoundationIntakeBooth"),"intake booth missing")
+    local meshes=0
+    for _,object in booth:GetDescendants() do
+        if object:IsA("MeshPart") then
+            assert(object.Anchored and not object.CanCollide and not object.CanQuery)
+            meshes+=1
+        end
+    end
+    assert(meshes==7)
+    local packaged=rb.deserializeModel(fs.readFile("assets/FoundationIntakeBooth/IntakeBooth.rbxm"))[1]
+    assert(rb.serializeModel({market})==rb.serializeModel({packaged}),"intake booth prefab differs from asset")
 end
 for _,k in legacyShops do
     local roofs=0
