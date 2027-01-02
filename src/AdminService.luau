@@ -47,7 +47,7 @@ local function start(C,G,callbacks)
         local species={}
         for i,s in ipairs(C.species) do species[i]={id=i,name=s.name,key=s.key,zone=s.zone} end
         local frames={}
-        for i,f in ipairs(C.frames) do frames[i]={id=i,name=f[3]} end
+        for i,f in ipairs(C.frameList) do frames[i]={id=f.id,name=f.name} end
         local wild={}
         for id,t in pairs(G.live) do
             table.insert(wild,{id=id,kind=t.kind,lane=t.lane})

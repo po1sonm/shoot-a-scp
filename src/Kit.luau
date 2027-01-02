@@ -79,6 +79,55 @@ function K.panel(p,x,y,w,h,c,c2,r,edge,plain)
     end
     return b
 end
+-- Vector stamps for the archive. They need no uploaded images or permissions.
+function K.frameStamp(parent,f,x,y,size)
+    local root=K.new(parent,"Frame",x,y,size,size)
+    root.Name="Stamp_"..f.icon
+    local k=size/64
+    local a,b,c=f.ink,f.body,f.accent
+    local function mark(cx,cy,w,h,color,angle)
+        local m=K.new(root,"Frame",(cx-w/2)*k,(cy-h/2)*k,w*k,h*k)
+        m.Rotation=angle or 0
+        m.BackgroundColor3=H(color) m.BackgroundTransparency=0
+        return m
+    end
+    local function loop(cx,cy,d,color,width,round,angle)
+        local m=mark(cx,cy,d,d,b,angle)
+        m.BackgroundTransparency=1
+        if round then K.round(m,d*k) end
+        K.line(m,math.max(1,width*k),color)
+    end
+    local g=f.icon
+    if g=="eclipse" or g=="orbit" then
+        loop(32,32,49,a,3,true)
+        loop(32,32,36,c,2,false,g=="orbit" and 45 or 0)
+        loop(32,32,19,a,4,true)
+        mark(32,7,9,5,c)
+    elseif g=="hourglass" then
+        loop(27,30,40,a,3) loop(37,34,40,c,2)
+        mark(32,32,4,26,a,40) mark(32,32,4,26,a,-40)
+        mark(32,21,19,3,c) mark(32,43,19,3,c)
+    elseif g=="shard" or g=="fracture" or g=="void" then
+        for i=0,3 do
+            local angle=i*math.pi/2
+            local offset=g=="void" and i*2 or 3
+            mark(32+math.cos(angle)*22+math.sin(angle)*offset,32+math.sin(angle)*22-math.cos(angle)*offset,
+                7,32,i%2==0 and a or c,i*90+(g=="shard" and 17 or 0))
+        end
+        if g=="void" then loop(32,32,21,c,4,true)
+        else mark(35,25,6,22,a,34) mark(30,40,5,21,c,g=="fracture" and -20 or 34) end
+    else
+        loop(32,32,44,a,5,false,g=="prism" and 45 or 0)
+        if g=="channel" or g=="facet" then loop(32,32,29,c,3,false,g=="facet" and 45 or 0) end
+        if g=="print" then mark(32,48,42,10,a)
+        elseif g=="brace" then mark(32,32,5,55,a,45)
+        elseif g=="ingot" then mark(32,32,16,16,c,45)
+        elseif g=="rivet" then
+            for _,u in {10,54} do for _,v in {10,54} do mark(u,v,8,8,c,45) end end
+        end
+    end
+    return root
+end
 function K.hit(b,fn)
     local t=K.new(b,"TextButton",0,0,0,0)
     t.Text="" t.Size=UDim2.fromScale(1,1) t.ZIndex=5

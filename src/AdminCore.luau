@@ -65,7 +65,7 @@ function A.validate(C,actor,raw)
         if not int(raw.kind,1,#C.species) or not C.species[raw.kind] then return nil,"Неизвестный SCP" end
         spec.kind=raw.kind
         if op=="grant" then
-            if not int(raw.tier,1,#C.frames) then return nil,"Неверная рамка" end
+            if not int(raw.tier,1,2^31-1) or not C.frameById[raw.tier] then return nil,"Неверная рамка" end
             spec.tier=raw.tier
         end
     end
@@ -88,12 +88,16 @@ function A.apply(C,G,actor,spec)
         if #p.bag>=C.capture.limit then return false,"Альбом полон" end
         if not int(p.serial,0,1e9-1) then return false,"Лимит идентификаторов" end
         local s=C.species[valid.kind]
-        local frame=C.frames[valid.tier]
+        local def=C.frameById[valid.tier]
+        -- Old grants retain their original die. A new collectible is cosmetic.
+        local face=if C.faceLuck[valid.tier] then valid.tier else 1
+        local frame=C.frames[face]
         local rate=C.multiply(s.rate,frame[2])
         p.serial+=1
         table.insert(p.bag,{id=p.serial,kind=valid.kind,rate=rate,base=s.rate,price=C.multiply(rate,C.capture.sale),
-            size=1,tier=valid.tier,mult=frame[2],mut=if valid.tier>=5 then 4 elseif valid.tier>=4 then 3 elseif valid.tier>=2 then 2 else 1,
-            dice={frame[1]}})
+            size=1,frameId=def.id,tier=def.family,rawMax=face,mult=frame[2],
+            mut=if face>=5 then 4 elseif face>=4 then 3 elseif face>=2 then 2 else 1,dice={face}})
+        C.rememberFrame(p,p.bag[#p.bag])
         p.seen[tostring(valid.kind)]=true
     else return false,"Не команда профиля" end
     return true,"Выполнено"

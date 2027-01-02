@@ -291,9 +291,51 @@ local function shop()
         label(window,left,525,width,48,"Лучшая камера  •  Дальность растёт у манекена",20,"FFEC86")
     end
 end
+-- A frame found on any copy survives selling it. The best photo still
+-- describes one particular exposure and may have a different frame.
+local function frameArchive()
+    local counts={}
+    local distinct=0
+    for key,owned in p.frameArchive or {} do
+        if not p.seen[key] or type(owned)~="table" then continue end
+        for id,got in owned do
+            if got and C.frameById[tonumber(id)] then
+                if not counts[id] then distinct+=1 end
+                counts[id]=(counts[id] or 0)+1
+            end
+        end
+    end
+    local function back() open("Досье SCP") end
+    win=K.window(center,938,624,"Рамки  •  "..distinct.."/"..#C.frameList,false,back)
+    local grid=K.new(win,"ScrollingFrame",13,94,912,448)
+    grid.ScrollBarThickness=5 grid.ScrollBarImageColor3=Color3.fromHex("8CEBFF")
+    grid.CanvasSize=UDim2.fromOffset(0,math.ceil(#C.frameList/5)*148)
+    for i,f in ipairs(C.frameList) do
+        local count=counts[tostring(f.id)] or 0
+        local unlocked=count>0
+        local cell=box(grid,6+((i-1)%5)*180,5+math.floor((i-1)/5)*148,168,136,
+            unlocked and "394362" or "262837","10121E",14,unlocked and f.ink or "4D5368",true)
+        label(cell,7,4,48,23,("#%02d"):format(i),15,"AEC2DB",true)
+        K.frameStamp(cell,f,52,10,64)
+        label(cell,4,79,160,29,f.name,19,f.ink)
+        label(cell,4,107,160,22,unlocked and ("Видов  "..count) or "Не получена",15,unlocked and "92FFB6" or "A2AEC7")
+    end
+    local cells=#C.frameList
+    local free=(5-cells%5)%5
+    if free>=2 then
+        local inf=box(grid,6+(cells%5)*180,5+math.floor(cells/5)*148,180*free-12,136,
+            "222C44","111827",14,"536A8C",true)
+        label(inf,12,17,180*free-36,33,"Коллекция Фонда",21,"A1E7FF")
+        label(inf,12,56,180*free-36,27,"Рамка не влияет на доход",17,"F0F6FF")
+        label(inf,12,86,180*free-36,27,"и класс фотографии",17,"F0F6FF")
+    end
+    button(win,20,553,225,52,"blue","‹  Досье SCP",back,21)
+    label(win,261,553,628,52,"Рамка остаётся в коллекции после продажи SCP",18,"C9DAF9")
+end
 local function index()
     win=K.window(center,1000,620,"Досье SCP",false,close)
-    label(win,16,98,694,49,C.zones[zone][1].."  •  "..C.count(p,zone).."/8",27)
+    button(win,472,99,224,48,"purple","Рамки  ›",function() open("Рамки") end,22)
+    label(win,16,98,440,49,C.zones[zone][1].."  •  "..C.count(p,zone).."/8",27)
     local n=C.count(p,zone)
     for z,def in C.zones do
         local a=box(win,17,165+(z-1)*170,146,157,z==1 and "BFFF51" or "FFEA67",z==1 and "2FA737" or "CA6816",16,z==zone and "FFFFFF" or "241F26")
@@ -324,7 +366,19 @@ local function index()
     label(mastery,405,5,266,66,perfect==total and "Коллекция собрана!" or "Сними каждый вид на S",19)
     local detail=box(win,716,98,268,291,"383544","131019",17,"484554")
     local known=p.seen[tostring(selected)]
-    card(detail,8,8,252,133,selected,1,not known)
+    local best=QualityUI.record(p,selected)
+    local f=best and C.frameById[best.frameId]
+    local owned=p.frameArchive and p.frameArchive[tostring(selected)]
+    local rarest
+    if known and type(owned)=="table" then
+        for _,def in ipairs(C.frameList) do if owned[tostring(def.id)] then rarest=def end end
+    end
+    local shown=f or rarest
+    card(detail,8,8,252,shown and 99 or 133,selected,1,not known)
+    if shown then
+        K.frameStamp(detail,shown,10,109,30)
+        label(detail,44,109,214,31,(f and "Рекорд · " or "Редчайшая · ")..shown.name,17,shown.ink)
+    end
     label(detail,0,141,268,40,known and C.species[selected].name or "???",30)
     local rate=C.species[selected].rate
     local lab=C.zone(p)>=3 and C.species[selected].zone==C.sectors[3].pool
@@ -463,6 +517,7 @@ function open(name,offer)
         label(win,18,262,532,39,"Камеры доступны у терминала «КАМЕРЫ»",20,"B6EAFF")
     elseif name=="Манекен" then training()
     elseif name=="Досье SCP" then index()
+    elseif name=="Рамки" then frameArchive()
     elseif name=="Альбом" then win=K.window(center,920,644,"Питомцы и продажа",true,close) petList(win,p,slot) slot=nil
     elseif name=="Загон" then
         terminal:start(workspace.Patrol.Pens["Pen"..p.seat].PenSign,chamber,p.seat)

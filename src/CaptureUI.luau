@@ -80,6 +80,9 @@ return function(screen,K,C,item,clock,options,play,skip)
     exit.ZIndex=10
     local lastValue,lastTick,developed="",-1,false
     local exposure=item.exposure
+    local printDef=item.frameId and C.frameById[item.frameId]
+    local printInk=printDef and H(printDef.ink)
+    local printName=printDef and printDef.name
     return function(t,fx)
         local bounds=root.AbsoluteSize
         scale.Scale=math.clamp(math.min(bounds.Y/897,bounds.X/984),.2,2.3)
@@ -105,12 +108,16 @@ return function(screen,K,C,item,clock,options,play,skip)
             local hold=clock.steel and T.steel.length-tail or 5.73
             margin=(clock.steel and 43 or 52)*T.ease(fx.age/.32)*(1-T.ease((fx.age-hold)/tail))
         end
-        badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,
-            (fx.titleDrop or 0)+margin,fx.titleAngle)
+        if printDef and show>=0 then
+            badge(printName,1,printInk,0,0)
+        else
+            badge(fx.title,fx.titleScale or pulse(t-clock.base),fx.ink,
+                (fx.titleDrop or 0)+margin,fx.titleAngle)
+        end
         caption.Visible=t>=clock.transfer and exposure~=nil
         if not caption.Visible then counter(nil,0) return end
         local rolling=stage>1 and show<0
-        local n=T.dial(exposure,stage,phase)
+        local n=if show>=0 and exposure.oneIn then exposure.oneIn else T.dial(exposure,stage,phase)
         local value=display(n,rolling)
         local sprint=math.sin(math.pi*phase)
         if value~=lastValue then
@@ -121,8 +128,13 @@ return function(screen,K,C,item,clock,options,play,skip)
             end
         end
         if terminal and rolling then caption.Visible=false end
-        caption.Text=rolling and "Проявление" or description(exposure,stage)
+        if exposure.tickets then
+            caption.Text=if show<0 then "Проявление рамки" else
+                "Шанс этой рамки после броска  ·  "..exposure.tickets.." / "..exposure.total
+        else
+            caption.Text=rolling and "Проявление" or description(exposure,stage)
+        end
         local sizePulse=.06*math.exp(-23*(t-lastTick))+.045*sprint
-        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse)*(terminal and rolling and .78 or 1),H(inks[stage]),terminal and rolling and -30 or 0)
+        counter(value,T.ease((t-clock.transfer)/.16)*(1+sizePulse)*(terminal and rolling and .78 or 1),(show>=0 and printInk) or H(inks[stage]),terminal and rolling and -30 or 0)
     end
 end

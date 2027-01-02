@@ -37,6 +37,7 @@ return function(C,roll)
                 if p.quest==nil then p.quest=0 end
                 if p.score==nil then p.score=0 end
                 if type(p.bestShots)~="table" then p.bestShots={} end
+                if type(p.frameArchive)~="table" then p.frameArchive={} end
                 if p.capacity>#C.pens then
                     p.legacyCapacity=p.capacity
                     p.capacity=#C.pens
@@ -49,6 +50,7 @@ return function(C,roll)
                         if v.rate~=nil then v.rate=C.balance(v.rate) end
                         if v.base~=nil then v.base=C.balance(v.base) end
                         if v.price~=nil then v.price=C.balance(v.price) end
+                        C.rememberFrame(p,v) -- old tier is a stable ID, never a roll
                         v.photoMultiplier=C.photoBonus(v.quality)
                         if list==p.bag then v.slot=nil v.position=nil end
                     end
@@ -92,6 +94,22 @@ return function(C,roll)
         G.cancel(uid)
         local p=G.profiles[uid]
         G.training[uid]=if on and p and not p.hand then p.seat else nil
+    end
+    -- Synchronous second half of a validated, graded capture. Not an Action op.
+    function G.confirmFrame(uid,item,record,xpBefore,eventType,draw)
+        local p=G.profiles[uid]
+        if not p or not item or item.frameId or record==nil or not item.quality
+            or G.pending[uid]~=item.id or p.hand~=item.id or p.bag[#p.bag]~=item then return end
+        local z=item.sector
+        local factors=C.frameFactors(p.cam,z,C.frameProgress(xpBefore,z),item.quality.rank,
+            C.species[item.kind].rarity,eventType)
+        local m=C.frameMultiplier(item.dice,factors)
+        local f=C.selectFrame(m,draw(1,C.frameLuck.tickets))
+        item.frameId=f.id
+        item.tier=f.family -- compatibility for the six existing timelines only
+        C.rememberFrame(p,item)
+        if record then p.bestShots[tostring(item.kind)].frameId=f.id end
+        return m
     end
     function G.returnPet(uid,id)
         local p=G.profiles[uid]
@@ -191,7 +209,7 @@ return function(C,roll)
             local base,rate,price=C.newRate(s,sector,size100,mult)
             p.serial+=1
             local item={id=p.serial,kind=t.kind,sector=sector,rate=rate,base=base,price=price,size=size100/100,
-                tier=tier,mult=mult,mut=if tier>=5 then 4 elseif tier>=4 then 3 elseif tier>=2 then 2 else 1,dice=dice}
+                rawMax=best,tier=tier,mult=mult,mut=if best>=5 then 4 elseif best>=4 then 3 elseif best>=2 then 2 else 1,dice=dice}
             table.insert(p.bag,item)
             p.seen[tostring(t.kind)]=true
             p.hand=item.id G.pending[uid]=item.id

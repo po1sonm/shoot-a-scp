@@ -8,6 +8,8 @@ local G=require(script.Parent.Game)(C,math.random)
 local event=R.Action
 local dailyConfig=require(script.Parent.DailyConfig)
 local rng=Random.new()
+local frameRandom=Random.new()
+local function frameTicket(lo,hi) return frameRandom:NextInteger(lo,hi) end
 local daily=require(script.Parent.DailyRewards)(C,dailyConfig,os.time,function(lo,hi) return rng:NextInteger(lo,hi) end)
 local lastTest,requests={},{}
 local world=workspace.Patrol
@@ -675,6 +677,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
                 t.model:SetAttribute("Dodge",t.move)
             end
         end
+        local xpBefore=p.xp
         local record,xpGain
         if ok and op=="lost" then
             local q=attempt.quality
@@ -701,11 +704,14 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         end
         if item then
             local impact=t.model:GetPivot()
+            local active=anomalies:active(t.sector,now)
+            local multiplier=G.confirmFrame(uid,item,record,xpBefore,active and active.type,frameTicket)
             local bonus=anomalies:reward(p,item,G.pending[uid],aim.origin.Z,now,t.sector)
             award(t)
             -- Presentation data is not part of the player's saved inventory.
             local shown=table.clone(item)
-            shown.exposure=C.exposure(item)
+            shown.exposure=C.exposure(item,multiplier)
+            shown.captureDepth=t.depth
             shown.newRecord=record
             shown.xpGain=xpGain
             local watchdog=math.max(C.returnDelay,Exposure.timeline(shown).finish+1.5)

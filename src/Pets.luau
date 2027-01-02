@@ -85,14 +85,22 @@ return function(K,C,card,send,notice,open)
             if s.rarity==7 then color="D3BAFF" end
             local a=box(sc,6,6+(j-1)*134,884,122,picked and "455640" or "36363F","101117",16,picked and "A3FF53" or "E4E4E4",true)
             if slot==it.id then position=(j-1)*134 end
-            card(a,10,9,103,103,it.kind,it.mut)
+            local preview=card(a,10,9,103,103,it.kind,it.mut)
+            local frame=C.frameOf(it)
+            if frame then
+                preview.UIStroke.Color=Color3.fromHex(frame.ink)
+                local plate=box(preview,3,68,97,32,"272940","111327",8,frame.ink,true)
+                K.frameStamp(plate,frame,5,4,24)
+                label(plate,30,2,63,28,"№ "..frame.rank,16,frame.ink)
+            end
             label(a,127,3,278,33,s.name.."  №"..it.id,23,color,true)
             label(a,127,34,287,25,C.rarity[s.rarity][1].."  •  ×"..it.mult,18,nil,true)
             label(a,127,58,279,26,(it.quality and it.quality.rank.." · "..it.quality.score.."/100" or "Нет оценки").."  "..C.bonusText(it),18,"FFDE8D",true)
             local gain=full and not d.inPen and C.improvement(it,weak)
             local extra=gain and ("   "..gain.." вместо №"..weak.id) or ""
             label(a,127,84,225,32,C.itemRateText(it).."/с"..extra,22,"87FF54",true)
-            label(a,421,6,174,44,d.inPen and "В загоне" or p.hand==it.id and "В руках" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
+            label(a,421,1,174,26,d.inPen and "В загоне" or p.hand==it.id and "В руках" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
+            if frame then label(a,410,27,196,26,frame.name,17,frame.ink) end
             label(a,618,6,178,44,C.money(it.price),27,"8EFF5E")
             button(a,359,62,52,46,it.favorite and "gold" or "gray","★",function() send("favorite",it.id) end,22)
             button(a,430,62,159,46,d.inPen and "blue" or "lime",d.inPen and "Забрать" or p.hand==it.id and "Убрать" or "В руки",function()

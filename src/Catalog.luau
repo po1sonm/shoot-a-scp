@@ -51,11 +51,17 @@ local C = {
     pens={{2,180},{4,14500},{6,3800000},{8,0}},
     photoTenths={C=10,B=11,A=13,S=16},
     -- Exact uniform d6: one integer draw in 1..6 for each die.
-    -- The best face selects the cinematic only; every face contributes to luck.
-    diceSides=6,
-    frames={{1,2,"Бумага","FFFCF2","CFD6DE"},{2,2,"Дерево","FFCB77","854123"},
-        {3,3,"Серебро","FFFFFF","799ACB"},{4,4,"Золото","FFF691","EA8618"},
-        {5,5,"Кристалл","68FFFF","803DF6"},{6,6,"Сингулярность","E285FF","211157"}},
+    -- Dice determine monetary Luck even when the collectible print is different.
+    diceSides=6, faceLuck={2,2,3,4,5,6},
+    frameLuck={
+        tickets=1000000,minimum=.1,maximum=24,
+        dice={base=.55,scale=1.45,product=.8,sixes=.2},
+        camera={1,1.08,1.16,1.25,1.35,1.45,1.55,1.66,1.78,1.9},
+        mastery=.35,sectorXP=.05,sector={1,1.15,1.35,1.60,1.90,2.20,2.50,2.80},
+        grade={C=.85,B=1,A=1.15,S=1.35},
+        rarity={1,1.02,1.05,1.08,1.12,1.16,1.20,1.25},
+        event={fog=1.05,magnetic_storm=1.08,scp_surge=1.10},
+    },
     names={"Пиксель","Клякса","Бип","SCP-999","SCP-2295","SCP-049","Глитч","Фантом",
         "Ирис","Кекс","Неуязвимая рептилия","Огонёк","SCP-096","Мираж","Магма","Солнце"},
     colors={"6EB5FF","FD6779","FFDB30","93F229","FF9521","FF8CD1","20EAD7","9F60FF",
@@ -103,9 +109,104 @@ function C.eventPool(zone,percent)
     end
     return pool
 end
--- Sample space: one spawn in the species' zone, then the best of n independent uniform six-sided dice.
+-- Frame IDs belong to saved photos. Only list position sets rank. Family is
+-- an existing cinematic track, never a rarity or a monetary coefficient.
+local function frame(id,name,b,key,family,style,icon,ink,body,accent)
+    return {id=id,name=name,threshold=b,animationKey=key,family=family,style=style,
+        icon=icon,ink=ink,body=body,accent=accent,geometry=style,finish=style}
+end
+C.frameList={
+    frame(1,"Бумага",1,"PAPER",1,"paper","print","FFFCF2","CFD6DE","5A687F"),
+    frame(2,"Дерево",.70,"WOOD",2,"wood","brace","FFCB77","854123","FFEDB1"),
+    frame(7,"Сталь",.46,"WOOD",2,"steel","rivet","D2EDFF","4B6078","9EBBCC"),
+    frame(3,"Серебро",.30,"SILVER",3,"silver","facet","FFFFFF","799ACB","AACFFF"),
+    frame(8,"Титан",.17,"SILVER",3,"titanium","channel","9FEFFF","283249","E5FAFF"),
+    frame(4,"Золото",.095,"GOLD",4,"gold","ingot","FFF691","EA8618","FFDB58"),
+    frame(9,"Обсидиан",.045,"GOLD",4,"obsidian","shard","FF739D","191024","B442FF"),
+    frame(5,"Кристалл",.020,"CRYSTAL",5,"crystal","prism","68FFFF","803DF6","CEAAFF"),
+    frame(10,"Антиматерия",.006,"CRYSTAL",5,"antimatter","void","D6A0FF","100B21","9D4AFF"),
+    frame(6,"Сингулярность",.0018,"SINGULARITY",6,"singularity","orbit","E285FF","211157","82FFFF"),
+    frame(11,"Парадокс",.00045,"PARADOX",6,"paradox","hourglass","FFE69C","262735","FFFDE5"),
+    frame(12,"Разлом реальности",.00010,"REALITY_RIFT",6,"rift","fracture","FFF1FC","220F27","FF2956"),
+    frame(13,"Абсолют",.00002,"ABSOLUTE",6,"absolute","eclipse","E9FFFF","090E1B","8DE4FF"),
+}
+function C.indexFrames(list)
+    local byId={}
+    for rank,f in ipairs(list) do
+        assert(f.id>0 and f.id%1==0 and not byId[f.id],"Duplicate/invalid frame id")
+        assert(f.threshold>0 and (if rank==1 then f.threshold==1 else f.threshold<list[rank-1].threshold))
+        assert(f.family and f.animationKey and f.geometry and f.icon and f.finish)
+        f.rank=rank
+        byId[f.id]=f
+    end
+    return byId
+end
+C.frameById=C.indexFrames(C.frameList)
+-- Compatibility for old dice fixtures, offline bakes and the six authored tracks.
+C.frames={}
+for face,luck in ipairs(C.faceLuck) do
+    local f=C.frameById[face]
+    C.frames[face]={face,luck,f.name,f.ink,f.body}
+end
+function C.frameOf(item)
+    return C.frameById[item.frameId or item.tier]
+end
+function C.rememberFrame(p,item)
+    local f=C.frameOf(item)
+    if not f or not item.kind then return end
+    local key=tostring(item.kind)
+    local owned=p.frameArchive[key]
+    if type(owned)~="table" then owned={} p.frameArchive[key]=owned end
+    owned[tostring(f.id)]=true
+end
+function C.frameDice(product,n,sixes)
+    local d=C.frameLuck.dice
+    local q=math.clamp((math.log(product)/n-math.log(2))/math.log(3),0,1)
+    return d.base+d.scale*(d.product*q+d.sixes*sixes/n)
+end
+function C.frameFactors(camera,z,progress,grade,rarity,eventType)
+    local c=C.frameLuck
+    local x=1+c.mastery*math.clamp(progress,0,1)+c.sectorXP*(z-1)
+    return c.camera[camera]*x*c.sector[z]*c.grade[grade]*c.rarity[rarity]*(c.event[eventType] or 1)
+end
+function C.frameMultiplier(dice,factors)
+    local count=0
+    for _,face in ipairs(dice) do if face==C.diceSides then count+=1 end end
+    local d=C.frameDice(C.diceMultiplier(dice),#dice,count)
+    return math.clamp(d*factors,C.frameLuck.minimum,C.frameLuck.maximum)
+end
+function C.frameThreshold(b,m)
+    return b*m/(1-b+b*m)
+end
+function C.frameCutoff(def,m)
+    return math.round(C.frameThreshold(def.threshold,m)*C.frameLuck.tickets)
+end
+function C.selectFrame(m,ticket,list)
+    assert(m>=C.frameLuck.minimum and m<=C.frameLuck.maximum)
+    assert(ticket%1==0 and ticket>=1 and ticket<=C.frameLuck.tickets)
+    local entries=list or C.frameList
+    for i=#entries,1,-1 do
+        if ticket<=C.frameCutoff(entries[i],m) then return entries[i] end
+    end
+    error("Missing guaranteed frame")
+end
+function C.frameExposure(f,m)
+    local steps={}
+    local total=C.frameLuck.tickets
+    -- Stages are the six existing tracks. The last stop is this print's
+    -- cumulative threshold. Its final label uses the exact disjoint interval.
+    for i=1,f.family do
+        local stop=if i==f.family then f else C.frameById[i]
+        steps[i]={oneIn=total/C.frameCutoff(stop,m)}
+    end
+    local nextFrame=C.frameList[f.rank+1]
+    local exact=C.frameCutoff(f,m)-(nextFrame and C.frameCutoff(nextFrame,m) or 0)
+    return {steps=steps,tickets=exact,total=total,oneIn=total/exact}
+end
+-- Legacy presentation for archived six-track fixtures only.
 -- Presentation metadata only. Never used to draw or credit an item.
-function C.exposure(item)
+function C.exposure(item,m)
+    if m then return C.frameExposure(C.frameOf(item),m) end
     local pool=pools[C.species[item.kind].zone]
     local previous=0
     for _,entry in ipairs(pool) do
@@ -146,6 +247,25 @@ local last=C.skill[#C.skill]
 local step=last[1]-C.skill[#C.skill-1][1]
 local extensions={}
 for i=1,4*(#C.sectors-2) do extensions[i]={last[1]+step*i,C.sectors[3][2]+54*(i-1)} end
+-- Use the same unlock milestones as range(), including shared spawn pools.
+C.frameXP={}
+for z,sector in ipairs(C.sectors) do
+    local first
+    for _,curve in {C.skill,extensions} do
+        for _,row in ipairs(curve) do
+            if row[2]>=sector[2] then first=row[1] break end
+        end
+        if first then break end
+    end
+    assert(first,"Missing sector unlock")
+    if z>1 then C.frameXP[z-1].last=first end
+    C.frameXP[z]={first=first}
+end
+C.frameXP[#C.sectors].last=(extensions[#extensions] or last)[1]
+function C.frameProgress(xp,sector)
+    local bounds=C.frameXP[sector]
+    return math.clamp((xp-bounds.first)/(bounds.last-bounds.first),0,1)
+end
 local function extra(p) return math.clamp(math.floor((p.xp-last[1])/step),0,#extensions) end
 function C.range(p)
     local ext=extensions[extra(p)]
@@ -202,14 +322,13 @@ function C.bonusText(v)
     return ("×%.2f"):format(C.photoBonus(v.quality))
 end
 function C.tier(face)
-    for i=#C.frames,1,-1 do if face>=C.frames[i][1] then return i end end
-    return 1
+    return math.clamp(face,1,C.diceSides)
 end
 -- The server calculates the whole confirmed product; no client-supplied result.
 function C.diceMultiplier(dice)
     local mult=1
     for _,number in ipairs(dice) do
-        mult*=C.frames[C.tier(number)][2]
+        mult*=C.faceLuck[number]
     end
     return mult
 end

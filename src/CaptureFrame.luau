@@ -11,10 +11,12 @@ local profile={
     {0,4,9,3,0,4},{-6.2,4.2,5,3,.56,5},{.7,5.7,2,1.4,0,6},
 }
 local function rails(parent,max)
+    local pieces={}
     local function part()
         local p=Instance.new("Part")
         p.Anchored=true
         p.Name="Rail"
+        table.insert(pieces,p)
         p.CanCollide=false
         p.CanTouch=false
         p.CanQuery=false
@@ -47,6 +49,10 @@ local function rails(parent,max)
         rails[i]=rail
     end
     return function(frame,scale,t,stage,u,flight)
+        if not frame then
+            for _,piece in pieces do piece.Transparency=1 end
+            return
+        end
         local build=stage==4 and u or 1
         local k=scale*.01
         local function shape(p,cf,x,y,z,color,alpha)
@@ -182,7 +188,9 @@ function Frame.new(parent)
     function artist.finish(p)
         for j=used+1,#pool do pool[j].Transparency=1 end
         used=0
-        if p.stage>=4 then
+        if p.customStock then
+            if metal then metal(nil) metal=nil end
+        elseif p.stage>=4 then
             metal=metal or rails(parent,#p.clock.start)
             metal(artist.base*p.cf,p.size3,p.t,p.stage,p.gild or p.u,p.rails)
         end
@@ -239,4 +247,154 @@ function Frame.paper(draw,p)
         end
     end
 end
+-- Local-space fabrication plans. Cache the bevels, etching and inlays once
+-- per exposure. Stock and the 3.17 x 3.015 emulsion are the existing print.
+local finishes={}
+Frame.finishes=finishes
+local function plan(f,build,options)
+    local parts={}
+    local lit=options.flash and Enum.Material.Neon or Enum.Material.SmoothPlastic
+    local alloy=Enum.Material.Metal
+    local function add(name,axis,x,y,z,w,h,d,color,angle,mat,travel)
+        local cf=axis*F(x,y,z)*A(0,0,angle or 0)
+        table.insert(parts,{name=name,cf=cf,w=w,h=h,d=d,color=H(color),material=mat or alloy,travel=travel})
+    end
+    for i=0,3 do
+        -- Local +Y points out from the edge. Leave the picture well clear.
+        local side=i%2==1
+        local axis=A(0,0,-i*pi/2)*F(0,side and 1.775 or 2.135,0)
+        local len=side and 4.27 or 3.55
+        local function bar(name,x,y,z,w,h,color,angle,bright,travel,depth)
+            add(name,axis,x,y,z,w,h,depth or .026,color,angle,bright and lit or alloy,travel)
+        end
+        build(bar,len,i,f)
+    end
+    -- A stamped physical seal on the film strip, clear of the specimen.
+    if f.geometry=="absolute" or f.geometry=="paradox" then
+        local center=F(0,-1.56,.227)
+        local function stamp(x,y,d,w,h,color,r,mat)
+            add("Chronometer",center,x,y,d,w,h,.018,color,r,mat)
+        end
+        stamp(0,0,0,2.83,.5,f.body)
+        for _,sign in {-1,1} do
+            stamp(sign*.92,0,.02,.92,.026,f.ink,0,lit)
+            for i=0,4 do stamp(sign*(.60+i*.154),-.096,.02,.024,.048+.014*i,f.accent) end
+        end
+        if f.geometry=="absolute" then
+            stamp(0,0,.04,.57,.57,f.body,pi/4)
+            for j=1,32 do
+                local a=j*2*pi/32
+                stamp(cos(a)*.333,sin(a)*.333,.065,.067,j%4==0 and .053 or .024,f.ink,a+pi/2,lit)
+            end
+            stamp(0,0,.08,.23,.23,f.accent,pi/4)
+            stamp(0,0,.1,.132,.132,f.ink,pi/4,lit)
+        else
+            for _,s in {-1,1} do
+                stamp(0,.177*s,.045,.36,.038,f.ink)
+                stamp(0,0,.064,.043,.436,f.ink,s*.651,lit)
+            end
+        end
+    end
+    return parts
+end
+
+function finishes.steel(b,l,i,f)
+    b("Plate",0,0,.12,l+.145,.21,f.body,0,false,nil,.14)
+    b("Brushed band",0,0,.202,l,.126,"849AB0")
+    b("Cold bevel",0,-.074,.211,l,.023,f.ink)
+    b("Seam",l*.21,0,.224,.034,.186,"202C40",-.26)
+    for _,s in {-1,1} do
+        b("Rivet",s*(l*.5-.087),0,.237,.106,.106,"30465A",pi/4)
+        b("Pin",s*(l*.5-.087),0,.254,.059,.059,f.ink,pi/4)
+    end
+    if i==0 or i==2 then
+        for j=1,8 do b("Batch mark",-.34+j*.074,0,.235,j%3==0 and .052 or .022,.12,"172135",-.16) end
+    end
+end
+function finishes.titanium(b,l,i,f)
+    b("Core",0,0,.13,l+.16,.246,f.body,0,false,nil,.16)
+    for _,s in {-1,1} do
+        b("Flange",0,s*.081,.235,l,.044,s==1 and "52698B" or "AFC6DB")
+        b("CNC shoulder",s*(l/2-.24),.03,.257,.47,.154,"78889E",-.19*s)
+        b("Ion notch",s*(l/2-.28),.026,.281,.26,.055,f.ink,-.19*s,true)
+        b("Recess",s*l*.22,0,.246,l*.27,.041,f.accent,0,true)
+    end
+    b("Coupler",0,.025,.27,.39,.189,"17273C",0,false,nil,.08)
+    for j=-1,1 do b("Vent",j*.079,.021,.325,.043,.119,f.ink,-.32,true) end
+end
+function finishes.obsidian(b,l,i,f)
+    b("Glass",0,.01,.14,l+.1,.205,f.body,0,false,nil,.15)
+    for j=1,5 do
+        local x=l*(j-3)/5
+        local sense=(i+j)%2==0 and 1 or -1
+        b("Splinter",x,.049,.223,l*.201,.153,sense>0 and "392747" or "21182D",sense*.127)
+        b("Hot seam",x+.025,0,.25,.033,.2,sense>0 and f.accent or f.ink,.46*sense,true)
+        b("Vein",x+.018*sense,.061,.266,.138,.022,"FF2745",sense*.38,true)
+    end
+    b("Flint",l/2,.055,.244,.25,.25,"3D2346",pi/4)
+    b("Heart",l/2,.055,.269,.119,.119,f.ink,pi/4,true)
+end
+function finishes.antimatter(b,l,i,f)
+    b("Void",0,.007,.13,l+.09,.19,f.body,0,false,nil,.14)
+    local sign=i%2==0 and 1 or -1
+    for j=1,3 do
+        local x=l*(j-2)/3
+        local d=.038*(j-1)*sign
+        b("Offset field",x,d+.046,.208,l*.291,.111,"412566",.04*sign)
+        b("Lightbreak",x,d+.071,.233,l*.264,.029,f.accent,.04*sign,true)
+        b("Event edge",x-.06,-.061,.247,l*.233,.02,f.ink,0,true)
+    end
+    b("Hollow",l*.42,.10,.245,.242,.242,f.accent,pi/4,true)
+    b("Absorber",l*.42,.10,.271,.194,.194,"090917",pi/4)
+    b("Satellite",-l*.328,.167,.238,.385,.028,f.ink,0,true)
+end
+function finishes.paradox(b,l,i,f)
+    local s=i<2 and 1 or -1
+    b("Past",.091*s,.074*s,.106,l+.174,.122,"B89B61",0,false,nil,.132)
+    b("Present",0,0,.199,l+.135,.16,f.body,0,false,nil,.099)
+    b("Second outline",-.056*s,.126,.244,l+.035,.043,f.ink,0,true)
+    b("Fold",l/2-.101,.05,.264,.441,.098,"C6A971",pi/4)
+    b("Reflection",0,-.057,.267,l-.14,.027,f.accent,0,true)
+    for j=-2,2 do b("Minute",j*.158,0,.265,.022,j==0 and .105 or .062,f.ink) end
+    for _,sign in {-1,1} do
+        b("Counterweight",sign*l*.278,.04,.291,.133,.133,sign==1 and f.ink or f.accent,pi/4,true,sign)
+        b("Split time",sign*l*.278,.04,.319,.075,.075,f.body,pi/4,false,sign)
+    end
+end
+function finishes.rift(b,l,i,f)
+    b("Cut",0,-.052,.124,l,.066,f.accent,0,true)
+    for j=1,4 do
+        local sign=(i+j)%2==0 and 1 or -1
+        local x=l*(j-2.5)/4
+        local y=.07+.068*sign
+        b("Disconnected",x,y,.153+sign*.046,l*.235,.194,f.body,sign*.041,false,nil,.159)
+        b("Fault face",x,y,.281,l*.221,.083,sign>0 and "57245E" or "410F32",sign*.041)
+        b("Fault line",x,y-.032,.304,l*.174,.028,sign>0 and f.accent or "DD64FF",sign*.082,true)
+        b("Rupture",x-l*.116,y,.312,.045,.266,f.ink,sign*.36,true)
+        b("Branch",x-l*.094,y+.05,.329,.15,.02,f.ink,-sign*.62,true)
+    end
+    b("Floating corner",l/2,.086,.291,.184,.184,f.accent,pi/4,true)
+end
+function finishes.absolute(b,l,i,f)
+    b("Carbon casing",0,.027,.115,l+.257,.246,f.body,0,false,nil,.194)
+    b("Contour",0,.124,.23,l+.25,.032,"839DB5")
+    b("Hollow bevel",0,.052,.25,l+.107,.084,"20324B")
+    b("Light well",0,.015,.27,l+.023,.067,"030713")
+    b("White core",0,-.044,.283,l-.014,.041,f.ink,0,true)
+    b("Mitre",l/2,.038,.305,.217,.217,"070C16",pi/4)
+    b("Cut gem",l/2,.038,.32,.113,.113,f.ink,pi/4,true)
+    local spectrum={"A391FF","6DD6FF","9FFDEC","FFDBB8","FFADDF"}
+    for j,c in spectrum do b("Prism",.068*(j-3),.096,.284,.064,.037,c,0,true) end
+end
+
+function Frame.trim(draw,p,f,build,age,options)
+    if not draw.trimParts then draw.trimParts=plan(f,build,options) end
+    local s=p.size3
+    for _,d in ipairs(draw.trimParts) do
+        local cf=d.cf
+        if d.travel and options.shake then cf*=F(.081*d.travel*sin(age*2.7),0,0) end
+        draw.box(d.name,p.cf*(cf.Rotation+cf.Position*s),d.w*s,d.h*s,d.d*s,d.color,1,d.material)
+    end
+end
+
 return Frame

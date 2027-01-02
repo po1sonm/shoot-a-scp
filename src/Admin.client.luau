@@ -152,7 +152,7 @@ local function actionSpec()
     if action=="cash" or action=="xp" then
         raw.amount=parseAmount(amount)
         if not raw.amount then return nil,"Введите целую положительную сумму" end
-    elseif action=="grant" then raw.kind=speciesID raw.tier=tier end
+    elseif action=="grant" then raw.kind=speciesID raw.tier=roster.frames[tier] and roster.frames[tier].id end
     return raw
 end
 local function confirm()

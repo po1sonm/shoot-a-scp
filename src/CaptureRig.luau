@@ -276,14 +276,16 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     -- Match the existing wild spawn scale, including the imported rig.
     local doctor=(item.kind==6 or item.kind==13) and subject.PrimaryPart:IsA("MeshPart") and subject:FindFirstChild("Pelvis",true)
     local reptile=item.kind==C.reptile and require(R.Reptile)
-    if reptile then
+    if item.captureDepth or reptile then
         -- The next spawn shares this depth and can walk directly through the
         -- paper. Mask only this client's replacement until cleanup (also on skip).
         local targets=workspace.Patrol.Targets
         local function mask(part)
             if not (part:IsA("BasePart") or part:IsA("BillboardGui")) then return end
             local model=part:FindFirstAncestorOfClass("Model")
-            if not model or model:GetAttribute("WalkRig")~="SCP-682" then return end
+            if not model then return end
+            local inLane=item.captureDepth and model:GetAttribute("Depth")==item.captureDepth
+            if not inLane and not (reptile and model:GetAttribute("WalkRig")=="SCP-682") then return end
             if part:IsA("BillboardGui") then
                 local enabled=part.Enabled
                 part.Enabled=false
@@ -369,6 +371,8 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     local base=CFrame.fromMatrix(ground,lateral,normal,lateral:Cross(normal))
     local expose=optics(rig,subject,center,span,clock,options,base)
     local drawWorld=Frame.new(rig)
+    local printDef=item.frameId and C.frameById[item.frameId]
+    local finish=printDef and Frame.finishes[printDef.finish]
     drawWorld.base=base
     local forge=timeline.steel and Steel.emitters(rig,base,options)
     local foundry=timeline.gold and Gold.emitters(rig,base,options)
@@ -536,7 +540,15 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
         if t>=clock.film then
             drawWorld.base=base
             Frame.paper(drawWorld,p)
-            Space(drawWorld,p,options)
+            -- Custom stock replaces only the final trim. Family choreography,
+            -- camera, die faces, character and readout duration are unchanged.
+            if finish and realTime>=timeline.reveal then
+                p.customStock=true
+                p.dark=0 p.power=.62 p.spill=Color3.fromHex(printDef.ink)
+                Frame.trim(drawWorld,p,printDef,finish,realTime-timeline.reveal,options)
+            else
+                Space(drawWorld,p,options)
+            end
             if forge and stage==4 then forge(p) end
             if foundry and stage==5 then foundry(p) end
             drawWorld.finish(p)
@@ -567,12 +579,13 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             fill.Range=10+4*p.size3
             fill.Brightness=blend*(options.flash and p.power or math.min(.42,p.power))
             lamp.CFrame=base*p.cf*CF(.7,.74,2.1)
-            if secondary and timeline.steel and stage==4 then
+            if secondary and p.customStock then
+                secondary.Brightness=0
+            elseif secondary and timeline.steel and stage==4 then
                 secondary.Parent.CFrame=base*p.lamp
                 secondary.Color=p.spill
                 secondary.Brightness=math.max(0,p.power-.42)*1.48
-            end
-            if secondary and stage==5 then
+            elseif secondary and stage==5 then
                 local f=p.age*30
                 local sweep=T.ease((f-119)/26)
                 secondary.Parent.CFrame=base*CF(0,1.4+sweep*14.75,-.42-sweep*4.32)
