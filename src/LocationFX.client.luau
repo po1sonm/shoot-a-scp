@@ -28,11 +28,11 @@ local function frame(parent,color,x,y,w,h)
 end
 local function dispatch(panel,e,lite)
     -- This strip fits the existing 366px instrument panel and inherits its UIScale.
-    local strip=frame(panel,"0B1325",0,86,366,26)
+    local strip=frame(panel,"131E21",0,86,366,26)
     strip.Name="FieldDispatch"
-    strip.BackgroundTransparency=.12
+    strip.BackgroundTransparency=0
     local legend=Instance.new("TextLabel")
-    legend.Font=Enum.Font.GothamBold
+    legend.Font=Enum.Font.Code
     legend.TextSize=14
     legend.Size=UDim2.fromOffset(276,26)
     legend.Position=UDim2.fromOffset(30,0)

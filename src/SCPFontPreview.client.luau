@@ -179,7 +179,8 @@ local function attach(label)
  if watched[label] or not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
  local surface=label:FindFirstAncestor("ContainmentDisplay") or label:FindFirstAncestor("BioSign")
  local crt=label:FindFirstAncestor("DrinkCRT")
- if not (surface or crt or (studio and (label:FindFirstAncestor("CameraTerminal") or label:FindFirstAncestor("CameraTerminalBoot")))) then return end
+ local instrument=label:FindFirstAncestor("AnomalyPanel") or label:FindFirstAncestor("FieldDispatch")
+ if not (surface or crt or instrument or (studio and (label:FindFirstAncestor("CameraTerminal") or label:FindFirstAncestor("CameraTerminalBoot")))) then return end
  watched[label]=true
  local queued=false
  local function update()

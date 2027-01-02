@@ -10,24 +10,36 @@ local definitions={
     scp_surge={"Всплеск SCP","FFB663","Редкие чаще · обычный фокус"},
 }
 return function(gui,K,C,sight,profile,menu,notice)
-    local box=K.panel(gui,0,0,366,81,"192B45","091224",11,"53779A",true)
+    -- Same instrument look as the camera terminal: flat dark glass, thin rim, Code font.
+    local box=K.new(gui,"Frame",0,0,366,81)
     box.Name="AnomalyPanel"
+    box.BackgroundColor3=H("131E21")
+    box.BackgroundTransparency=0
     box.Visible=false
     box.ZIndex=4
+    local edge=K.line(box,1,"536D6D")
+    edge.Transparency=.34
     local scale=Instance.new("UIScale",box)
-    local strip=K.panel(box,7,9,4,63,"FFFFFF",nil,2,false,true)
+    local strip=K.new(box,"Frame",7,9,4,63)
+    strip.BackgroundColor3=H("FFFFFF")
     local function label(name,x,y,w,h,size,left)
-        local l=K.label(box,x,y,w,h,"",size,"FFFFFF",left)
+        local l=K.new(box,"TextLabel",x,y,w,h)
         l.Name=name
-        l.UIStroke.Thickness=1
+        l.Font=Enum.Font.Code
+        l.TextSize=size
+        l.TextScaled=true
+        l.TextColor3=H("BDDEDA")
+        local fit=Instance.new("UITextSizeConstraint",l)
+        fit.MaxTextSize=size
+        if left then l.TextXAlignment=Enum.TextXAlignment.Left end
         return l
     end
     local sector=label("Sector",20,5,263,18,16,true)
     local title=label("Anomaly",19,21,266,31,25,true)
     local desc=label("Condition",20,51,339,23,19,true)
     local timer=label("Remaining",277,16,81,32,25,false)
-    timer.Font=Enum.Font.RobotoMono
-    local rail=K.panel(box,20,76,331,2,"FFFFFF",nil,1,false,true)
+    local rail=K.new(box,"Frame",20,76,331,2)
+    rail.BackgroundColor3=H("FFFFFF")
     local scope=gui.Parent:WaitForChild("Viewfinder")
     local touch=game:GetService("UserInputService").TouchEnabled
     local interference=K.new(scope,"Frame",0,0,0,0)
@@ -113,7 +125,7 @@ return function(gui,K,C,sight,profile,menu,notice)
             local ending=e.phase=="ending"
             local accent=if ending then H("95FEC9") elseif e.phase=="warning" then H("FFD272") else color
             strip.BackgroundColor3=accent rail.BackgroundColor3=accent
-            box.UIStroke.Color=accent
+            edge.Color=accent
             sector.TextColor3=accent timer.TextColor3=accent
             sector.Text="ФОНД SCP  /  "..C.sectors[e.location][1]
             title.Text=(if e.phase=="warning" then "Скоро · " else "")..def[1]
