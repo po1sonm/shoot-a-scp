@@ -44,7 +44,7 @@ return function(C,cfg,draw)
         else
             return false,"Действие недоступно"
         end
-        local balance=C.adjust(p.cash,-price)
+        local balance=C.subtract(p.cash,price)
         if not balance then return false,"Недостаточно средств" end
         d.revision+=1
         if op=="buy" then

@@ -4,6 +4,7 @@ local UIS=game:GetService("UserInputService")
 local R=game:GetService("ReplicatedStorage")
 local Tween=game:GetService("TweenService")
 local player=Players.LocalPlayer
+local C=require(R.Catalog)
 local remote=R:WaitForChild("AdminControl",15)
 if not remote then return end
 local themes={
@@ -264,7 +265,7 @@ local function rewardPage()
         end
     end)
     local r=d.lastTest
-    txt(card,24,78,910,52,"Последний тест   /   "..(r and (r.name.."    $"..r.cash.."    "..r.xp.." XP") or "Нет результатов"),19,p.cardtext)
+    txt(card,24,78,910,52,"Последний тест   /   "..(r and (r.name.."    "..C.money(r.cash).."    "..r.xp.." XP") or "Нет результатов"),19,p.cardtext)
     local function launchWheel(op)
         if working then return end
         working=true

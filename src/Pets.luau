@@ -22,13 +22,13 @@ return function(K,C,card,send,notice,open)
             end
         end
         for id in chosen do
-            if valid[id] then sum+=valid[id] count+=1 else chosen[id]=nil end
+            if valid[id] then sum=C.adjust(sum,valid[id]) count+=1 else chosen[id]=nil end
         end
         table.sort(items,function(a,b)
             if sort==2 then return C.byIncome(a.item,b.item,ascending) end
-            local x,y=value(a.item),value(b.item)
-            if x==y then return a.item.id>b.item.id end
-            return if ascending then x<y else x>y
+            local order=C.compare(value(a.item),value(b.item))
+            if order==0 then return a.item.id>b.item.id end
+            return if ascending then order<0 else order>0
         end)
         local box,label,button=K.panel,K.label,K.button
         local head=box(win,17,93,886,87,"353240","14121A",17,"FFFFFF",true)
@@ -43,7 +43,7 @@ return function(K,C,card,send,notice,open)
             modal.Name="ConfirmSale" modal.ZIndex=20
             local block=K.new(win,"TextButton",-900,-900,3000,3000)
             block.Text="" block.ZIndex=19 block.BackgroundColor3=Color3.new() block.BackgroundTransparency=.5
-            label(modal,0,21,524,54,"Продать "..#ids.." за $"..amount.."?",32)
+            label(modal,0,21,524,54,"Продать "..#ids.." за "..C.money(amount).."?",32)
             label(modal,0,84,524,42,description,20)
             button(modal,20,143,225,66,"gray","Назад",refresh)
             button(modal,267,143,232,66,"red","Подтвердить",function()
@@ -91,7 +91,7 @@ return function(K,C,card,send,notice,open)
             label(a,127,58,279,26,(it.quality and it.quality.rank.." · "..it.quality.score.."/100" or "Нет оценки").."  "..C.bonusText(it),18,"FFDE8D",true)
             local gain=full and not d.inPen and C.improvement(it,weak)
             local extra=gain and ("   "..gain.." вместо №"..weak.id) or ""
-            label(a,127,84,225,32,C.rateText(C.rate10(it)/10).."/с"..extra,22,"87FF54",true)
+            label(a,127,84,225,32,C.itemRateText(it).."/с"..extra,22,"87FF54",true)
             label(a,421,6,174,44,d.inPen and "В загоне" or p.hand==it.id and "В руках" or "В альбоме",20,d.inPen and "99FF70" or "9DD7FF")
             label(a,618,6,178,44,C.money(it.price),27,"8EFF5E")
             button(a,359,62,52,46,it.favorite and "gold" or "gray","★",function() send("favorite",it.id) end,22)
@@ -100,7 +100,7 @@ return function(K,C,card,send,notice,open)
             end,20)
             if valid[it.id] then
                 button(a,606,62,166,46,"red","Продать",function()
-                    confirm({it.id},it.price,s.name.."  •  №"..it.id.."  •  "..C.rateText(C.rate10(it)/10).."/с")
+                    confirm({it.id},it.price,s.name.."  •  №"..it.id.."  •  "..C.itemRateText(it).."/с")
                 end,20)
                 button(a,799,38,66,60,picked and "lime" or "gray",picked and "✓" or "○",function()
                     chosen[it.id]=not picked or nil

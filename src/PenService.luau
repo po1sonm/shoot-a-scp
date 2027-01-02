@@ -48,7 +48,7 @@ return function(C,G,A,tag)
         model:SetAttribute("PetId",v.id)
         model:SetAttribute("Radius",r)
         publish(b,P.rest(b.x,b.z,yaw,phase,now))
-        local caption=tag(model.PrimaryPart,C.species[v.kind].name.." • "..C.rarity[C.species[v.kind].rarity][1].."\n+"..C.rateText(C.rate10(v)/10).."/с")
+        local caption=tag(model.PrimaryPart,C.species[v.kind].name.." • "..C.rarity[C.species[v.kind].rarity][1].."\n+"..C.itemRateText(v).."/с")
         caption.TextSize=14
         caption.TextColor3=Color3.fromHex(C.rarity[C.species[v.kind].rarity][2])
         caption.Parent.MaxDistance=28

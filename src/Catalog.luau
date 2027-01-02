@@ -9,10 +9,27 @@ local C = {
     anomalyView={fogStart=26,far=150,farTouch=170,rise=1.6,fade=1.2,
         width=.23,sway=.085,transparency=.84,touchTransparency=.89,pulse=.05},
     showWildRarity=true, radius=.048, drillRadius=.092,
-    -- Required practice XP and longitudinal range, independent of equipment.
+    -- Launch strip on the field side of the safe hub. The lens travels down the
+    -- unlocked rail while the avatar stays here, independent of sector count.
+    deck={edge=6.35,height=11,tolerance=5},
+    -- Percent of a drill, then quality in hundredths. A dodge counts once per lock.
+    hunt={percent={25,34,35,42,43,44,45,46},dodge=2,cap=70,grade={C=100,B=110,A=125,S=150}},
+    -- Required skill XP and longitudinal range, independent of equipment.
     skill={{0,92},{40,140},{220,194},{650,216},{1600,257},{3800,304},{8500,350},{18500,380},{39000,409},{80000,432}},
     drill={cooldown=1.1,poseSeconds=2.8,offset=10,reach=3.8},
-    placementRadius=5.6, returnDelay=9, zoneReward=12000, questReward=4500, questGoal=3,
+    placementRadius=5.6, returnDelay=9, collectionRewards={120000,12000000}, questReward=45000, questGoal=3,
+    -- Planning anchors only: representative pen per second and large goal (seconds of
+    -- saving). These rows never create a sector, gate, camera, price or spawn pool.
+    economy={
+        {typical=250,seconds=720,baseFactor=1},
+        {typical=280000,seconds=1200,baseFactor=1},
+        {typical=90000000,seconds=1800,baseFactor=4},
+        {typical=90000000000,seconds=2100,baseFactor=4},
+        {typical="90000000000000",seconds=2400},
+        {typical="90000000000000000",seconds=2700},
+        {typical="90000000000000000000",seconds=3000},
+        {typical="90000000000000000000000",seconds=3600},
+    },
     rebirth={enabled=false},
     rarity={{"Обычный","E4E9F4"},{"Необычный","50F06B"},{"Редкий","31B6FF"},{"Элитный","FFD445"},
         {"Легенда","FF4857"},{"Мифический","CD76FF"},{"Теневой","383247"},{"Космический","8CE3FF"}},
@@ -20,18 +37,18 @@ local C = {
     cameras={
         {"Искра",0,1,"FFBB20",1,focus=1.15,assist=0},
         {"Полярис",1200,2,"16E7AB",2,focus=.96,assist=.04,catches=4},
-        {"Комета",4000,2,"309AFF",3,focus=.81,assist=.08},
-        {"Квазар",10500,3,"E055FF",4,focus=.67,assist=.12},
-        {"Солярис",24000,4,"FF5732",4,focus=.56,assist=.16},
-        {"Сириус",65000,4,"54D4F0",5,focus=.46,assist=.20},
-        {"Аврора",200000,5,"FF72B7",5,focus=.36,assist=.25},
-        {"Зенит",680000,6,"A277FF",6,focus=.27,assist=.35},
-        {"Затмение",2000000,7,"53567D",7,focus=.19,assist=.48},
-        {"Горизонт",5200000,8,"8DFFDF",8,focus=.12,assist=.6},
+        {"Комета",34000,2,"309AFF",3,focus=.81,assist=.08},
+        {"Квазар",285000,3,"E055FF",4,focus=.67,assist=.12},
+        {"Солярис",2100000,4,"FF5732",4,focus=.56,assist=.16},
+        {"Сириус",11500000,4,"54D4F0",5,focus=.46,assist=.20},
+        {"Аврора",38000000,5,"FF72B7",5,focus=.36,assist=.25},
+        {"Зенит",215000000,6,"A277FF",6,focus=.27,assist=.35},
+        {"Затмение",1250000000,7,"53567D",7,focus=.19,assist=.48},
+        {"Горизонт",7800000000,8,"8DFFDF",8,focus=.12,assist=.6},
     },
-    dummy={{10,60,"B46C38"},{16,650,"B8DBFF"},{24,3800,"FFD33C"},{36,18500,"B948FE"},
-        {72,91000,"74E7E7"},{160,405000,"FF6980"},{360,1590000,"5983FF"},{760,0,"FFFFFF"}},
-    pens={{2,110},{4,900},{6,4200},{8,0}},
+    dummy={{10,60,"B46C38"},{16,1150,"B8DBFF"},{24,66000,"FFD33C"},{36,840000,"B948FE"},
+        {72,16000000,"74E7E7"},{160,96000000,"FF6980"},{360,20000000000,"5983FF"},{760,0,"FFFFFF"}},
+    pens={{2,180},{4,14500},{6,3800000},{8,0}},
     photoTenths={C=10,B=11,A=13,S=16},
     -- Exact uniform d6: one integer draw in 1..6 for each die.
     -- The best face selects the cinematic only; every face contributes to luck.
@@ -148,13 +165,17 @@ function C.assistance(spec,errorRatio,evading)
     return strength*math.clamp(1-C.optics.steadyCore/math.max(errorRatio,.001),0,1)
 end
 function C.comfort(p,zone)
-    local band=C.optics.zones[zone]
+    local band=C.optics.zones[zone] or C.optics.zones[2]
     local lens=C.optics.lens[p.cam] or 0
-    local accessible=math.clamp((math.min(C.range(p),zone>=3 and zone*C.length or last[2])-C.sectors[zone][2])/C.length,0,1)
+    local accessible=math.clamp((math.min(C.range(p),zone*C.length)-C.sectors[zone][2])/C.length,0,1)
     return band[1]+lens*C.optics.lensNear,band[2]+lens+accessible*C.optics.rangeGrowth,band
 end
 function C.recover(start,lost,now)
     return math.min(now,start+(now-lost)*(1+C.capture.decay))
+end
+function C.atDeck(pos)
+    local d=C.deck
+    return math.abs(pos.X)<=C.half and pos.Z>0 and pos.Z<=d.edge and math.abs(pos.Y-d.height)<d.tolerance
 end
 function C.zone(p)
     for id=#C.sectors,2,-1 do if C.range(p)>=C.sectors[id][2] then return id end end
@@ -175,7 +196,7 @@ function C.photoBonus(q)
     return (q and C.photoTenths[q.rank] or 10)/10
 end
 function C.rate10(v)
-    return v.rate*(v.quality and C.photoTenths[v.quality.rank] or 10)
+    return C.multiply(v.rate,v.quality and C.photoTenths[v.quality.rank] or 10)
 end
 function C.bonusText(v)
     return ("×%.2f"):format(C.photoBonus(v.quality))
@@ -192,41 +213,104 @@ function C.diceMultiplier(dice)
     end
     return mult
 end
--- Keep small balances numeric. Larger balances travel through JSON and remotes
--- as integer decimal strings; never convert the whole string to a double.
-local threshold=1e12
+-- Money and rates are nonnegative integers. Keep the existing JSON format:
+-- small amounts are numbers, 10^12 and above are canonical decimal strings.
+-- No carry, product or division step operates on more than 12 decimal digits.
+local threshold,limb=1e12,1000000
+local function small(n)
+    return type(n)=="number" and n>=0 and n<threshold and n%1==0
+end
 local function digits(n)
     if type(n)=="string" then
         assert(n:match("^%d+$") and (#n==1 or n:sub(1,1)~="0"),"Invalid cash")
         return n
     end
-    assert(type(n)=="number" and n>=0 and n%1==0,"Invalid cash")
-    return string.format("%.0f",n)
+    assert(type(n)=="number" and n>=0 and n<=9007199254740991 and n%1==0,"Invalid cash")
+    return n==0 and "0" or string.format("%.0f",n)
+end
+local function compact(s)
+    local v=s:match("^0*(%d+)$")
+    return if #v<=12 then tonumber(v) else v
 end
 function C.balance(n)
-    local s=digits(n)
-    return if #s<=12 then tonumber(s) else s
+    if small(n) then return n end
+    return compact(digits(n))
 end
--- All item rates, purchase prices and batch deltas fit safely below 2^53.
--- Return nil on insufficient funds. Carry/borrow through six-digit limbs.
+function C.compare(a,b)
+    if small(a) and small(b) then return math.sign(a-b) end
+    local x,y=digits(a),digits(b)
+    if #x~=#y then return math.sign(#x-#y) end
+    return if x==y then 0 elseif x<y then -1 else 1
+end
+local function part(s,i)
+    return if i<=0 then 0 else tonumber(s:sub(math.max(1,i-5),i))
+end
+local function add(a,b,sign)
+    if small(a) and small(b) then
+        local n=a+b*sign
+        if n<0 then return nil end
+        return C.balance(n)
+    end
+    local x,y=digits(a),digits(b)
+    local carry,out=0,""
+    for i=0,math.max(#x,#y)-1,6 do
+        local v=part(x,#x-i)+sign*part(y,#y-i)+carry
+        out=string.format("%06d",v%limb)..out
+        carry=math.floor(v/limb)
+    end
+    if carry<0 then return nil end
+    return compact(if carry>0 then "1"..out else out)
+end
+function C.subtract(a,b) return add(a,b,-1) end
 function C.adjust(n,delta)
-    assert(delta%1==0 and math.abs(delta)<threshold)
-    if type(n)=="number" and n>=0 and n%1==0 and n<threshold then
-        if n+delta<0 then return nil end
-        if n+delta<threshold then return n+delta end
-        return C.balance(n+delta)
+    if type(delta)=="number" and delta<0 then return C.subtract(n,-delta) end
+    if type(delta)=="string" and delta:sub(1,1)=="-" then
+        assert(delta~="-0","Invalid cash")
+        return C.subtract(n,delta:sub(2))
     end
-    local s=digits(n)
+    return add(n,delta,1)
+end
+function C.multiply(a,b)
+    if small(a) and small(b) and a*b<threshold then return a*b end
+    local x,y=digits(a),digits(b)
+    local z=table.create(math.ceil(#x/6)+math.ceil(#y/6),0)
+    for i=#x,1,-6 do
+        local k,carry,ai=1+(#x-i)/6,0,part(x,i)
+        for j=#y,1,-6 do
+            local v=z[k]+ai*part(y,j)+carry
+            z[k]=v%limb
+            carry=math.floor(v/limb)
+            k+=1
+        end
+        z[k]=carry
+    end
     local out=""
-    while #s>0 do
-        local v=tonumber(s:sub(-6))+delta
-        delta=math.floor(v/1000000)
-        out=string.format("%06d",v%1000000)..out
-        s=s:sub(1,-7)
+    for i=#z,1,-1 do out..=string.format("%06d",z[i]) end
+    return compact(out)
+end
+-- Returns quotient and remainder. All game ratios have small denominators.
+function C.divide(a,d)
+    assert(small(d) and d>0 and d<=limb,"Invalid divisor")
+    if small(a) then return math.floor(a/d),a%d end
+    local x=digits(a)
+    local r,out=0,""
+    for i=(#x-1)%6+1,#x,6 do
+        local v=r*limb+part(x,i)
+        out..=string.format("%06d",math.floor(v/d))
+        r=v%d
     end
-    if delta<0 then return nil end
-    if delta>0 then out=tostring(delta)..out end
-    return C.balance(out:match("^0*(%d+)$"))
+    return compact(out),r
+end
+function C.roundRatio(a,n,d)
+    local q,r=C.divide(C.multiply(a,n),d)
+    return if 2*r>=d then C.adjust(q,1) else q
+end
+-- Only newly caught pets use the physical sector's calibration.
+function C.newRate(species,sector,size100,mult)
+    local base=C.roundRatio(C.multiply(species.rate,C.economy[sector].baseFactor),size100,100)
+    if base==0 then base=1 end
+    local rate=C.roundRatio(base,mult*2,2)
+    return base,rate,C.multiply(rate,C.capture.sale)
 end
 local units={"K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc"}
 function C.money(n)
@@ -242,16 +326,29 @@ function C.count(p,z)
     for i,v in ipairs(C.species) do if (not z or v.zone==z) and p.seen[tostring(i)] then n+=1 end end
     return n
 end
+-- Fixed point for UI only. Never feed these decimal labels back into a wallet.
+local function decimal(n,scale)
+    local whole,r=C.divide(n,scale)
+    if r==0 then return whole end
+    if type(whole)=="number" then return whole+r/scale end
+    return whole.."."..string.format("%02d",r*(100/scale)):gsub("0$","")
+end
 function C.rateText(rate)
-    local n=math.round(rate*10)
-    if n%10==0 then return C.money(n/10) end
-    return ("$%.1f"):format(n/10)
+    if type(rate)=="string" then
+        local whole=rate:match("^(%d+)%.%d+$")
+        return C.money(whole or rate)
+    end
+    if rate>=1000 or rate%1==0 then return C.money(math.floor(rate)) end
+    return (("$%.2f"):format(rate):gsub("0$",""))
+end
+function C.itemRateText(v)
+    return C.rateText(decimal(C.rate10(v),10))
 end
 -- Sort a view only. Keep the saved list and placement IDs intact.
 function C.byIncome(a,b,ascending)
-    local x,y=C.rate10(a),C.rate10(b)
-    if x==y then return a.id<b.id end
-    return if ascending then x<y else x>y
+    local order=C.compare(C.rate10(a),C.rate10(b))
+    if order==0 then return a.id<b.id end
+    return if ascending then order<0 else order>0
 end
 function C.penView(p,ascending)
     local rows=table.clone(p.pen)
@@ -268,8 +365,8 @@ function C.penView(p,ascending)
 end
 function C.improvement(candidate,resident)
     if not candidate or not resident then return end
-    local gain=C.rate10(candidate)-C.rate10(resident)
-    if gain>0 then return "+"..C.rateText(gain/10).."/с" end
+    local gain=C.subtract(C.rate10(candidate),C.rate10(resident))
+    if gain and gain~=0 then return "+"..C.rateText(decimal(gain,10)).."/с" end
 end
 function C.drinkFactor(p,key,at)
     local d=p.coffee
@@ -277,15 +374,29 @@ function C.drinkFactor(p,key,at)
     local stamp=at or (workspace and workspace:GetServerTimeNow() or os.time())
     return stamp<d.expires and d.factor or 1
 end
-function C.income10(p)
-    local sum=0
-    for _,v in ipairs(p.pen) do sum+=C.rate10(v) end
-    return sum*C.drinkFactor(p,"income")
+-- Carry fractions in 1/20000 XP units (basis points and the 3/2 drink).
+-- This computes a quote only. Only a fresh, server-scored finish commits it.
+function C.huntXP(p,rarity,rank,dodged,at)
+    local h=C.hunt
+    local percent=h.percent[rarity]+(dodged and rarity>=3 and h.dodge or 0)
+    local points=math.min(h.cap*100,percent*h.grade[rank])
+    local units=C.dummy[p.dummy][1]*points*(2*C.drinkFactor(p,"xp",at))
+    local carry=p.huntCarry or 0
+    if type(carry)~="number" or carry%1~=0 or carry<0 or carry>=20000 then carry=0 end
+    local total=units+carry
+    return math.floor(total/20000),total%20000
 end
-function C.income(p) return C.income10(p)/10 end
+-- 1/20 coin covers every photo class and the temporary 3/2 drink exactly.
+function C.income20(p,at)
+    local sum=0
+    for _,v in ipairs(p.pen) do sum=C.adjust(sum,C.rate10(v)) end
+    return C.multiply(sum,2*C.drinkFactor(p,"income",at))
+end
+function C.income10(p) return decimal(C.income20(p),2) end
+function C.income(p) return decimal(C.income20(p),20) end
 function C.baseIncome(p)
     local n=0
-    for _,v in ipairs(p.pen) do n+=v.rate end
+    for _,v in ipairs(p.pen) do n=C.adjust(n,v.rate) end
     return n
 end
 return C

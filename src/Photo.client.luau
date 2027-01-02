@@ -7,7 +7,7 @@ local QualityUI=require(R:WaitForChild("QualityUI"))
 local remote=R:WaitForChild("Action")
 local cam=workspace.CurrentCamera
 local gui=Instance.new("ScreenGui")
--- The built-in roster consumes clicks over Quest / Exit even while translucent.
+-- The built-in roster consumes clicks over settings / Exit even while translucent.
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
 gui.DisplayOrder=10
 gui.Name="SCPPhoto" gui.ResetOnSpawn=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
@@ -30,7 +30,7 @@ end
 local left,cash,top,hot=anchor(0,.5),anchor(0,1),anchor(1,0),anchor(.5,1)
 local center,tip=anchor(.5,.5),anchor(.5,0)
 center.ZIndex=8 tip.ZIndex=10
-local p,win,page,sight,receiveWheel
+local p,win,page,sight,receiveWheel,refreshScout
 local terminal,terminalBalance
 local selected,zone,slot=1,1,nil
 local money=label(cash,57,-59,235,44,"$100",34,"80FF4C",true)
@@ -57,19 +57,19 @@ if game:GetService("UserInputService").TouchEnabled then
     layout()
 end
 local function hud(show)
-    for _,v in {left,top,hot,cash} do v.Visible=show end
+    for _,v in {left,top,cash,hot} do v.Visible=show end
 end
 local function close()
     if terminal then terminal:stop() end
     terminalBalance=nil
     if win then win:Destroy() end
-    win=nil page=nil slot=nil receiveWheel=nil
+    win=nil page=nil slot=nil receiveWheel=nil refreshScout=nil
     pl:SetAttribute("DailyWindow",false)
     cash.Visible=true hud(true)
 end
 -- Station menu shortcut: consume the closing press through release so it cannot
 -- reopen a nearby ProximityPrompt in the same keypress.
-local stationExitPages={['Камеры']=true,['Загон']=true,['Манекен']=true}
+local stationExitPages={['Камеры']=true,['Загон']=true,['Манекен']=true,['Следопыт']=true}
 local stationExitHeld=false
 local stationInput=game:GetService("UserInputService")
 local function stationExitKey(_,state)
@@ -326,7 +326,10 @@ local function index()
     local known=p.seen[tostring(selected)]
     card(detail,8,8,252,133,selected,1,not known)
     label(detail,0,141,268,40,known and C.species[selected].name or "???",30)
-    label(detail,0,181,268,28,known and (rarity(selected)[1].."  •  "..C.money(C.species[selected].rate).."/с ×1") or "???",20,known and rarity(selected)[2] or "A5A4B5")
+    local rate=C.species[selected].rate
+    local lab=C.zone(p)>=3 and C.species[selected].zone==C.sectors[3].pool
+    local extra=lab and ("  ·  БЛ "..C.money(C.multiply(rate,C.economy[3].baseFactor))) or ""
+    label(detail,0,181,268,28,known and (rarity(selected)[1].."  •  "..C.money(rate).."/с"..extra) or "???",lab and 16 or 20,known and rarity(selected)[2] or "A5A4B5")
     if known then
         QualityUI.best(K,detail,QualityUI.record(p,selected))
     else
@@ -335,7 +338,7 @@ local function index()
     local bonus=box(win,716,401,268,193,"373641","15121B",17,"484554")
     icon(bonus,"Coins",12,11,82)
     label(bonus,108,11,151,37,"За зону",21)
-    label(bonus,106,48,151,45,"+"..C.money(zone*C.zoneReward),31,"8EFF61")
+    label(bonus,106,48,151,45,"+"..C.money(C.collectionRewards[zone]),31,"8EFF61")
     label(bonus,0,92,268,35,C.zones[zone][1],23)
     local claimed=p.claimed[tostring(zone)]
     button(bonus,10,127,248,56,n==8 and not claimed and "lime" or "gray",claimed and "Получено" or n==8 and "Забрать" or "Закрыто",function() if n==8 and not claimed then send("collect",zone) end end)
@@ -360,10 +363,11 @@ local function training()
         if p.hand then notice("Убери SCP в альбом") return end
         close() send("practice",p.seat)
     end,21)
-    local nextDummy=C.dummy[p.dummy+1]
+    local quoted=p.dummy
+    local nextDummy=C.dummy[quoted+1]
     label(win,244,339,306,39,nextDummy and ("После улучшения "..nextDummy[1].." XP  (+"..(nextDummy[1]-perShot)..")") or "Манекен улучшен полностью",18,"FFE678")
     button(win,247,395,300,62,nextDummy and "gold" or "gray",nextDummy and "Улучшить "..C.money(C.dummy[p.dummy][2]) or "Максимум",function()
-        if nextDummy then send("dummy",p.seat) end
+        if nextDummy then send("dummy",p.seat,quoted) end
     end)
 end
 local lowFirst=false
@@ -383,7 +387,7 @@ local function garden()
         label(win,544,88,296,29,gain and ("№"..weak.id.." → №"..best.id.."  "..gain) or "Загон заполнен",19,"FFD27A")
         label(win,544,118,296,28,#p.bag>=C.capture.limit and "Сначала освободи место в альбоме" or "«Забрать» освободит место",16)
     elseif best and not p.hand then
-        button(win,553,93,280,49,"lime","В руки  №"..best.id.."  ·  "..C.species[best.kind].name.."  "..C.rateText(C.rate10(best)/10).."/с",function()
+        button(win,553,93,280,49,"lime","В руки  №"..best.id.."  ·  "..C.species[best.kind].name.."  "..C.itemRateText(best).."/с",function()
             send("carry",best.id)
         end,16)
     end
@@ -395,7 +399,7 @@ local function garden()
             card(b,6,7,80,78,v.kind,v.mut)
             label(b,88,4,106,22,(v.favorite and "★ " or "").."№"..v.id,15,"FFDD8B")
             label(b,88,25,106,30,C.species[v.kind].name,17)
-            label(b,90,55,104,42,C.rateText(C.rate10(v)/10).."/с",19,"8FFF56")
+            label(b,90,55,104,42,C.itemRateText(v).."/с",19,"8FFF56")
             QualityUI.instance(K,b,v.quality,C.bonusText(v))
             button(b,7,124,184,46,"red","Забрать",function() send("take",v.id) end,16)
         else
@@ -406,16 +410,18 @@ local function garden()
             K.hit(b,function() if locked then notice("Нажми «Расширить»") else open("Альбом") end end)
         end
     end
-    local more=p.capacity<#C.pens
+    local quoted=p.capacity
+    local more=quoted<#C.pens
     button(win,17,544,350,60,more and "gold" or "gray",more and "Расширить "..C.money(m[2]) or "Максимум",function()
-        if more then send("capacity",p.seat) end
+        if more then send("capacity",p.seat,quoted) end
     end)
     button(win,380,544,218,60,"blue","Питомцы",function() open("Альбом") end)
     button(win,611,544,228,60,"blue","К загону",function() close() send("home") end)
 end
 local function chamber()
     local t=getmetatable(terminal)
-    local current,upgrade=C.pens[p.capacity],C.pens[p.capacity+1]
+    local quoted=p.capacity
+    local current,upgrade=C.pens[quoted],C.pens[quoted+1]
     win=terminal:window(close,760)
     local function line(y,caption,value)
         t.label(win,30,y,355,44,caption,22,"90BBB8",true)
@@ -430,7 +436,7 @@ local function chamber()
     t.label(win,381,360,341,44,upgrade and ("ЦЕНА  "..C.money(current[2])) or "МАКСИМАЛЬНЫЙ УРОВЕНЬ",21,"D4E7E5")
     t.button(win,26,441,338,78,"blue","УПРАВЛЕНИЕ SCP",function() open("Слоты") end,23)
     t.button(win,385,441,349,78,upgrade and "gold" or "gray",upgrade and "УЛУЧШИТЬ" or "МАКСИМУМ",function()
-        if upgrade then send("capacity",p.seat) end
+        if upgrade then send("capacity",p.seat,quoted) end
     end,24)
 end
 function open(name,offer)
@@ -439,6 +445,7 @@ function open(name,offer)
     if terminal then terminal:stop() end
     if win then win:Destroy() win=nil end
     terminalBalance=nil
+    refreshScout=nil
     hud(false) cash.Visible=false page=name
     receiveWheel=nil
     pl:SetAttribute("DailyWindow",name=="Награды")
@@ -460,15 +467,65 @@ function open(name,offer)
     elseif name=="Загон" then
         terminal:start(workspace.Patrol.Pens["Pen"..p.seat].PenSign,chamber,p.seat)
     elseif name=="Слоты" then page="Загон" garden()
+    elseif name=="Следопыт" then
+        win=K.window(center,704,444,"Рэй  •  Следопыт",false,close)
+        local panel=win
+        local badge=box(panel,22,101,193,221,"493C79","24213F",18,"8571BE")
+        icon(badge,"Quest",28,9,137)
+        local status=label(badge,6,150,181,54,"",23)
+        label(panel,232,99,448,48,C.zones[2][1],32)
+        label(panel,232,150,448,37,"Сделай "..C.questGoal.." снимка SCP в каньоне",22,"C5DBFF")
+        local reward=label(panel,232,251,448,56,"",30,"99FF7D")
+        local footer=box(panel,22,341,660,80,"302D49","1A192C",15,"544976")
+        local step=label(footer,15,7,385,66,"",21,"FFFFFF",true)
+        local meter,enabled
+        local action
+        action=button(footer,409,9,241,62,"lime","Принять",function()
+            if not enabled or win~=panel then return end
+            enabled=false
+            send("quest")
+            -- A throttled request has no reply. Allow retry without predicting success.
+            task.delay(1,function() if win==panel and not enabled and action.Visible then refreshScout() end end)
+        end,23)
+        local note=label(footer,406,9,244,62,"",22,"B7C7E4")
+        refreshScout=function()
+            local taken=p.quest==1
+            local paid=p.quest==2
+            local ready=taken and p.score==C.questGoal
+            local available=C.zone(p)>=2
+            local score=math.clamp(p.score,0,C.questGoal)
+            if meter then meter:Destroy() end
+            meter=progress(panel,244,198,424,39,score/C.questGoal,score.." / "..C.questGoal)
+            enabled=available and (p.quest==0 or ready)
+            action.Visible=enabled
+            note.Visible=not enabled
+            reward.Text=(paid and "Получено  " or "Награда  +")..C.money(C.questReward)
+            if paid then
+                status.Text="Завершено"
+                step.Text="Все снимки переданы Рэю"
+                note.Text="Награда получена"
+            elseif ready then
+                status.Text="Готово к сдаче"
+                step.Text="Передай снимки Рэю"
+                action.TextLabel.Text="Забрать награду"
+            elseif taken then
+                status.Text="В процессе"
+                step.Text="Снимай SCP в каньоне. Осталось "..(C.questGoal-score)
+                note.Text="Вернись к Рэю"
+            elseif available then
+                status.Text="Доступно"
+                step.Text="Прими задание перед съёмкой"
+                action.TextLabel.Text="Принять"
+            else
+                status.Text="Закрыто"
+                step.Text="Тренируйся на манекене до дальности "..C.zones[2][2].." м"
+                note.Text="Сейчас "..C.range(p).." м"
+            end
+            status.TextColor3=Color3.fromHex(paid and "A9DFFF" or ready and "FFDB66" or taken and "79EAFF" or available and "AEFF80" or "C1BCD6")
+        end
+        refreshScout()
     else
-        win=K.window(center,660,431,"Следопыт",false,close)
-        icon(win,"Quest",22,110,200)
-        label(win,234,109,409,51,C.zones[2][1],30)
-        label(win,234,165,409,38,C.questGoal.." SCP  •  Дальность от "..C.zones[2][2].." м",21)
-        progress(win,243,222,390,39,p.score/C.questGoal,p.score.."/"..C.questGoal)
-        label(win,234,271,409,52,"+"..C.money(C.questReward),34,"84FF46")
-        button(win,18,342,300,65,"blue","К следопыту",function() close() send("scout") end)
-        button(win,335,342,306,65,p.quest==2 and "gray" or "lime",({"Принять","Забрать","Выполнено"})[p.quest+1],function() send("quest") end)
+        close()
     end
 end
 for i,t in {{"Sell","Питомцы","Альбом"},{"Shop","Магазин","Магазин"},{"Index","Досье SCP","Досье SCP"}} do
@@ -511,21 +568,17 @@ end
 terminalTags:GetInstanceAddedSignal("RewardWheelIdle"):Connect(startTerminalIdle)
 terminalTags:GetInstanceRemovedSignal("RewardWheelIdle"):Connect(stopTerminalIdle)
 for _,light in terminalTags:GetTagged("RewardWheelIdle") do startTerminalIdle(light) end
-local quest=button(top,-198,15,175,48,"purple","     Задание",function() open("Задание") end,21)
-quest.Name="Quest"
-icon(quest,"Quest",-18,-7,59)
+pl.CharacterRemoving:Connect(function()
+    if page=="Следопыт" then close() end
+end)
 local function bar()
     for _,child in hot:GetChildren() do if child:IsA('GuiObject') then child:Destroy() end end
     local n=math.min(7,#p.bag)
-    local x=-(n+1)*26
-    local start=box(hot,x,-61,49,49,"62D8FF","3064BB",9,"FFFFFF")
-    icon(start,"Camera",1,1,47)
-    start.Name="Shoot"
-    K.hit(start,function() send("launch") end)
+    local x=-24-(n-1)*53/2
     for i=1,n do
         local v=p.bag[#p.bag-i+1]
-        local b=card(hot,x+i*53,-61,48,49,v.kind,v.mut)
-        label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.rateText(C.rate10(v)/10).."/с",12,"92FF63")
+        local b=card(hot,x+(i-1)*53,-61,48,49,v.kind,v.mut)
+        label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.itemRateText(v).."/с",12,"92FF63")
         K.hit(b,function() slot=v.id open("Альбом") end)
     end
 end
@@ -541,7 +594,7 @@ for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"s
         return setting[2].." • "..(sight.option(key,change) and "вкл" or "выкл")
     end
     local control
-    control=button(top,-198,77+(i-1)*43,175,35,"gray",title(false),function()
+    control=button(top,-198,15+(i-1)*43,175,35,"gray",title(false),function()
         control.TextLabel.Text=title(true)
     end,16)
 end
@@ -568,9 +621,18 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
         if menu=="PracticeXP" then sight.trained() menu=nil end
         if item then
             selected=item.kind zone=C.species[item.kind].zone
-            sight.flash(item,bar,impact)
+            local promotion
+            if previous and C.range(p)>C.range(previous) then
+                promotion=if C.zone(p)>C.zone(previous) then "Открыт "..C.sectors[C.zone(p)][1]
+                    else "Навык "..C.level(p).."  •  "..C.range(p).." м"
+            end
+            sight.flash(item,function()
+                bar()
+                if promotion then notice(promotion) end
+            end,impact)
         elseif msg then notice(msg) end
         if menu then open(menu)
+        elseif page=="Следопыт" and refreshScout then refreshScout()
         elseif page=="Камеры" and win then
             local changed=not previous or p.cam~=previous.cam or p.serial~=previous.serial
             if not changed then

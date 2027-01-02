@@ -71,7 +71,7 @@ return function(gui,K,C,sight,profile,menu,notice)
     end
     local receipt
     local onPhoto=R.Action.OnClientEvent:Connect(function(_,_,item,_,_,bonus)
-        if type(item)=="table" and bonus and bonus>0 then receipt=bonus end
+        if type(item)=="table" and bonus and bonus~=0 then receipt=bonus end
     end)
     local elapsed=0
     local last,second,layout,lastBounds

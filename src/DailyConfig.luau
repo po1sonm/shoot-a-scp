@@ -1,6 +1,7 @@
 -- Cash multipliers are seconds of income. XP multipliers are fractions of a full level.
 return {
     cooldown=24*60*60,
+    maxLensShare=2, -- maximum cash prize = half the next unowned lens
     zeroIncome=1, -- use 1 coin/sec when the pen produces nothing
     sectors={
         {name="Монеты",       weight=30,cash=10, xp=0,  tint="66D9D0"},

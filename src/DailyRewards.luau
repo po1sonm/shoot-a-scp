@@ -2,10 +2,11 @@
 return function(C,cfg,now,draw)
     local D={}
     local stages=setmetatable({},{__mode="k"})
-    local total=0
+    local total,longest=0,0
     for _,s in cfg.sectors do
         assert(s.weight>0 and s.weight%1==0 and (s.cash>0 or s.xp>0))
         total+=s.weight
+        longest=math.max(longest,s.cash)
     end
     assert(#cfg.sectors==8 and total==100)
 
@@ -13,13 +14,22 @@ return function(C,cfg,now,draw)
         local xpFactor=C.drinkFactor(p,"xp")
         local income=C.baseIncome(p) -- photo class only boosts passive pen ticks
         if income==0 then income=cfg.zeroIncome end
+        -- Prices are computed from the server's ownership chain, not the
+        -- equipped camera. Preserve sector ratios even with a lucky pen.
+        for i=2,#C.cameras do
+            if not (p.owned and p.owned[tostring(i)]) then
+                local limit=C.divide(C.cameras[i][2],cfg.maxLensShare*longest)
+                if C.compare(income,limit)>0 then income=limit end
+                break
+            end
+        end
         -- At max level, keep awarding XP using the last full interval.
         local level=math.min(C.level(p),#C.skill-1)
         local levelXP=C.skill[level+1][1]-C.skill[level][1]
         local sectors={}
         for i,s in ipairs(cfg.sectors) do
             sectors[i]={index=i,name=s.name,tint=s.tint,weight=s.weight,
-                cash=math.round(s.cash*income),xp=math.round(math.round(s.xp*levelXP)*xpFactor)}
+                cash=C.multiply(income,s.cash),xp=math.round(math.round(s.xp*levelXP)*xpFactor)}
         end
         local d=p.daily or {}
         return {sectors=sectors,nextFree=d.nextFree or 0,revision=d.revision or 0,
