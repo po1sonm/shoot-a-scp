@@ -1,5 +1,5 @@
 -- Owner import: cinema/Exposure.wav, a single bank. Times are source seconds.
-local Audio={assetId=96677688205197,silverId=118222739073057,goldId=117611277201875,steelId=0}
+local Audio={assetId=96677688205197,silverId=118222739073057,goldId=117611277201875,steelId=0,horizonId=0}
 -- Optional owner-authorized stereo master. Never wait for the CDN in the render loop.
 function Audio.silver(parent)
     if Audio.silverId<=0 then return end
@@ -30,6 +30,16 @@ function Audio.steel(parent)
     master.Parent=parent
     return master
 end
+-- Owner-authorized EventHorizon.wav starts at SilverPrint frame 505.
+function Audio.horizon(parent)
+    if Audio.horizonId<=0 then return end
+    local sound=Instance.new("Sound")
+    sound.Name="EventHorizon"
+    sound.SoundId="rbxassetid://"..Audio.horizonId
+    sound.Volume=.74
+    sound.Parent=parent
+    return sound
+end
 local bank={
     -- offset, duration, level, local fallback, fallback pitch
     turn={.10,.71,.29,"air",1.56}, catch={1,.17,.22,"tap",.91},
@@ -46,10 +56,11 @@ local bank={
     eclipse={17.5,2.45,.54,"impact",.68},
     tick={8.5,.075,.135,"click",2.22},
 }
-local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_explosion_03.mp3",
+local files={air="action_falling.ogg",rise="action_falling.ogg",impact="action_jump_land.mp3",
     click="volume_slider.ogg",tap="action_jump_land.mp3",roll="action_footsteps_plastic.mp3"}
 -- Separate from Exposure.wav. Never route a forge impact into the generic blast slot.
 local hardware={
+    infall={0,.41,.38,"rise",.51}, pinch={0,.16,.49,"roll",.54}, nova={0,.7,.52,"tap",.58},
     field={0,.53,.42,"roll",.71}, anvil={0,.46,.54,"tap",.67},
     strike={0,.39,.45,"click",.83}, quench={0,.67,.59,"tap",.52},
     hone={0,.58,.41,"air",1.82},
@@ -76,6 +87,10 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    infall={{"air",.49,2.1,.42,.67,.01,6,0,-5},{"roll",.36,1.9,.51,.51,.03,4,0,-9}},
+    pinch={{"tap",.15,.62,.44,.73,.01,8,-2,-7}},
+    nova={{"click",.19,1.22,.81,.82,.04,2,1,-1},{"roll",.87,.59,.42,.92,0,9,-2,-10},
+          {"air",1.94,1.45,.49,.8,0,4,-3,1}},
     field={{"rise",.33,.55,2.1,1,.05,4,-3,3},{"roll",.41,.84,.35,.74,.03,8,2,-4}},
     anvil={{"tap",.19,1.53,.61,.8,0,3,-4,-1},{"roll",.43,1.05,.54,.75,0,6,0,-1}},
     strike={{"click",.2,1.63,.88,.53,.02,3,-4,4},{"roll",.32,1.85,.56,.67,0,5,-2,0},{"tap",.5,.76,.53,.82,.04,5,0,1}},
@@ -131,17 +146,15 @@ local function texture(parent,name,layer,gain,pitch)
         {Volume=s.Volume*layer[6],PlaybackSpeed=layer[4]*pitch}):Play()
     debris:AddItem(s,seconds+.01)
 end
-function Audio.play(parent,name,gain,pitch)
-    local cue=hardware[name] or bank[name]
+local function voice(parent,name,gain,pitch,cue,loaded,sound)
     local key=cue[4]
     -- On an unavailable or unapproved bank use a resident sound immediately.
-    local loaded=not hardware[name] and imported and templates.bank.IsLoaded
     if not loaded and beds[name] then
         for _,layer in ipairs(beds[name]) do
             texture(parent,name,layer,cue[3]*(gain or 1)*.52,pitch or 1)
         end
     end
-    local sound=templates[loaded and "bank" or key]:Clone()
+    sound=sound or templates[key]:Clone()
     sound.Name=name
     sound.PlaybackSpeed=(pitch or 1)*(loaded and 1 or cue[5])
     sound.Volume=cue[3]*(gain or 1)*(loaded and 1 or .59)
@@ -156,6 +169,7 @@ function Audio.play(parent,name,gain,pitch)
     end
     sound.Parent=parent
     if loaded then
+        assert(sound.IsLoaded and sound.TimeLength>=cue[1]+cue[2],"Cue not resident")
         sound.PlaybackRegionsEnabled=true
         sound.PlaybackRegion=NumberRange.new(cue[1],cue[1]+cue[2])
         sound.TimePosition=cue[1]
@@ -166,5 +180,59 @@ function Audio.play(parent,name,gain,pitch)
     end
     sound:Play()
     debris:AddItem(sound,duration+.015)
+end
+-- The template's IsLoaded is not proof that a new playback instance is
+-- seekable. Prime the actual voices used by the two shutter transients.
+function Audio.prepare(parent)
+    local ready={}
+    if imported then
+        for _,name in {"shutter","hit","beam","spin","turn","catch","charge","fold","paper"} do
+            local s=templates.bank:Clone()
+            s.Name=name.."Bank"
+            s.Parent=parent
+            ready[name]=s
+        end
+    end
+    return ready
+end
+function Audio.play(parent,name,gain,pitch,ready)
+    local cue=hardware[name] or bank[name]
+    if not cue then return false end
+    if not hardware[name] and imported and (templates.bank.IsLoaded or (ready and ready[name] and ready[name].IsLoaded)) then
+        local s=ready and ready[name] or templates.bank:Clone()
+        if ready then ready[name]=nil end
+        local ok=pcall(voice,parent,name,gain,pitch,cue,true,s)
+        if ok then return true end
+        s:Destroy()
+    end
+    voice(parent,name,gain,pitch,cue,false)
+    return true
+end
+-- Accept a master only at its own cut, and never restart a dead/stalled
+-- transport halfway through a shutter. Return false for individual cues.
+function Audio.track(master)
+    local finished=not master
+    local playing=false
+    local last,changedAt=0,0
+    return function(elapsed)
+        if finished or elapsed<0 then return false end
+        if not playing then
+            if elapsed>.115 then finished=true return false end
+            if not master.IsLoaded or master.TimeLength<=elapsed then return false end
+            master.TimePosition=elapsed
+            master:Play()
+            playing=true
+            last,changedAt=elapsed,elapsed
+        end
+        local pos=master.TimePosition
+        if math.abs(pos-last)>.003 then last,changedAt=pos,elapsed end
+        if elapsed>=master.TimeLength or (not master.IsPlaying and elapsed>.085) or elapsed-changedAt>.18 then
+            finished=true
+            master:Stop()
+            return false
+        end
+        if math.abs(pos-elapsed)>.145 and elapsed-changedAt<.095 then master.TimePosition=elapsed end
+        return master.IsPlaying
+    end
 end
 return Audio

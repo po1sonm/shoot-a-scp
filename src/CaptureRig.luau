@@ -1,6 +1,7 @@
 -- Temporary, client-only camera choreography. Never move the live server target.
 local R=game:GetService("ReplicatedStorage")
 local Models=require(R.Models)
+local Horizon=require(script.Parent.EventHorizon)
 local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(R.CaptureTiming)
@@ -8,6 +9,7 @@ local Frame=require(R.CaptureFrame)
 local Stages=require(R.CaptureStages)
 local Space=require(R.CaptureAnomaly)
 local Dice=require(R.CaptureDice)
+local Photos=require(R.PrintPhotos)
 local V,CF,H=Vector3.new,CFrame.new,Color3.fromHex
 local function strip(parent,color)
     local p=Instance.new("Part")
@@ -324,7 +326,6 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     local right=direction:Cross(Vector3.yAxis).Unit
     local up=right:Cross(direction)
     local side=right*(from.X>0 and -1 or 1)
-    local endSide=right*(center.X>0 and -1 or 1)
     -- Two trailing edges describe the rotation of the physical camera.
     -- Sample the actual pose curve, not a frame-rate-dependent particle trail.
     local traces={}
@@ -375,6 +376,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     local finish=printDef and Frame.finishes[printDef.finish]
     drawWorld.base=base
     local forge=timeline.steel and Steel.emitters(rig,base,options)
+    local singularity=timeline.horizon and Horizon.emitters(rig,base,options)
     local foundry=timeline.gold and Gold.emitters(rig,base,options)
     local stagePose=Stages(timeline,options,play)
     local dice=Dice(rig,item,clock,play,C,cam)
@@ -388,63 +390,38 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     fill.Brightness=0
     fill.Range=13
     local secondary
-    if (timeline.gold or timeline.steel) and options.flash then
+    if (timeline.gold or timeline.steel or timeline.horizon) and options.flash then
         secondary=Instance.new("PointLight",strip(rig,"FFFFFF"))
         secondary.Range=22
         secondary.Brightness=0
         secondary.Color=H("FFB33B")
     end
-    local relief
-    -- Freeze the client copy, including the sampled walk pose. Preserve
-    -- textured skinned assets as a miniature sculpture in the print.
+    local printImage=Photos(rig,session,item.kind)
+    local released=false
     local function develop(p)
-        if not relief then
-            if walk then walk(contactDistance) walk=nil end
-            relief={}
-            -- Derive the neutral frame from the last rendered pose, including direct skips.
-            local root=subject:GetPivot()*CF(offset.Position)
-            for _,b in ipairs(subject:GetDescendants()) do
-                if reptile and b:IsA("Bone") then
-                    table.insert(relief,{b,b.Transform})
-                elseif not reptile and b:IsA("BasePart") then
-                    table.insert(relief,{b,root:ToObjectSpace(b.CFrame),b.Size})
-                end
-            end
-        end
+        local face=base*p.cf
+        printImage(face,p)
+        if released then return end
+        if walk then walk(contactDistance) walk=nil end
         local f=p.fold
-        local target=base*p.cf
-        if reptile then
-            local printPose=reptile.print
-            local world=target:PointToWorldSpace(printPose.center*p.size3)
-            local rotation=impact.Rotation:Lerp(target.Rotation*printPose.rotation,f)
-            local scale=subjectScale+(printPose.scale*p.size3-subjectScale)*f
-            subject:ScaleTo(scale)
-            for _,v in relief do
-                local pose=v[2]:Lerp(CFrame.identity,f)
-                v[1].Transform=pose.Rotation+pose.Position*(scale/subjectScale)
-            end
-            subject:PivotTo(CF(center:Lerp(world,f))*rotation)
+        if f>=1 then
+            released=true
+            -- The clone is entirely local. Nothing three-dimensional survives on the emulsion.
+            subject:Destroy()
             return
         end
-        local zoom=2.49*p.size3/span
-        local facing=target.Rotation*CFrame.Angles(0,math.pi,0)
-        local rotation=impact.Rotation:Lerp(facing,f)*CFrame.Angles(.22*math.sin(math.pi*f),0,-.38*math.sin(math.pi*f))
-        local factor=1+(zoom-1)*f
-        local depth=1-.79*f
-        local location=target:PointToWorldSpace(V(0,.41,doctor and 1.31 or .47)*p.size3)
-        local pivot=CF(center:Lerp(location,f))*rotation
-        if doctor then
-            subject:ScaleTo(subjectScale*factor)
-            subject:PivotTo(pivot*CF(-offset.Position*factor))
-        else
-            for _,v in ipairs(relief) do
-                local b,rest,sz=v[1],v[2],v[3]
-                local xyz=rest.Position
-                b.Size=V(sz.X,sz.Y,sz.Z*depth)*factor
-                b.CFrame=pivot*CF(V(xyz.X,xyz.Y,xyz.Z*depth)*factor)*rest.Rotation
-            end
+        local factor=1-.91*f
+        local dest=face:PointToWorldSpace(V(0,.424,.2)*p.size3)
+        local pose=CF(center:Lerp(dest,f))*impact.Rotation:Lerp(face.Rotation,f)
+        subject:ScaleTo(subjectScale*factor)
+        subject:PivotTo(pose*CF(-offset.Position*factor))
+        for _,part in subject:GetDescendants() do
+            if part:IsA("BasePart") then part.LocalTransparencyModifier=T.ease((f-.36)/.61) end
         end
     end
+    local aperture=math.max(68,entry and entry.fov or oldFov)
+    local entryPose
+    local clearance,lastView=0,nil
     local function draw(realTime)
         local t=timeline.motion and timeline.motion(realTime) or realTime
         local strike=T.unit((t-T.shutter)/.18)
@@ -489,44 +466,38 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
         local tip=origin:Lerp(center,flight)
         local fold=T.ease((t-clock.film)/T.collapse)
 
-        -- Close low three-quarter view, then an arc around the hands after the roll.
+        -- Keep the same gate from the viewfinder through all six finishes.
+        -- The travelling front is the tracking subject. The camera orbits it
+        -- at an increasing distance and hands off to the first negative pose.
         local aspect=cam.ViewportSize.X/math.max(1,cam.ViewportSize.Y)
-        local orbit=T.ease((t-clock.last)/T.orbit)
-        local narrow=math.max(1,.89/math.max(.32,aspect))
-        local angle=math.min(1.04,1.45*math.atan(aspect*math.tan(math.rad(27.5))))
-        local peak=math.sin(math.pi*T.ease((t-.43)/1.02))
-        local closeAngle=2.08-.29*T.ease((t-.40)/1.08)
-        local a=closeAngle+(angle-closeAngle)*orbit
-        local focus=T.ease((t-1.11)/.34)*(1-T.ease((t-T.shutter)/.36))
-        local radius=(4.52+.38*peak+.84*orbit-.50*math.sin(orbit*math.pi)-.47*focus)*narrow
-        local eye=anchor+(side*math.sin(a)-direction*math.cos(a))*radius
-            +up*(.56-.93*peak+.70*orbit)+direction*orbit*.68
-        local closeAim=anchor+direction*.15+up*(.17+1.23*peak)
-        -- Bisect the two sight lines. Keep both ends in frame for the launch,
-        -- then ease into a tracking shot behind the front of the beam.
-        local push=flight*T.ease((u-.23)/.72)
-        local settle=T.ease((t-clock.hit)/T.hold)
-        local stop=center-direction*span*(2.09-.16*settle)*narrow
-            +up*(span*.21)+endSide*(span*(.49-.20*settle))
-        local lift=up*(span*(.37*fold+.041*math.sin(math.pi*fold)))
-        local travel=eye:Lerp(stop,push)+up*(math.sin(push*math.pi)*.74)+lift
-        local lead=origin:Lerp(tip,T.ease((u-.21)/.26))
-        local aim=(lead+lift-travel).Unit:Lerp((center+lift-travel).Unit,.50+.50*push).Unit
-        local look=(closeAim-eye).Unit:Lerp(aim,orbit).Unit
-        local view=CFrame.lookAt(travel,travel+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi)+.055*peak*math.sin(5.1*t))
-        local fov=47-1.6*peak+orbit*8-15*push+4*math.sin(push*math.pi)
-        -- Pull back through the ground ring and track back in with the film.
-        fov+=8.2*T.ease((beat-.04)/.40)*(1-T.ease((beat-.63)/.42))
-        if options.shake then fov-=2.2*recoil end
-        -- A brief optical push behind the print. No server camera state changes.
-        if options.shake and not timeline.silver and clock.start[2] then
-            local dt=t-clock.start[2]-T.beats[2]
-            if dt>=0 and dt<.31 then
-                local tap=math.exp(-14*dt)*math.sin(dt*44)*(1-T.ease(dt/.31))
-                view*=CFrame.Angles(.012*tap,0,-.017*tap)
-                fov-=1.7*tap
-            end
+        if not entryPose then
+            entryPose=base*stagePose(timeline.film,1,0,aspect).camera
         end
+        local orbit=T.ease((t-clock.last)/T.orbit)
+        local peak=math.sin(math.pi*T.ease((t-.43)/1.02))
+        local sweep=T.ease((t-.22)/1.29)
+        local a=2.03+.49*sweep-1.53*orbit
+        local narrow=math.max(1,.99/math.max(.32,aspect))
+        local radial=(5.1+.44*sweep+.34*orbit+.25*flight)*narrow
+        local theta=a*(1-flight)+.31*flight*(side:Dot(lateral)>=0 and 1 or -1)
+        local elevation=.10+.07*orbit
+        local boom=side*math.sin(theta)-direction*math.cos(theta)
+        local aim=anchor+direction*.13+up*(.15+1.28*peak)
+        local lift=up*(span*(.37*fold+.041*math.sin(math.pi*fold)))
+        local settle=T.ease((t-clock.hit)/T.hold)
+        local subjectAt=anchor:Lerp(center,flight)
+        local eye=subjectAt+(boom*math.cos(elevation)+up*math.sin(elevation))*radial
+        local forward=(subjectAt-eye).Unit
+        local bisector=(forward+(center-eye).Unit).Unit
+        local look=(aim-eye).Unit:Lerp(bisector,orbit).Unit
+        local view=CFrame.lookAt(eye,eye+look)*CFrame.Angles(shake*.42,bump*.58,shake-.03*math.sin(orbit*math.pi))
+        if settle>0 then
+            local offsetEye=entryPose.Position-center
+            local unit=(eye-center).Unit:Lerp(offsetEye.Unit,settle).Unit
+            local dist=radial+(offsetEye.Magnitude-radial)*settle
+            view=CF(center+unit*dist)*view.Rotation:Lerp(entryPose.Rotation,settle)
+        end
+        local fov=aperture
         local intro=T.ease(t/.39)
         if entry and intro<1 then
             view=entry.cf:Lerp(view,intro)
@@ -546,33 +517,45 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
                 p.customStock=true
                 p.dark=0 p.power=.62 p.spill=Color3.fromHex(printDef.ink)
                 Frame.trim(drawWorld,p,printDef,finish,realTime-timeline.reveal,options)
-            else
-                Space(drawWorld,p,options)
             end
-            if forge and stage==4 then forge(p) end
-            if foundry and stage==5 then foundry(p) end
+            Space(drawWorld,p,options)
+            if p.horizon and not p.customStock then singularity(p) end
+            if forge and stage==4 and not p.customStock then forge(p) end
+            if foundry and stage==5 and not p.customStock then foundry(p) end
             drawWorld.finish(p)
             develop(p)
             local shot=base*p.camera
-            if reptile then
-                -- Keep the SilverPrint take through the iris sequence.
-                -- Match the portrait only on the final approach to the readout.
-                local lock=if timeline.silver then T.ease((realTime-timeline.reveal+.6)/.6) else T.ease(p.drop)
-                if timeline.gold or timeline.steel then lock*=1-T.ease((realTime-timeline.start[4])/.71)*(1-T.ease((realTime-timeline.reveal+.73)/.73)) end
-                shot=shot:Lerp(base*p.cf*CF(reptile.print.eye*p.size3),lock)
-                p.fov+=(39-p.fov)*lock
-            end
             local aim=base:PointToWorldSpace(p.cf.Position)
             -- Keep the camera inside the lane when a wall blocks its path.
             local sight=shot.Position-aim
-            local obstacle=workspace:Raycast(aim,sight,floorParams)
-            if obstacle and obstacle.Distance<sight.Magnitude-.05 then
-                local near=aim+sight.Unit*math.max(.65,obstacle.Distance-.31)
-                shot=CF(near)*shot.Rotation
+            do
+                -- Probe past the dolly before it reaches a wall. Swing the view and
+                -- its off-centre aim together; never shorten the radius for collision.
+                local upper=base.UpVector
+                local flat=sight-upper*sight:Dot(upper)
+                local dt=math.clamp(realTime-(lastView or realTime),0,1/20)
+                lastView=realTime
+                if flat.Magnitude>.01 then
+                    local axis=flat.Unit:Cross(upper)
+                    local a=math.asin(math.clamp(sight.Unit:Dot(upper),-1,1))
+                    local want=0
+                    local probe=sight.Unit*(sight.Magnitude+3.1)
+                    if workspace:Raycast(aim,probe,floorParams) then
+                        for i=1,10 do
+                            want=(1.42-a)*i/10
+                            local arc=CFrame.fromAxisAngle(axis,want)
+                            if not workspace:Raycast(aim,arc*probe,floorParams) then break end
+                        end
+                    end
+                    clearance+=math.clamp((want-clearance)*(1-math.exp(-7*dt)),-dt*.86,dt*1.41)
+                    if clearance>.0001 then
+                        local bank=CFrame.fromAxisAngle(axis,math.min(clearance,1.44-a))
+                        shot=CF(aim+bank*sight)*bank*shot.Rotation
+                    end
+                end
             end
             local blend=T.ease((t-clock.film)/T.collapse)
-            view=view:Lerp(shot,blend)
-            fov+=blend*(p.fov-fov)
+            view=shot
             grade.Brightness=-p.dark+(options.flash and (p.flare or 0) or 0)
             grade.TintColor=if p.warm then H("FFFFFF"):Lerp(H("FFBF6C"),p.warm) else H("FFFFFF"):Lerp(H("A18ACA"),p.dark*1.45)
             fill.Color=p.spill or p.ink
@@ -585,7 +568,11 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
                 secondary.Parent.CFrame=base*p.lamp
                 secondary.Color=p.spill
                 secondary.Brightness=math.max(0,p.power-.42)*1.48
-            elseif secondary and stage==5 then
+            elseif secondary and p.horizon then
+                secondary.Parent.CFrame=base*p.lamp
+                secondary.Brightness=p.radiance
+                secondary.Color=p.spill
+            elseif secondary and stage==5 and timeline.gold then
                 local f=p.age*30
                 local sweep=T.ease((f-119)/26)
                 secondary.Parent.CFrame=base*CF(0,1.4+sweep*14.75,-.42-sweep*4.32)
@@ -594,7 +581,8 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             end
         end
         -- Ease back to the player's original view during the optional readout.
-        local home=T.ease((realTime-timeline.finish+.48)/.45)
+        local restore=timeline.horizon and .86 or .45
+        local home=T.ease((realTime-timeline.finish+restore+.03)/restore)
         if home>0 then
             grade.Brightness*=1-home
             grade.TintColor=grade.TintColor:Lerp(H("FFFFFF"),home)

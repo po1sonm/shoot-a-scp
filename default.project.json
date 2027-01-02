@@ -77,6 +77,12 @@
       "Staff": {
         "$path": "src/Staff.luau"
       },
+      "NegativesA": { "$path": "src/NegativesA.luau" },
+      "NegativesB": { "$path": "src/NegativesB.luau" },
+      "PrintPhotos": { "$path": "src/PrintPhotos.luau" },
+      "EventHorizon": {
+        "$path": "src/EventHorizon.luau"
+      },
       "MetallicFrame": {
         "$path": "src/MetallicFrame.luau"
       },

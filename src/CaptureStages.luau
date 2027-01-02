@@ -1,4 +1,5 @@
 -- Absolute-time motion shared by the client and the Blender bake.
+local Horizon=require(script.Parent.EventHorizon)
 local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
@@ -268,7 +269,7 @@ local function silver(p,t,asp,shake)
     return p
 end
 local sizes={1,1.14,1.31,1.4,1.53,1.76}
-local function transform(t,clock,p,i,u,asp,shake)
+local function authored(t,clock,p,i,u,asp,shake)
     local phase=u
     if clock.steel and i==4 then u=T.unit((t-clock.start[4])/T.gold.lead) end
     local f=T.ease((t-clock.film)/T.collapse)
@@ -303,6 +304,12 @@ local function transform(t,clock,p,i,u,asp,shake)
     p.age=t-clock.start[i]
     p.t=t
     -- Dolly and orbit are independent of the roll and tilt of the print.
+    if clock.horizon and t*30>=T.horizon.start then
+        local hand=silver({stage=5,u=.3},T.horizon.start/30,asp,shake)
+        Horizon.pose(p,asp,shake,hand)
+        if i==5 then p.age=u*T.durations[5] end
+        return p
+    end
     if clock.silver then
         p.age=i>1 and u*T.durations[i] or p.age
         if i==2 then p.age=t-371/30+T.beats[2] end
@@ -341,6 +348,51 @@ local function transform(t,clock,p,i,u,asp,shake)
     end
     return p
 end
+-- One continuous gate. The three longer takes use the same arc until the
+-- instant their stock diverges. The centre may lift, but the dolly never
+-- shortens its radius. Legacy poses still supply the prop and VFX tracks.
+local function transform(t,clock,p,i,u,asp,shake)
+    p=authored(t,clock,p,i,u,asp,shake)
+    local f
+    if clock.silver then f=t*30
+    elseif t<clock.base then f=274+49*T.unit((t-clock.film)/(clock.base-clock.film))
+    elseif i==2 then f=323+59*u
+    elseif i==3 then f=382+41*u
+    elseif i>=4 then f=423+(t-clock.start[4])*30
+    else f=323 end
+    local function ease(a,b) return T.ease((f-a)/(b-a)) end
+    local landing=ease(274,323)
+    local arc=ease(323,403)
+    local turn=ease(397,490)
+    local radius=6.24+.64*landing+.61*arc+1.06*turn
+    local pan=.31-.49*landing+.45*arc-.45*turn
+    local tilt=.075+.095*landing-.17*arc+.102*turn
+    local look=0
+    if clock.steel then
+        radius+=2.25*ease(445,505)+2.77*ease(516,578)
+        pan+=.62*ease(446,540)-.53*ease(534,623)
+        tilt+=.09*ease(448,521)-.21*ease(522,560)+.13*ease(562,618)
+    elseif clock.gold then
+        radius+=2.6*ease(493,556)+3.8*ease(561,614)
+        pan+=.55*ease(493,584)-.36*ease(576,675)
+        tilt-=.15*ease(493,595)-.16*ease(596,669)
+    elseif clock.silver then
+        radius+=2.2*ease(505,563)+4.85*ease(561,660)+4.77*ease(680,735)
+        pan+=.46*ease(505,646)-.37*ease(640,790)
+        tilt-=.16*ease(505,635)-.23*ease(656,824)
+        look=1.06*ease(517,596)*(1-ease(744,814))
+    end
+    if not clock.silver and not clock.steel and not clock.gold then
+        radius+=.52*landing+1.16*arc
+    end
+    radius*=math.max(1,.99/math.max(.32,asp))
+    local center=p.cf.Position
+    local eye=center+V(sin(pan)*cos(tilt),sin(tilt),cos(pan)*cos(tilt))*radius
+    local bank=shake and math.rad(1.35)*sin(pan*5) or 0
+    p.camera=CFrame.lookAt(eye,center+V(0,look,0))*A(0,0,bank)
+    p.fov=68
+    return p
+end
 return function(clock,options,play)
     local max=math.min(#clock.start,#ranks)
     local sounded,locks,forging=1,0,false
@@ -355,6 +407,15 @@ return function(clock,options,play)
         if clock.silver and stage>1 then
             age=u*T.durations[stage]
             if stage==2 then age=t-371/30+T.beats[2] end
+        end
+        if clock.horizon and stage==6 then
+            local f=t*30-T.horizon.start
+            while Horizon.cues[nextAccent] and f+.00001>=Horizon.cues[nextAccent][1] do
+                local cue=Horizon.cues[nextAccent]
+                if f-cue[1]<3 then play(cue[2],cue[3],cue[4]) end
+                nextAccent+=1
+            end
+            return transform(t,clock,{size=1,angle=0,x=0,depth=0,light=0,flare=0,ink=H(rank[2])},6,u,aspect,options.shake)
         end
         local phase=u
         if clock.steel and stage==4 then

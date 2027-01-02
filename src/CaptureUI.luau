@@ -101,9 +101,11 @@ return function(screen,K,C,item,clock,options,play,skip)
         end
         -- Lower third clearance as the airborne print settles. Leave the
         -- SilverPrint titles and every other result on their own marks.
-        local terminal=(clock.gold and stage==5) or (clock.steel and stage==4)
+        local terminal=fx.horizon~=nil or (clock.gold and stage==5) or (clock.steel and stage==4)
         local margin=0
-        if terminal then
+        if fx.horizon then
+            margin=38*T.ease(fx.horizon/35)*(1-T.ease((fx.horizon-295)/35))
+        elseif terminal then
             local tail=clock.steel and .69 or .67
             local hold=clock.steel and T.steel.length-tail or 5.73
             margin=(clock.steel and 43 or 52)*T.ease(fx.age/.32)*(1-T.ease((fx.age-hold)/tail))

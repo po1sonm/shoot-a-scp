@@ -42,7 +42,7 @@ function K.panel(parent,x,y,w,h)
     return n
 end
 function K.button()return {TextLabel={}} end
-for _,key in {"MetallicFrame","GoldenFrame","CaptureAnomaly","CaptureFrame","CaptureStages","CaptureDice","CaptureUI"} do
+for _,key in {"EventHorizon","MetallicFrame","GoldenFrame","CaptureAnomaly","CaptureFrame","CaptureStages","CaptureDice","CaptureUI"} do
     local env={workspace={CurrentCamera=cam},require=function(x)return x end,
         script={Parent=modules},Instance={new=node}}
     for _,k in {"Color3","CFrame","Vector2","Vector3","UDim2","ColorSequence","ColorSequenceKeypoint",
@@ -79,10 +79,11 @@ local function clearOfPrint(p,clock,height)
 end
 for _,height in {1080,1440} do
     cam.ViewportSize=rb.Vector2.new(height*16/9,height)
-    for tier=1,6 do
+    for _,stock in C.frameList do
+        local tier=stock.family
         local dice=table.create(height==1080 and 1 or 8,C.frames[tier][1])
-        local item={kind=1,dice=dice,tier=tier,mult=C.frames[tier][2],rate=4*C.frames[tier][2]}
-        item.exposure=C.exposure(item)
+        local item={kind=1,dice=dice,tier=tier,frameId=stock.id,mult=C.diceMultiplier(dice),rate=4*C.diceMultiplier(dice)}
+        item.exposure=C.exposure(item,C.frameMultiplier(dice,1))
         local clock=T.timeline(item)
         local function setup()
             local options={flash=false,shake=true}
@@ -107,8 +108,8 @@ for _,height in {1080,1440} do
                 if p.Visible then assert(edge*scale<height/2,"title offscreen at "..t) end
             end
             if t>=clock.reveal then
-                assert(caption.Visible and stats.Text:find("$"..item.rate.."/с",1,true))
-                assert(counter.Text:find("1 in") and #badge.Text>0)
+                assert(caption.Visible and stats.Text:find(C.itemRateText(item).."/с",1,true))
+                assert(counter.Text:find("1 in") and badge.Text==stock.name)
                 assert((info.Position.Y.Offset+info.Size.Y.Offset)*scale<height/2)
             end
         end
@@ -121,4 +122,4 @@ for _,height in {1080,1440} do
         assert(counter.Text..badge.Text==expected)
     end
 end
-print("PASS: projected frame clearance, layout bounds, stats gating and skip equivalence at 1080p/1440p for 1/8 dice and all tiers")
+print("PASS: projected frame clearance, layout bounds, stats gating and skip equivalence at 1080p/1440p for 1/8 dice and all 13 finishes")

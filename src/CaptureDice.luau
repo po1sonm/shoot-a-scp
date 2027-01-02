@@ -48,13 +48,14 @@ return function(parent,item,clock,play,C,camera)
     local view=Instance.new("Folder")
     view.Name="LocalLuck"
     view.Parent=parent
-    local dice,landing={},{}
+    local dice,landing,parts={},{},{}
     for i,number in ipairs(item.dice) do
         local m=cube()
-        landing[i]=faces[C.tier(number)]:Inverse()
+        landing[i]=assert(faces[number],"Invalid die face"):Inverse()
         m:ScaleTo(.19)
         m.Parent=view
-        for _,b in ipairs(m:GetChildren()) do b.Transparency=1 end
+        parts[i]=m:GetChildren()
+        for _,b in parts[i] do b.Transparency=1 end
         dice[i]=m
     end
     local cols=math.min(#dice,4)
@@ -63,29 +64,35 @@ return function(parent,item,clock,play,C,camera)
         local fade=T.ease((t-clock.last-.42)/.26)
         if not view or t<T.roll then return end
         if fade>=1 then view:Destroy() view=nil return end
-        local alpha=1-(1-fade)*T.ease((t-T.roll)/.16)
         local aspect=camera.ViewportSize.X/math.max(1,camera.ViewportSize.Y)
         local depth=6.6*.19/math.tan(math.rad(camera.FieldOfView*.5))*math.max(1,1.48/aspect)
         for i,m in ipairs(dice) do
-            for _,b in ipairs(m:GetChildren()) do b.Transparency=alpha end
+
             local stop=T.firstStop+(i-1)*T.stagger
             local dt=t-stop
-            local u=T.unit((t-T.roll)/(stop-T.roll))
-            local spin=(1-u)^1.8
+            local start=T.roll+(i-1)*.038
+            local u=T.unit((t-start)/(stop-start))
+            local alpha=1-(1-fade)*T.ease((t-start)/.14)
+            if alpha~=m.PrimaryPart.Transparency then
+                for _,b in parts[i] do b.Transparency=alpha end
+            end
             local row=math.floor((i-1)/cols)
             local across=math.min(cols,#dice-row*cols)
             local x=((i-1)%cols-(across-1)*.5)*3.48
             local y=#dice>4 and (1-2*row)*1.73 or 0
-            -- Two progressively lighter contacts, then a completely still up-face.
-            local hop=T.unit(dt/.19)
-            local settle=T.unit((dt-.19)/.115)
-            local bounce=4*hop*(1-hop)+.78*settle*(1-settle)
-            local z=-6*(1-T.ease(u*3))+bounce*.36+math.sin(u*math.pi)*1.12
             local sign=i%2==0 and 1 or -1
-            local lift=-1.7*(1-u)^3+math.sin(u*math.pi)*.97+bounce*.24
-            m:PivotTo(camera.CFrame*CF(x*.19,(y+lift)*.19,z*.19-depth)*
-                CFrame.Angles(.14+spin*math.pi*3.5,sign*(.16+spin*math.pi*4.25),sign*(spin*2+bounce*.095))*
-                landing[i])
+            -- Release from opposite sides, coast, catch the rim, damp twice.
+            local spin=(1-u)^1.7
+            local hop=math.max(0,1-((dt-.083)/.083)^2)+.20*math.max(0,1-((dt-.21)/.044)^2)
+            local drift=x*(1+.23*spin)+sign*.31*math.sin(2*math.pi*u)
+            local lift=-2.06*spin+1.6*math.sin(math.pi*u)+.32*hop-.17
+            local z=-3.4*spin+.39*math.sin(math.pi*u)+.18*hop
+            local pos=V(drift*.19,(y+lift)*.19,z*.19-depth)
+            -- Bank towards the eye so outer dice show the same readable face
+            -- as the centre. The result lives on +Z. There is no reroll.
+            local pose=CFrame.lookAt(pos,pos*2)
+                *CFrame.Angles(.14+spin*math.pi*3.05,sign*(.16+spin*math.pi*3.3),sign*(spin*2+.122*hop))
+            m:PivotTo(camera.CFrame*pose*landing[i])
             if dt>=0 and stopped<i then
                 stopped=i
                 if dt<.14 then play("stop",1/math.sqrt(#dice),.94+.026*(i%5)) end

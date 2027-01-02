@@ -1,4 +1,5 @@
 -- All coordinates are in the contact plane, Y is the surface normal.
+local Horizon=require(script.Parent.EventHorizon)
 local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
@@ -232,6 +233,7 @@ return function(draw,p,options)
         draw.box("Contact",F(foot+V(0,.009*i,0))*A(0,-.24,0),
             s*(2.84+.32*i),.008,s*(.29+.34*i+p.gap*.42),"17142B",level)
     end
+    if p.customStock then return end
     if age>=0 and age<.64 then
         local u=T.unit(age/.64)
         draw.ring("Landing",F(0,.063,0),.78+3.46*(1-(1-u)^3),.062*(1-.83*u),
@@ -242,6 +244,11 @@ return function(draw,p,options)
     local intensity=options.flash and 1 or .42
     p.power=.42+p.light*1.76
     p.dark=0
+    if p.horizon then
+        if i==5 then solar(draw,p,intensity) end
+        Horizon.draw(draw,p,options)
+        return
+    end
     if i==6 then aperture(draw,p,intensity) end
     if i==5 then
         if p.clock.gold then Gold.draw(draw,p,options) else solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end
