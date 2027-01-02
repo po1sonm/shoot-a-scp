@@ -85,10 +85,12 @@ return function(gui,K,C,sight,profile,menu,notice)
     local onPhoto=R.Action.OnClientEvent:Connect(function(_,_,item,_,_,bonus)
         if type(item)=="table" and bonus and bonus~=0 then receipt=bonus end
     end)
-    local elapsed=0
+    local elapsed,anim=0,0
     local last,second,layout,lastBounds
+    local shownAt,restY=0,4
     local beat=game:GetService("RunService").Heartbeat:Connect(function(dt)
         elapsed+=dt
+        anim+=dt
         if elapsed<.1 then return end
         elapsed=0
         if receipt and not sight.busy then
@@ -100,6 +102,7 @@ return function(gui,K,C,sight,profile,menu,notice)
         local p=profile()
         local visible=e~=nil and p~=nil and e.location<=C.zone(p) and gui.Enabled
             and not sight.busy and not menu() and not pl:GetAttribute("Practice")
+        if visible and not box.Visible then shownAt=anim end
         box.Visible=visible
         local inside=visible and Feed.inside(e,pl,C)
         visibility(e,inside,now)
@@ -114,10 +117,10 @@ return function(gui,K,C,sight,profile,menu,notice)
             if inSight then
                 size=math.min(size,(bounds.X*.5-249*size-22)/366)
                 box.AnchorPoint=Vector2.zero
-                box.Position=UDim2.fromOffset(10,4)
+                restY=4
             else
                 box.AnchorPoint=Vector2.new(.5,0)
-                box.Position=UDim2.new(.5,0,0,math.floor(54*size))
+                restY=math.floor(26*size)
             end
             scale.Scale=math.max(.39,size)
             local def=definitions[e.type]
@@ -135,6 +138,13 @@ return function(gui,K,C,sight,profile,menu,notice)
             gui:SetAttribute("AnomalyFlash",sight.option("flash"))
             last=e
         end
+        -- The banner drops in from above the screen edge when it appears.
+        local t=math.clamp((anim-shownAt)/.46,0,1)
+        local u=t-1
+        local eased=1+u*u*u*(2.2*u-1.2)
+        local drop=(restY+81*scale.Scale+10)*(1-eased)
+        local y=restY-math.floor(drop+.5)
+        box.Position=if inSight then UDim2.fromOffset(10,y) else UDim2.new(.5,0,0,y)
         local remain=e.endsAt-now
         local sec=math.ceil(remain)
         if sec~=second then
