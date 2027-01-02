@@ -120,7 +120,7 @@ return function(gui,K,C,sight,profile,menu,notice)
                 restY=4
             else
                 box.AnchorPoint=Vector2.new(.5,0)
-                restY=math.floor(26*size)
+                restY=math.floor(8*size)
             end
             scale.Scale=math.max(.39,size)
             local def=definitions[e.type]
