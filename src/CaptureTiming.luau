@@ -59,6 +59,9 @@ T.durations={0,.74,.92,1.14,1.32,2.52}
 T.gold={lead=67/30,length=192/30,fire=27/30,stamp=119/30,crest=148/30}
 -- Magnetic Forge has its own ending. The pickups inside tiers 5 and 6 stay intact.
 T.steel={length=207/30,read=207,land=154,strikes={112,76,102,90}}
+-- Inherit the approved exposure through the last wide gold composition.
+-- Disabling this restores the unedited SilverPrint finale without an asset change.
+T.horizon={enabled=true,start=505,burst=209,land=278,read=339}
 T.locks={.12,.34,.56,.91}
 T.beats={0,.18,.25,.91,.84,1.87}
 function T.timeline(item)
@@ -78,7 +81,7 @@ function T.timeline(item)
             end
             return optical.base+t-323/30
         end
-        return {silver=true,optical=optical,motion=motion,last=last,beam=211/30,hit=244/30,
+        return {silver=true,horizon=T.horizon.enabled,optical=optical,motion=motion,last=last,beam=211/30,hit=244/30,
             film=274/30,transfer=284/30,printAt=300/30,base=323/30,
             start={323/30,323/30,382/30,423/30,490/30,540/30},reveal=844/30,finish=844/30+T.readout}
     end
@@ -132,6 +135,12 @@ function T.dial(exposure,i,u)
     end
     if #exposure.steps==6 then
         if i==2 then peak=(371-323)/(382-323) end
+        if i==6 and T.horizon.enabled then
+            local f=u*304+35
+            local distance=.24*u+.22*T.ease((f-43)/110)+.18*T.ease((f-136)/60)
+                +.27*T.ease((f-206)/35)+.09*T.ease((f-264)/40)
+            return math.clamp(first*(last/first)^distance,first,last)
+        end
         if i==6 then peak=(718-540)/(844-540) end
     end
     -- Keep the whole pulse inside the interval even for the late fourth lock.

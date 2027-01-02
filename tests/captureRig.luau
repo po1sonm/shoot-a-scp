@@ -7,7 +7,9 @@ local tile={CanQuery=false,Size=V(6,.1,6),IsA=function() return true end}
 local land={FindFirstChild=function(_,name) if name=="Tile" then return tile end end}
 local map={FindFirstChild=function()return land end}
 local useTile=true
+local obstruct=false
 local world={FindFirstChild=function()return map end,Raycast=function(_,at,ray)
+    if obstruct and ray.Unit.Y<.28 then return {Distance=1.1} end
     if useTile and ray.Y<-60 then return {Normal=rb.Vector3.yAxis,Position=V(4,-.05,-75),Instance={Name="Foundation"}} end
 end}
 local made={}
@@ -49,7 +51,7 @@ local function read(k)
     return compiler.load(fs.readFile("src/"..k..".luau"),{environment=env,injectGlobals=true})()
 end
 r.CaptureTiming=read("CaptureTiming")
-for _,k in {"MetallicFrame","GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do r[k]=read(k) end
+for _,k in {"EventHorizon","MetallicFrame","GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do r[k]=read(k) end
 r.CaptureDice=function()return function()end end
 local rig=read("CaptureRig")
 for _,tier in {4,5,6} do
@@ -69,6 +71,19 @@ for _,wide in {1920,2560} do
                 assert(camera.FieldOfView>25 and camera.FieldOfView<100 and camera.CFrame.Position.Magnitude<200)
 
             end
+        end
+        if tier==6 and not skip then
+            local last
+            for n=0,90 do
+                obstruct=n>=15 and n<=53
+                local pose=tick((505+n)/30)
+                local radius=(camera.CFrame.Position-(V(4,if useTile then 0 else 1.75,-75)+V(0,pose.cf.Y,0))).Magnitude
+                assert(radius>8,"horizon obstruction pushed in")
+                if last then assert(last:Dot(camera.CFrame.LookVector)>.986,"occluded camera jumped") end
+                last=camera.CFrame.LookVector
+            end
+            obstruct=false
+            tick(c.reveal)
         end
         local shadows=0
         for _,n in ipairs(made) do

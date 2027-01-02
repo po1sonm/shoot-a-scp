@@ -73,9 +73,13 @@ return function(gui,K,C)
             if clock.gold and options.sound then master=Audio.gold(screen) end
             if clock.steel and options.sound then master=Audio.steel(screen) end
             local offset=(clock.steel or clock.gold) and clock.start[4] or 0
+            local tail=clock.horizon and options.sound and Audio.horizon(screen)
+            local t=0
+            local handed=false
             local synced=false
             local function play(name,gain,pitch)
-                if synced then return end
+                if synced or (handed and name=="tick" and
+                    (t*30-T.horizon.start>=190 and t*30-T.horizon.start<T.horizon.burst)) then return end
                 if options.sound then Audio.play(screen,clock.gold and name=="crown" and "stamp" or name,gain,pitch) end
             end
             local function close() session:close() end
@@ -85,7 +89,6 @@ return function(gui,K,C)
             session:connect(player.AncestryChanged,function(_,parent) if not parent then close() end end)
             session:connect(workspace:GetPropertyChangedSignal("CurrentCamera"),close)
             local draw=Rig(session,character,cam,item,impact,index,clock,options,entry,play,C)
-            local t=0
             local function skip()
                 if active~=session then return end
                 if t<clock.reveal then
@@ -113,6 +116,10 @@ return function(gui,K,C)
                 t=t+dt
                 if t>=clock.finish or not gui.Enabled or not screen.Parent or character~=player.Character
                     or character:FindFirstChild("HeldSCP") then close() return end
+                if clock.horizon and not handed and t>=T.horizon.start/30 then
+                    if master then master:Stop() end
+                    master,offset,synced,handed=tail,T.horizon.start/30,false,true
+                end
                 local elapsed=t-offset
                 if master and elapsed>=0 and t<clock.reveal and master.IsLoaded and elapsed<master.TimeLength then
                     if not synced then

@@ -1,5 +1,5 @@
 -- Owner import: cinema/Exposure.wav, a single bank. Times are source seconds.
-local Audio={assetId=96677688205197,silverId=118222739073057,goldId=117611277201875,steelId=0}
+local Audio={assetId=96677688205197,silverId=118222739073057,goldId=117611277201875,steelId=0,horizonId=0}
 -- Optional owner-authorized stereo master. Never wait for the CDN in the render loop.
 function Audio.silver(parent)
     if Audio.silverId<=0 then return end
@@ -30,6 +30,16 @@ function Audio.steel(parent)
     master.Parent=parent
     return master
 end
+-- Owner-authorized EventHorizon.wav starts at SilverPrint frame 505.
+function Audio.horizon(parent)
+    if Audio.horizonId<=0 then return end
+    local sound=Instance.new("Sound")
+    sound.Name="EventHorizon"
+    sound.SoundId="rbxassetid://"..Audio.horizonId
+    sound.Volume=.74
+    sound.Parent=parent
+    return sound
+end
 local bank={
     -- offset, duration, level, local fallback, fallback pitch
     turn={.10,.71,.29,"air",1.56}, catch={1,.17,.22,"tap",.91},
@@ -50,6 +60,7 @@ local files={air="action_falling.ogg",rise="action_falling.ogg",impact="impact_e
     click="volume_slider.ogg",tap="action_jump_land.mp3",roll="action_footsteps_plastic.mp3"}
 -- Separate from Exposure.wav. Never route a forge impact into the generic blast slot.
 local hardware={
+    infall={0,.41,.38,"rise",.51}, pinch={0,.16,.49,"roll",.54}, nova={0,.7,.52,"tap",.58},
     field={0,.53,.42,"roll",.71}, anvil={0,.46,.54,"tap",.67},
     strike={0,.39,.45,"click",.83}, quench={0,.67,.59,"tap",.52},
     hone={0,.58,.41,"air",1.82},
@@ -76,6 +87,10 @@ end)
 -- callbacks: a skip, cancellation or respawn silences the entire chord at once.
 -- Key, duration, attack pitch, end pitch, relative level, end level, EQ low/mid/high.
 local beds={
+    infall={{"air",.49,2.1,.42,.67,.01,6,0,-5},{"roll",.36,1.9,.51,.51,.03,4,0,-9}},
+    pinch={{"tap",.15,.62,.44,.73,.01,8,-2,-7}},
+    nova={{"click",.19,1.22,.81,.82,.04,2,1,-1},{"roll",.87,.59,.42,.92,0,9,-2,-10},
+          {"air",1.94,1.45,.49,.8,0,4,-3,1}},
     field={{"rise",.33,.55,2.1,1,.05,4,-3,3},{"roll",.41,.84,.35,.74,.03,8,2,-4}},
     anvil={{"tap",.19,1.53,.61,.8,0,3,-4,-1},{"roll",.43,1.05,.54,.75,0,6,0,-1}},
     strike={{"click",.2,1.63,.88,.53,.02,3,-4,4},{"roll",.32,1.85,.56,.67,0,5,-2,0},{"tap",.5,.76,.53,.82,.04,5,0,1}},

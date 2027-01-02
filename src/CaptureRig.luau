@@ -1,6 +1,7 @@
 -- Temporary, client-only camera choreography. Never move the live server target.
 local R=game:GetService("ReplicatedStorage")
 local Models=require(R.Models)
+local Horizon=require(script.Parent.EventHorizon)
 local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(R.CaptureTiming)
@@ -371,6 +372,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     local drawWorld=Frame.new(rig)
     drawWorld.base=base
     local forge=timeline.steel and Steel.emitters(rig,base,options)
+    local singularity=timeline.horizon and Horizon.emitters(rig,base,options)
     local foundry=timeline.gold and Gold.emitters(rig,base,options)
     local stagePose=Stages(timeline,options,play)
     local dice=Dice(rig,item,clock,play,C,cam)
@@ -384,7 +386,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
     fill.Brightness=0
     fill.Range=13
     local secondary
-    if (timeline.gold or timeline.steel) and options.flash then
+    if (timeline.gold or timeline.steel or timeline.horizon) and options.flash then
         secondary=Instance.new("PointLight",strip(rig,"FFFFFF"))
         secondary.Range=22
         secondary.Brightness=0
@@ -441,6 +443,7 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             end
         end
     end
+    local clearance,lastView=0,nil
     local function draw(realTime)
         local t=timeline.motion and timeline.motion(realTime) or realTime
         local strike=T.unit((t-T.shutter)/.18)
@@ -537,12 +540,13 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             drawWorld.base=base
             Frame.paper(drawWorld,p)
             Space(drawWorld,p,options)
+            if p.horizon then singularity(p) end
             if forge and stage==4 then forge(p) end
             if foundry and stage==5 then foundry(p) end
             drawWorld.finish(p)
             develop(p)
             local shot=base*p.camera
-            if reptile then
+            if reptile and not p.horizon then
                 -- Keep the SilverPrint take through the iris sequence.
                 -- Match the portrait only on the final approach to the readout.
                 local lock=if timeline.silver then T.ease((realTime-timeline.reveal+.6)/.6) else T.ease(p.drop)
@@ -553,10 +557,37 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             local aim=base:PointToWorldSpace(p.cf.Position)
             -- Keep the camera inside the lane when a wall blocks its path.
             local sight=shot.Position-aim
-            local obstacle=workspace:Raycast(aim,sight,floorParams)
-            if obstacle and obstacle.Distance<sight.Magnitude-.05 then
-                local near=aim+sight.Unit*math.max(.65,obstacle.Distance-.31)
-                shot=CF(near)*shot.Rotation
+            if p.horizon then
+                -- Probe past the dolly before it reaches a wall. Swing the view and
+                -- its off-centre aim together; never shorten the radius for collision.
+                local upper=base.UpVector
+                local flat=sight-upper*sight:Dot(upper)
+                local dt=math.clamp(realTime-(lastView or realTime),0,1/20)
+                lastView=realTime
+                if flat.Magnitude>.01 then
+                    local axis=flat.Unit:Cross(upper)
+                    local a=math.asin(math.clamp(sight.Unit:Dot(upper),-1,1))
+                    local want=0
+                    local probe=sight.Unit*(sight.Magnitude+3.1)
+                    if workspace:Raycast(aim,probe,floorParams) then
+                        for i=1,10 do
+                            want=(1.42-a)*i/10
+                            local arc=CFrame.fromAxisAngle(axis,want)
+                            if not workspace:Raycast(aim,arc*probe,floorParams) then break end
+                        end
+                    end
+                    clearance+=math.clamp((want-clearance)*(1-math.exp(-7*dt)),-dt*.86,dt*1.41)
+                    if clearance>.0001 then
+                        local bank=CFrame.fromAxisAngle(axis,math.min(clearance,1.44-a))
+                        shot=CF(aim+bank*sight)*bank*shot.Rotation
+                    end
+                end
+            else
+                local obstacle=workspace:Raycast(aim,sight,floorParams)
+                if obstacle and obstacle.Distance<sight.Magnitude-.05 then
+                    local near=aim+sight.Unit*math.max(.65,obstacle.Distance-.31)
+                    shot=CF(near)*shot.Rotation
+                end
             end
             local blend=T.ease((t-clock.film)/T.collapse)
             view=view:Lerp(shot,blend)
@@ -572,7 +603,11 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
                 secondary.Color=p.spill
                 secondary.Brightness=math.max(0,p.power-.42)*1.48
             end
-            if secondary and stage==5 then
+            if secondary and p.horizon then
+                secondary.Parent.CFrame=base*p.lamp
+                secondary.Brightness=p.radiance
+                secondary.Color=p.spill
+            elseif secondary and stage==5 and timeline.gold then
                 local f=p.age*30
                 local sweep=T.ease((f-119)/26)
                 secondary.Parent.CFrame=base*CF(0,1.4+sweep*14.75,-.42-sweep*4.32)
@@ -581,7 +616,8 @@ return function(session,character,cam,item,impact,index,timeline,options,entry,p
             end
         end
         -- Ease back to the player's original view during the optional readout.
-        local home=T.ease((realTime-timeline.finish+.48)/.45)
+        local restore=timeline.horizon and .86 or .45
+        local home=T.ease((realTime-timeline.finish+restore+.03)/restore)
         if home>0 then
             grade.Brightness*=1-home
             grade.TintColor=grade.TintColor:Lerp(H("FFFFFF"),home)

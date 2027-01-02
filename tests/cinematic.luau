@@ -16,7 +16,7 @@ local function create(class,parent)
     return p
 end
 local modules={CaptureTiming=T}
-for _,id in {"MetallicFrame","GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do
+for _,id in {"EventHorizon","MetallicFrame","GoldenFrame","CaptureFrame","CaptureStages","CaptureAnomaly"} do
     local env={Instance={new=create},script={Parent=modules},require=function(m)return m end}
     for _,k in {"Color3","Vector3","CFrame","Enum"} do env[k]=rb[k] end
     local text=fs.readFile("src/"..id..".luau")
@@ -62,7 +62,7 @@ local function make(tier,reduced)
     return pose,c,events,C.exposure(item),play
 end
 local names={"","spring","spring epic","spring epic ratchet field suction drive suction rivet shear anvil strike drive ratchet suction quench chip hone detent",
-    "spring epic lock lock lock detent forge ratchet cast detent detent land chip suction ratchet crown drive land iris chip detent","spring epic lock lock lock alloy forge crown void gravity eclipse"}
+    "spring epic lock lock lock detent forge ratchet cast detent detent land chip suction ratchet crown drive land iris chip detent","spring epic lock lock lock alloy forge crown ratchet void field suction iris gravity drive suction infall pinch nova hone iris suction land detent hone"}
 for tier=1,6 do
     local pose,c,events=make(tier,true)
     local still=pose(c.reveal+.16)
@@ -83,11 +83,15 @@ for tier=1,6 do
     assert((seen.SunBlade==true)==(tier>=5))
     assert((seen.Orbit==true)==(tier>=6))
     if tier==6 then
-        local close=draw(714/30)
-        local wide=draw(741/30)
-        assert(close.irisScale<.12 and wide.irisScale>1 and wide.radius>1)
-        assert(wide.size3>close.size3*1.7 and wide.dark>0)
-        assert(seen.Leaf and seen.Pin and seen.Optic and seen.SilverShard)
+        local last,gate=0,0
+        for n=0,T.horizon.read*2 do
+            local view=draw((n*.5+T.horizon.start)/30)
+            local distance=(view.camera.Position-view.cf.Position).Magnitude
+            assert(distance>=last-.00001 and view.fov>=gate-.00001,"push at "..n/2)
+            gate,last=view.fov,distance
+            if n==T.horizon.land*2 then assert(view.gap<.001 and view.camera.Y>0) end
+        end
+        assert(seen.Umbra and seen.Photon and seen.Basalt and seen.Comet and seen.Pinpoint and seen.Inlay)
         assert(draw(clock.reveal).dark==0)
         for _,k in {"last","beam","hit","film","transfer","printAt","base"} do
             assert(math.abs(clock.motion(clock[k])-clock.optical[k])<.0001)
@@ -103,6 +107,26 @@ for tier=1,6 do
     assert((parts.Rail~=nil)==(tier>=4))
     assert(table.concat(got," ")==names[tier],table.concat(got," "))
     print(tier,math.round(final.size3*424)/100,"stud print",#world,"pooled parts",names[tier])
+end
+-- The switch must still reproduce the original SilverPrint edit, including
+-- its own macro shot. Compare the cut on exactly the same reference frame.
+do
+    T.horizon.enabled=false
+    local classic=make(6)
+    local join=classic(T.horizon.start/30)
+    local close=classic(714/30)
+    local wide=classic(741/30)
+    assert(close.irisScale<.12 and wide.irisScale>1 and wide.radius>1)
+    assert(wide.size3>close.size3*1.7 and wide.dark>0)
+    assert(seen.Leaf and seen.Pin and seen.Optic and seen.SilverShard)
+    T.horizon.enabled=true
+    local current=make(6)
+    local entry=current(T.horizon.start/30)
+    for _,field in {"cf","camera"} do
+        assert((entry[field].Position-join[field].Position).Magnitude<.0001)
+        assert(entry[field].LookVector:Dot(join[field].LookVector)>.99999)
+    end
+    assert(math.abs(entry.fov-join.fov)<.001 and math.abs(entry.size3-join.size3)<.001)
 end
 -- The returning camera, film and lens inherit SilverPrint through the cut,
 -- including the first three frames of motion after the metallic handoff.
@@ -176,6 +200,7 @@ if not args[1] then return end
 local text=fs.readFile("src/CaptureUI.luau")
 local display=compiler.load(text:sub(text:find("local function display",1,true),
     text:find("local function description",1,true)-1).."\nreturn display")()
+local cosmic=args[2]=="horizon"
 local steel=args[2]=="steel"
 local gold=args[2]=="gold"
 local pose,clock,events,odds,play=make(steel and 4 or gold and 5 or 6)
@@ -185,8 +210,8 @@ local function transform(cf)
     return {cf:GetComponents()}
 end
 local pickup=math.round(T.gold.lead*30)
-for f=steel and 0 or gold and -pickup or math.floor(clock.film*24),steel and math.round(T.steel.length*30)+20 or gold and math.round(T.gold.length*30)+20 or math.ceil(clock.finish*24)-1 do
-    local t=steel and clock.start[4]+f/30 or gold and math.max(clock.start[4],clock.start[5]+f/30) or f/24
+for f=cosmic and 0 or steel and 0 or gold and -pickup or math.floor(clock.film*24),cosmic and T.horizon.read+20 or steel and math.round(T.steel.length*30)+20 or gold and math.round(T.gold.length*30)+20 or math.ceil(clock.finish*24)-1 do
+    local t=cosmic and (T.horizon.start+f)/30 or steel and clock.start[4]+f/30 or gold and math.max(clock.start[4],clock.start[5]+f/30) or f/24
     local p=pose(t)
     local rolling=p.stage>1 and t<clock.reveal
     local s=display(T.dial(odds,p.stage,p.u),rolling)
@@ -195,7 +220,8 @@ for f=steel and 0 or gold and -pickup or math.floor(clock.film*24),steel and mat
         play("tick",.68+.26*math.sin(math.pi*p.u),.86+.044*p.stage+.19*p.u)
     end
     previous=s
-    local frame={frame=f+1,stage=p.stage,cf=transform(p.cf),size=p.size3,fold=p.fold,
+    local hub,r,spin=modules.EventHorizon.field(f)
+    local frame={hub=transform(hub),radius=r,spin=spin,frame=f+1,stage=p.stage,cf=transform(p.cf),size=p.size3,fold=p.fold,
         camera=transform(p.camera),fov=p.fov,shade=p.dark,flare=p.flare,power=p.power,
         gild=p.gild,counter=s,ink=p.ink:ToHex(),caption=p.title,pop=p.titleScale,tilt=p.titleAngle or 0,drop=p.titleDrop or 0,boxes={}}
     for index,b in ipairs(world) do
@@ -207,5 +233,5 @@ for f=steel and 0 or gold and -pickup or math.floor(clock.film*24),steel and mat
     end
     table.insert(frames,frame)
 end
-fs.writeFile(args[1],json.encode("json",{clock=clock,frames=frames,events=events}))
+fs.writeFile(args[1],json.encode("json",{clock=cosmic and {start=T.horizon.start} or clock,frames=frames,events=events}))
 print("Exported",#frames,"world poses")

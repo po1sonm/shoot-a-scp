@@ -61,7 +61,7 @@ for _,o in map:GetDescendants() do
         scripts+=1
     end
 end
-assert(scripts==60)
+assert(scripts==61 and map.ReplicatedStorage.EventHorizon:IsA("ModuleScript"))
 local C=require("../src/Catalog")
 local G=require("../src/Game")(C,function() return 1 end)
 local p=G.join(7)
@@ -93,4 +93,4 @@ assert(service:advance(service.nextAt,{p}))
 local now=service.nextAt
 assert(service:advance(now,{p}) and service:active(4,now) and not service:active(3,now))
 assert(feed.zoneAt(-648,C.length)==4 and feed.zoneAt(-647.999,C.length)==3)
-print("PASS: quarantine, 60 sources, colliders, gates, events, access and four captures")
+print("PASS: quarantine, 61 sources, colliders, gates, events, access and four captures")

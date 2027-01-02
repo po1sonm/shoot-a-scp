@@ -1,4 +1,5 @@
 -- All coordinates are in the contact plane, Y is the surface normal.
+local Horizon=require(script.Parent.EventHorizon)
 local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
@@ -242,6 +243,11 @@ return function(draw,p,options)
     local intensity=options.flash and 1 or .42
     p.power=.42+p.light*1.76
     p.dark=0
+    if p.horizon then
+        if i==5 then solar(draw,p,intensity) end
+        Horizon.draw(draw,p,options)
+        return
+    end
     if i==6 then aperture(draw,p,intensity) end
     if i==5 then
         if p.clock.gold then Gold.draw(draw,p,options) else solar(draw,p,intensity) p.power+=1.3*sin(pi*u)^2 end

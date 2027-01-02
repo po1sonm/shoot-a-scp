@@ -1,4 +1,5 @@
 -- Absolute-time motion shared by the client and the Blender bake.
+local Horizon=require(script.Parent.EventHorizon)
 local Steel=require(script.Parent.MetallicFrame)
 local Gold=require(script.Parent.GoldenFrame)
 local T=require(script.Parent.CaptureTiming)
@@ -303,6 +304,12 @@ local function transform(t,clock,p,i,u,asp,shake)
     p.age=t-clock.start[i]
     p.t=t
     -- Dolly and orbit are independent of the roll and tilt of the print.
+    if clock.horizon and t*30>=T.horizon.start then
+        local hand=silver({stage=5,u=.3},T.horizon.start/30,asp,shake)
+        Horizon.pose(p,asp,shake,hand)
+        if i==5 then p.age=u*T.durations[5] end
+        return p
+    end
     if clock.silver then
         p.age=i>1 and u*T.durations[i] or p.age
         if i==2 then p.age=t-371/30+T.beats[2] end
@@ -355,6 +362,15 @@ return function(clock,options,play)
         if clock.silver and stage>1 then
             age=u*T.durations[stage]
             if stage==2 then age=t-371/30+T.beats[2] end
+        end
+        if clock.horizon and stage==6 then
+            local f=t*30-T.horizon.start
+            while Horizon.cues[nextAccent] and f+.00001>=Horizon.cues[nextAccent][1] do
+                local cue=Horizon.cues[nextAccent]
+                if f-cue[1]<3 then play(cue[2],cue[3],cue[4]) end
+                nextAccent+=1
+            end
+            return transform(t,clock,{size=1,angle=0,x=0,depth=0,light=0,flare=0,ink=H(rank[2])},6,u,aspect,options.shake)
         end
         local phase=u
         if clock.steel and stage==4 then

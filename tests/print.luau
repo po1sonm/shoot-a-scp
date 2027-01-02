@@ -42,7 +42,7 @@ function K.panel(parent,x,y,w,h)
     return n
 end
 function K.button()return {TextLabel={}} end
-for _,key in {"MetallicFrame","GoldenFrame","CaptureAnomaly","CaptureFrame","CaptureStages","CaptureDice","CaptureUI"} do
+for _,key in {"EventHorizon","MetallicFrame","GoldenFrame","CaptureAnomaly","CaptureFrame","CaptureStages","CaptureDice","CaptureUI"} do
     local env={workspace={CurrentCamera=cam},require=function(x)return x end,
         script={Parent=modules},Instance={new=node}}
     for _,k in {"Color3","CFrame","Vector2","Vector3","UDim2","ColorSequence","ColorSequenceKeypoint",
