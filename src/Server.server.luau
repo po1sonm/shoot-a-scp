@@ -478,7 +478,7 @@ local function retire(t)
     pending.wait(t.lane,workspace:GetServerTimeNow())
 end
 local function atDeck(pos)
-    return math.abs(pos.X)<=48 and pos.Z>0 and pos.Z<=6.35 and math.abs(pos.Y-11)<5
+    return C.atDeck(pos)
 end
 local function bodyPoint(t,delta,d)
     if t.kind==13 then
@@ -675,7 +675,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
                 t.model:SetAttribute("Dodge",t.move)
             end
         end
-        local record
+        local record,xpGain
         if ok and op=="lost" then
             local q=attempt.quality
             if q then Quality.observe(attempt,now,q.x,q.y,0,false) end
@@ -683,7 +683,21 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             local f=G.focus[uid] or attempt
             local x,y,composition=Quality.measure(t.model.PrimaryPart,view,aim.direction.Unit,t.kind==6)
             Quality.observe(f,now,x,y,composition,valid)
-            if item then record=Quality.finish(p,f,item,view.Magnitude,valid,t.sector) end
+            -- Only a validated sample during a real maneuver counts. A previous
+            -- player's expired dodge or a cancelled focus gives no bonus.
+            local spec=Evasion.tuning[t.rarity]
+            if spec and t.move then
+                local age=now-t.start-t.move.X
+                if age>=0 and age<spec.duration then f.dodged=true end
+            end
+            if item then
+                record=Quality.finish(p,f,item,view.Magnitude,valid,t.sector)
+                -- false means a valid non-record. nil means no fresh score.
+                if record~=nil then
+                    xpGain,p.huntCarry=C.huntXP(p,t.rarity,item.quality.rank,f.dodged,now)
+                    p.xp+=xpGain
+                end
+            end
         end
         if item then
             local impact=t.model:GetPivot()
@@ -693,6 +707,7 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
             local shown=table.clone(item)
             shown.exposure=C.exposure(item)
             shown.newRecord=record
+            shown.xpGain=xpGain
             local watchdog=math.max(C.returnDelay,Exposure.timeline(shown).finish+1.5)
             task.delay(watchdog,deliver,pl,p,item.id)
             event:FireClient(pl,public(p),msg,shown,nil,impact,bonus)
@@ -731,15 +746,11 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         state(pl,msg,nil,ok and "Placed" or "RetryPlace")
         return
     end
-    if op=="launch" then
-        if G.focus[uid] or atDeck(root.Position) then return end
-        if p.hand then state(pl,"Сначала размести SCP") return end
-    end
     if op=="quest" and (id~=0 or aim~=nil) then return end
     if op=="quest" and (root.Position-world.Scout.Stand.Position).Magnitude>16 then state(pl,"Подойди к следопыту") return end
-    if op=="back" or op=="home" or op=="launch" then
+    if op=="back" or op=="home" then
         G.cancel(uid)
-        local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) elseif op=="home" then Vector3.new((p.seat-3.5)*34,10,34) else Vector3.new((p.seat-3.5)*6,12,4)
+        local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) else Vector3.new((p.seat-3.5)*34,10,34)
         pl.Character:PivotTo(if op=="home" then CFrame.lookAt(pos,pos+Vector3.zAxis) else CFrame.new(pos))
         return
     end

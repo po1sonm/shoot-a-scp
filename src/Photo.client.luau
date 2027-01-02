@@ -56,12 +56,8 @@ if game:GetService("UserInputService").TouchEnabled then
     cash.UIScale:GetPropertyChangedSignal("Scale"):Connect(layout)
     layout()
 end
-local function hud(show,lens)
-    for _,v in {left,top,cash} do v.Visible=show end
-    hot.Visible=show or lens==true
-    for _,child in hot:GetChildren() do
-        if child:IsA("GuiObject") then child.Visible=show or child.Name=="Shoot" end
-    end
+local function hud(show)
+    for _,v in {left,top,cash,hot} do v.Visible=show end
 end
 local function close()
     if terminal then terminal:stop() end
@@ -578,16 +574,10 @@ end)
 local function bar()
     for _,child in hot:GetChildren() do if child:IsA('GuiObject') then child:Destroy() end end
     local n=math.min(7,#p.bag)
-    local x=-(n+1)*26
-    local d=stationInput.TouchEnabled and 76 or 49
-    local start=box(hot,x+49-d,-12-d,d,d,"62D8FF","3064BB",9,"FFFFFF")
-    icon(start,"Camera",1,1,d-2)
-    start.Name="Shoot"
-    K.hit(start,sight.toggle)
+    local x=-24-(n-1)*53/2
     for i=1,n do
         local v=p.bag[#p.bag-i+1]
-        local b=card(hot,x+i*53,-61,48,49,v.kind,v.mut)
-        b.Visible=not sight.active
+        local b=card(hot,x+(i-1)*53,-61,48,49,v.kind,v.mut)
         label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.itemRateText(v).."/с",12,"92FF63")
         K.hit(b,function() slot=v.id open("Альбом") end)
     end
@@ -631,7 +621,15 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
         if menu=="PracticeXP" then sight.trained() menu=nil end
         if item then
             selected=item.kind zone=C.species[item.kind].zone
-            sight.flash(item,bar,impact)
+            local promotion
+            if previous and C.range(p)>C.range(previous) then
+                promotion=if C.zone(p)>C.zone(previous) then "Открыт "..C.sectors[C.zone(p)][1]
+                    else "Навык "..C.level(p).."  •  "..C.range(p).." м"
+            end
+            sight.flash(item,function()
+                bar()
+                if promotion then notice(promotion) end
+            end,impact)
         elseif msg then notice(msg) end
         if menu then open(menu)
         elseif page=="Следопыт" and refreshScout then refreshScout()

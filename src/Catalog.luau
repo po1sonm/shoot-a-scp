@@ -9,7 +9,12 @@ local C = {
     anomalyView={fogStart=26,far=150,farTouch=170,rise=1.6,fade=1.2,
         width=.23,sway=.085,transparency=.84,touchTransparency=.89,pulse=.05},
     showWildRarity=true, radius=.048, drillRadius=.092,
-    -- Required practice XP and longitudinal range, independent of equipment.
+    -- Launch strip on the field side of the safe hub. The lens travels down the
+    -- unlocked rail while the avatar stays here, independent of sector count.
+    deck={edge=6.35,height=11,tolerance=5},
+    -- Percent of a drill, then quality in hundredths. A dodge counts once per lock.
+    hunt={percent={25,34,35,42,43,44,45,46},dodge=2,cap=70,grade={C=100,B=110,A=125,S=150}},
+    -- Required skill XP and longitudinal range, independent of equipment.
     skill={{0,92},{40,140},{220,194},{650,216},{1600,257},{3800,304},{8500,350},{18500,380},{39000,409},{80000,432}},
     drill={cooldown=1.1,poseSeconds=2.8,offset=10,reach=3.8},
     placementRadius=5.6, returnDelay=9, collectionRewards={120000,12000000}, questReward=45000, questGoal=3,
@@ -160,13 +165,17 @@ function C.assistance(spec,errorRatio,evading)
     return strength*math.clamp(1-C.optics.steadyCore/math.max(errorRatio,.001),0,1)
 end
 function C.comfort(p,zone)
-    local band=C.optics.zones[zone]
+    local band=C.optics.zones[zone] or C.optics.zones[2]
     local lens=C.optics.lens[p.cam] or 0
-    local accessible=math.clamp((math.min(C.range(p),zone==3 and 3*C.length or last[2])-C.sectors[zone][2])/C.length,0,1)
+    local accessible=math.clamp((math.min(C.range(p),zone*C.length)-C.sectors[zone][2])/C.length,0,1)
     return band[1]+lens*C.optics.lensNear,band[2]+lens+accessible*C.optics.rangeGrowth,band
 end
 function C.recover(start,lost,now)
     return math.min(now,start+(now-lost)*(1+C.capture.decay))
+end
+function C.atDeck(pos)
+    local d=C.deck
+    return math.abs(pos.X)<=C.half and pos.Z>0 and pos.Z<=d.edge and math.abs(pos.Y-d.height)<d.tolerance
 end
 function C.zone(p)
     for id=#C.sectors,2,-1 do if C.range(p)>=C.sectors[id][2] then return id end end
@@ -364,6 +373,18 @@ function C.drinkFactor(p,key,at)
     if not d or d.effect~=key then return 1 end
     local stamp=at or (workspace and workspace:GetServerTimeNow() or os.time())
     return stamp<d.expires and d.factor or 1
+end
+-- Carry fractions in 1/20000 XP units (basis points and the 3/2 drink).
+-- This computes a quote only. Only a fresh, server-scored finish commits it.
+function C.huntXP(p,rarity,rank,dodged,at)
+    local h=C.hunt
+    local percent=h.percent[rarity]+(dodged and rarity>=3 and h.dodge or 0)
+    local points=math.min(h.cap*100,percent*h.grade[rank])
+    local units=C.dummy[p.dummy][1]*points*(2*C.drinkFactor(p,"xp",at))
+    local carry=p.huntCarry or 0
+    if type(carry)~="number" or carry%1~=0 or carry<0 or carry>=20000 then carry=0 end
+    local total=units+carry
+    return math.floor(total/20000),total%20000
 end
 -- 1/20 coin covers every photo class and the temporary 3/2 drink exactly.
 function C.income20(p,at)

@@ -24,7 +24,9 @@ local function run(mode,period,seed)
     local cfg=if mode=="old" then old else C
     local game=gameNew(cfg,math.random)
     local p=game.join(1)
-    local lab=mode=="lab" or mode=="field"
+    -- Opt-in routes only. Preserve the old before/after economic diagnostics.
+    local hunt=mode=="hunt" or mode=="mixed" or mode=="occasional"
+    local lab=mode=="lab" or mode=="field" or hunt
     local field=mode=="field"
     local t,token,spins,misses=0,0,0,0
     local stats={bonus=0,daily=0,drinks=0,lateRush=0}
@@ -75,6 +77,13 @@ local function run(mode,period,seed)
     local sumLuck,rollCount=0,0
     local lastCam=1
     local recent=0
+    local function milestones(at)
+        if not stats.first and p.xp>=40 then stats.first=at end
+        if not stats.canyon and p.xp>=1600 then stats.canyon=at stats.photos=p.serial end
+        if not stats.x80 and p.xp>=80000 then stats.x80=at end
+        if not stats.open and p.xp>=121000 then stats.open=at end
+        if not stats.full and p.xp>=244000 then stats.full=at end
+    end
     local function photo(zone)
         if withClaims and zone==2 and p.quest==0 then assert(game.act(1,"quest",0,t)) end
         local kind=schedule:spawnKind(zone,math.random,t)
@@ -100,6 +109,14 @@ local function run(mode,period,seed)
         local q=(p.serial*37)%100
         local item={id=p.serial,kind=kind,base=base,rate=rate,price=price,
             quality={rank=if q<40 then "C" elseif q<72 then "B" elseif q<97 then "A" else "S"}}
+        if hunt then
+            local rarity=C.species[kind].rarity
+            local gain,carry=C.huntXP(p,rarity,item.quality.rank,rarity>=3,t)
+            p.xp+=gain p.huntCarry=carry
+            milestones(t)
+            -- Every full cinematic plus 5 s to return and handle the catch.
+            advance(5+math.ceil(timing.timeline({tier=tier,dice=dice}).finish))
+        end
         if withClaims then
             local before=p.cash
             local collection=C.species[kind].zone
@@ -177,21 +194,21 @@ local function run(mode,period,seed)
             spins+=1
         end
         if withDrinks and p.cam>=5 then consume() end
-        if round%3==0 and p.xp<goal then
+        local interval=if mode=="occasional" then 11 else 3
+        if mode~="hunt" and round%interval==0 and p.xp<goal then
             for i=0,4 do
                 local factor=if p.coffee and p.coffee.expires and t+i*2>=p.coffee.expires then 1 else active("xp")
                 p.xp+=math.round(cfg.dummy[p.dummy][1]*factor)
             end
             stats.drills+=5
+            if hunt then advance(10) milestones(t) end
         else
-            if field and p.serial%5==4 then advance(6) misses+=1 end
+            if (field or hunt) and p.serial%5==4 then advance(6) misses+=1 end
+            -- period includes looking for the next subject and completing focus.
+            if hunt then advance(period) end
             photo(if lab then C.zone(p) else math.min(2,C.zone(p)))
         end
-        if not stats.canyon and p.xp>=1600 then stats.canyon=t+10 end
-        if not stats.x80 and p.xp>=80000 then stats.x80=t+10 end
-        if not stats.open and p.xp>=121000 then stats.open=t+10 end
-        if not stats.full and p.xp>=244000 then stats.full=t+10 end
-        advance(period)
+        if not hunt then milestones(t+10) advance(period) end
         if purchase() and p.xp>=80000 then
             stats.path=stats.path or t
             if p.xp>=goal then

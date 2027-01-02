@@ -34,7 +34,7 @@ local function complete(id)
     test(ok,msg)
     if not training then
         test(photo and #p.bag==bag+1 and p.bag[#p.bag]==photo,"photo adds the SCP to inventory")
-        test(p.xp==xp and C.income(p)==income and p.cash==cash,"wild photo preserves XP, passive income and cash")
+        test(p.xp==xp and C.income(p)==income and p.cash==cash,"unscored capture preserves XP, passive income and cash")
     end
     test(not G.track(1,"finish",id,time,token,true),"one shot")
     return photo
@@ -155,7 +155,7 @@ local function route(C,legacy)
 
             for _=1,4 do G.tick(p) ticks+=1 end
         end
-        test(C.zone(p)==1 and p.xp==0,"no XP from wild")
+        test(C.zone(p)==1 and p.xp==0,"no credit before server scoring")
         act("camera",cam,time,true)
     end
     test(C.zone(p)==1 and C.range(p)==92 and p.cam==5,"cameras never unlock")
@@ -167,7 +167,7 @@ local function route(C,legacy)
         time+=1.2
         focus(-1) complete(-1)
         training+=1
-        test(training<=160 and p.xp==10*training,"practice only")
+        test(training<=160 and p.xp==10*training,"isolated training route")
     end
     G.drill(1,false)
     test(not G.track(1,"begin",-1,time+1,token+1,true),"not in practice")

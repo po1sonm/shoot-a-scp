@@ -38,10 +38,24 @@ return function(G,p,workspace,cam,input,clock,root,latency,blocked)
         if op=="finish" and blocked=="blockedFinish" then occluded=true end
         local now=clock()+latency+(latency>0 and .003*math.sin(200*clock()) or 0)
 ]]..tracking..[[
-        if occluded then assert(not ok and not G.focus[1]) result.blocked=true return end
+        if occluded then assert(not ok and not G.focus[1] and p.xp==80000 and not p.huntCarry) result.blocked=true return end
         assert(ok,msg)
         if op=="hold" then result.holds+=1 end
-        if item then result.finish=now assert(item.quality and p.bestShots[tostring(item.kind)].score==item.quality.score) end
+        if item then
+            result.finish=now
+            local best=p.bestShots[tostring(item.kind)]
+            if blocked=="repeatKind" then
+                assert(record==false and best.score==100 and item.quality.score<=100)
+            else
+                assert(item.quality and best.score==item.quality.score)
+            end
+            local gain,carry=C.huntXP({dummy=1,coffee=p.coffee},t.rarity,item.quality.rank,t.rarity>=3 and blocked~="rest",now)
+            assert(xpGain==gain and p.xp==80000+gain and p.huntCarry==carry)
+            assert(not G.track(uid,"finish",id,now+.01,aim.token,true))
+            assert(p.xp==80000+gain and #p.bag==1)
+        else
+            assert(p.xp==80000 and not p.huntCarry)
+        end
     end
 ]]..sight..follow..[[
     return follow,result,checkSample
@@ -64,6 +78,9 @@ local function trial(camId,kind,mode,bodyHeight,hz,touch,latency)
     local m={Name="1",PrimaryPart={CFrame=rb.CFrame.identity,Size=if kind==13 then shySize else rb.Vector3.new(3,5,3)},Parent=true,Depth=if kind==13 then 243 else 81,Tone=tone,Start=0,Duration=13,WalkRig=if kind==13 then "SCP-096" else nil,
         GetAttribute=function(self,k) return self[k] end,SetAttribute=function(self,k,v) self[k]=v end}
     local t={kind=kind,rarity=tone,model=m,depth=m.Depth,start=0,side=1,duration=m.Duration,doctor=kind==13 or kind==6,size=1,expires=m.Duration}
+    if mode=="repeatKind" then p.bestShots[tostring(kind)]={rank="S",score=100} end
+    if mode=="drink" then p.coffee={effect="xp",factor=1.5,expires=20} end
+    if mode=="rest" then t.readyAt=15 t.move=rb.Vector3.new(1,6,2) end
     G.live[1]=t
     local clock=function() return now end
     local world={GetServerTimeNow=clock,Patrol={Targets={GetChildren=function() return {m} end}}}
@@ -99,6 +116,8 @@ local function trial(camId,kind,mode,bodyHeight,hz,touch,latency)
             local good={origin=eye,direction=cam:ViewportPointToRay(aim.X,aim.Y).Direction}
             local miss={origin=eye,direction=cam:ViewportPointToRay(aim.X+150,aim.Y).Direction}
             assert(validate(p,t,good,root,now,1,true),"SCP-096 ray along body rejected")
+            local hub={Position=rb.Vector3.new(0,11,14),Parent=root.Parent}
+            assert(not validate(p,t,good,hub,now,1,true),"same valid ray accepted outside hunt strip")
             assert(not validate(p,t,miss,root,now,1,true),"SCP-096 near miss wrongly accepted")
         end
         if frame==0 and kind==1 then
@@ -119,7 +138,7 @@ local function trial(camId,kind,mode,bodyHeight,hz,touch,latency)
             assert(result.blocked and p.serial==0 and not m.Dodge)
             return
         end
-        if frame==0 and tone>=3 then assert(m.Dodge and m.Dodge.X<6.56+(latency or 0)) end
+        if frame==0 and tone>=3 and mode~="rest" then assert(m.Dodge and m.Dodge.X<6.56+(latency or 0)) end
         if result.finish or result.cancelled then break end
     end
     assert(mode~="blockedFinish","an occluded shutter was not rejected")
@@ -129,7 +148,7 @@ local function trial(camId,kind,mode,bodyHeight,hz,touch,latency)
         assert(result.cancelled and not result.finish and p.serial==0)
     else
         assert(result.finish and result.holds>=1 and p.serial==1 and not G.live[1])
-        if tone>=3 then
+        if tone>=3 and mode~="rest" then
             -- A delayed 120 ms lens can close just as the first step reaches the client.
             if latency then assert(peak>0 and result.finish>=6.5+latency+C.cameras[camId].focus-.004)
             else assert(peak>(C.cameras[camId].focus>=.36 and 30 or 2),tostring(peak)) end
@@ -145,6 +164,9 @@ for cam=1,10 do
         trial(cam,kind,"recover")
         trial(cam,kind,"lost")
     end
+    trial(cam,6,"repeatKind")
+    trial(cam,6,"rest")
+    trial(cam,6,"drink")
     trial(cam,6,"blocked")
     trial(cam,6,"blockedFinish")
     for _,lag in {.035,.055} do

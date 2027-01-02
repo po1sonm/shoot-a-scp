@@ -15,7 +15,6 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local confirmed=-math.huge
     local hidden={}
     local priorControls,priorType,priorRotate
-    local nextToggle=0
     local equipmentWatcher
     local function maskPart(part)
         if part:IsA("BasePart") and hidden[part]==nil then
@@ -168,23 +167,14 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         if training then send("endPractice") elseif back then send("back") end
         training=false
     end
-    -- The same hotbar button stays available inside the lens. It never presses the shutter.
     local function exitLens()
         if S.busy or lockedTarget or pending then return end
-        nextToggle=os.clock()+.25
         leave(true)
-    end
-    function S.toggle()
-        if S.busy or pending or lockedTarget or menu() or os.clock()<nextToggle then return end
-        if S.active then exitLens() return end
-        if not profile() or pl:GetAttribute("Practice") then return end
-        nextToggle=os.clock()+.3
-        send("launch")
     end
     K.button(exit,-164,10,145,60,"gray",touchUI and "Выйти" or "E  Выйти",exitLens,22)
     pl.CharacterRemoving:Connect(function()
         leave(false)
-        retreat=false pending=false nextToggle=0
+        retreat=false pending=false
     end)
     gui.Destroying:Connect(function()
         leave(false)
@@ -214,7 +204,6 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         header.Visible=training
         header.Size=UDim2.fromOffset(498,68)
         title.Size=UDim2.fromOffset(478,31)
-        plate.Position=UDim2.fromOffset(-168,training and -83 or (touchUI and -165 or -136))
         hideCamera(hum.Parent)
         practiceInfo.Visible=training
         old=cam.CFrame oldFov=cam.FieldOfView
@@ -222,7 +211,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         distance=0 side=0 blend=0
         priorType,priorRotate=cam.CameraType,hum.AutoRotate
         locked=hum locked.AutoRotate=false
-        S.active=true hud(false,not training) visible(true)
+        S.active=true hud(false) visible(true)
         cam.CameraType=Enum.CameraType.Scriptable
         actions:BindActionAtPriority("PhotoHold",function() return Enum.ContextActionResult.Sink end,false,3100,unpack(Enum.PlayerActions:GetEnumItems()))
         input.MouseIconEnabled=false
@@ -382,7 +371,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
             trainer=stock and stock:FindFirstChild("Training")
             if not trainer or not trainer.PrimaryPart then return end
         end
-        local inside=drill or pos.Z>0 and pos.Z<=6.35 and math.abs(pos.X)<=48 and math.abs(pos.Y-11)<5
+        local inside=drill or C.atDeck(pos)
         if not inside or profile().hand or (S.active and training~=drill) then leave(false) retreat=false return end
         if not S.active and not retreat and not menu() and not S.busy then enter(hum,drill) end
         if not S.active or S.busy then return end
