@@ -1,0 +1,11 @@
+# SCP-469 — Many-Winged Angel (saved asset, not integrated)
+
+Final volumetric model: 8,604 vertices, 15,296 triangles, 31 bones. Includes Blender source, FBX/GLB, texture atlas, four animation exports, appearance/disappearance and hover clips, large feather assembly/dispersal while moving, six short feather-attached light rays, golden glowing eye, soft body light and travel-facing orientation. No permanent gameplay, economy, catalog, lane reservation, source or canonical map changes are made by storing this folder. The normal fourth sector remains unchanged.
+
+## Preview / later integration
+- From a fresh checkout of this branch, run `lune run assets/SCP-469/install.luau` from the repository root. This makes an ignored, separate `SCPPhoto_SCP469_Flow.rbxl` demo, not a save over `SCPPhoto_Cinematic.rbxl`. Play in Studio; J toggles observer. `Enabled`, `SectorId`, `Route` and height/offsets/effects are configured in `SCP469Config.luau`. Studio-only demo, no permanent rewards. Set Enabled=false before Play to disable/resume normal lanes. Recheck gateway clearance when relocating. Rebuild/test the adapter against current main before any permanent integration. Do not copy the demo over main. No Roblox asset IDs have been published; the preview builds editable mesh islands from Flight.json locally. Production import/publishing remains a separate task.
+- `SCP469.rbxm` contains the ReplicatedStorage package; `Demo.client.luau` and `DemoServer.luau` are the matching client/server code. `create.py` is the final standalone geometry generator; `verify.py` validates assets; `measurements.json` records bounds and counts. `After*.png` show the volume geometry. Do not regenerate from previous model versions.
+- Test: `lune run assets/SCP-469/test.luau` after generating the separate demo. Also run normal project route checks. No QA map or temporary logs are committed.
+
+## Attribution
+Based on [SCP-469](https://scp-wiki.wikidot.com/scp-469), by ProfSnider, SCP Wiki. Original character adaptation/model and derivative assets are shared under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The original article and adapted character are credited; no third-party artwork or audio was imported into the mesh.
