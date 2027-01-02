@@ -101,7 +101,12 @@ tag(world.Market.Seller,"Феликс  •  Продажа")
 prompt(world.Market.Seller,"Продать SCP",function(pl) state(pl,nil,nil,"Альбом") end)
 prompt(world.Kiosk.Shop,"Выбрать камеру",function(pl) state(pl,nil,nil,"Камеры") end)
 tag(world.Scout.Hunter,"Рэй  •  Следопыт")
-prompt(world.Scout.Hunter,"Задание",function(pl) state(pl,nil,nil,"Задание") end)
+prompt(world.Scout.Hunter,"Поговорить с Рэем",function(pl)
+    local p=G.profiles[pl.UserId]
+    if p and not G.pending[pl.UserId] and not G.training[pl.UserId] then
+        state(pl,nil,nil,"Следопыт")
+    end
+end)
 local function atStation(p,root,sign)
     local part=world.Pens["Pen"..p.seat][sign]
     local station=part:FindFirstChildOfClass("ProximityPrompt")
@@ -726,11 +731,15 @@ event.OnServerEvent:Connect(function(pl,op,id,aim)
         state(pl,msg,nil,ok and "Placed" or "RetryPlace")
         return
     end
-    if op=="launch" and p.hand then state(pl,"Сначала размести SCP") return end
+    if op=="launch" then
+        if G.focus[uid] or atDeck(root.Position) then return end
+        if p.hand then state(pl,"Сначала размести SCP") return end
+    end
+    if op=="quest" and (id~=0 or aim~=nil) then return end
     if op=="quest" and (root.Position-world.Scout.Stand.Position).Magnitude>16 then state(pl,"Подойди к следопыту") return end
-    if op=="back" or op=="home" or op=="launch" or op=="scout" then
+    if op=="back" or op=="home" or op=="launch" then
         G.cancel(uid)
-        local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) elseif op=="home" then Vector3.new((p.seat-3.5)*34,10,34) elseif op=="scout" then Vector3.new(42,10,23) else Vector3.new((p.seat-3.5)*6,12,4)
+        local pos=if op=="back" then Vector3.new(math.clamp(root.Position.X,-46,46),10,14) elseif op=="home" then Vector3.new((p.seat-3.5)*34,10,34) else Vector3.new((p.seat-3.5)*6,12,4)
         pl.Character:PivotTo(if op=="home" then CFrame.lookAt(pos,pos+Vector3.zAxis) else CFrame.new(pos))
         return
     end

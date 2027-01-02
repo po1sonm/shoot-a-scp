@@ -33,6 +33,9 @@ return function(C,roll)
                     p.skillCurve=2
                 end
                 p.cash=C.balance(p.cash)
+                -- Pre-quest saves can lack these fields. Preserve accepted and paid states.
+                if p.quest==nil then p.quest=0 end
+                if p.score==nil then p.score=0 end
                 if type(p.bestShots)~="table" then p.bestShots={} end
                 if p.capacity>#C.pens then
                     p.legacyCapacity=p.capacity

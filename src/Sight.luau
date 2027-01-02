@@ -14,7 +14,8 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local touchUI=input.TouchEnabled
     local confirmed=-math.huge
     local hidden={}
-    local priorControls
+    local priorControls,priorType,priorRotate
+    local nextToggle=0
     local equipmentWatcher
     local function maskPart(part)
         if part:IsA("BasePart") and hidden[part]==nil then
@@ -75,7 +76,6 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     glass.ClipToDeviceSafeArea=false
     glass.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
     glass.Parent=gui.Parent
-    gui.Destroying:Connect(function() restoreCamera() glass:Destroy() end)
     local overlay=K.new(glass,"Frame",0,0,0,0)
     overlay.Size=UDim2.fromScale(1,1)
     overlay.ZIndex=0
@@ -161,13 +161,36 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
         actions:UnbindAction("PhotoHold")
         if wall then wall:Destroy() beam:Destroy() wall=nil beam=nil end
         input.MouseIconEnabled=previous
-        if locked and locked.Parent then locked.AutoRotate=true end
-        cam.CameraType=Enum.CameraType.Custom
+        if locked and locked.Parent then locked.AutoRotate=priorRotate end
+        locked=nil
+        cam.CameraType=priorType or Enum.CameraType.Custom
         cam.FieldOfView=oldFov or 70
         if training then send("endPractice") elseif back then send("back") end
         training=false
     end
-    K.button(exit,-164,10,145,60,"gray",touchUI and "Выйти" or "E  Выйти",function() leave(true) end,22)
+    -- The same hotbar button stays available inside the lens. It never presses the shutter.
+    local function exitLens()
+        if S.busy or lockedTarget or pending then return end
+        nextToggle=os.clock()+.25
+        leave(true)
+    end
+    function S.toggle()
+        if S.busy or pending or lockedTarget or menu() or os.clock()<nextToggle then return end
+        if S.active then exitLens() return end
+        if not profile() or pl:GetAttribute("Practice") then return end
+        nextToggle=os.clock()+.3
+        send("launch")
+    end
+    K.button(exit,-164,10,145,60,"gray",touchUI and "Выйти" or "E  Выйти",exitLens,22)
+    pl.CharacterRemoving:Connect(function()
+        leave(false)
+        retreat=false pending=false nextToggle=0
+    end)
+    gui.Destroying:Connect(function()
+        leave(false)
+        restoreCamera()
+        glass:Destroy()
+    end)
     for i=1,4 do
         local a=math.pi*i/2
         K.panel(aim,math.cos(a)*10-(i%2==0 and 4 or 1),math.sin(a)*10-(i%2==0 and 1 or 4),i%2==0 and 8 or 2,i%2==0 and 2 or 8,"FFFFFF",nil,1,nil,true).UIStroke.Thickness=1
@@ -188,16 +211,18 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     local function enter(hum,isTraining)
         training=isTraining
         confirmed=-math.huge
-        header.Size=UDim2.fromOffset(498,training and 68 or 52)
-        title.Size=UDim2.fromOffset(478,training and 31 or 43)
-        title.Text=touchUI and "Удерживай палец на цели" or "Удерживай ЛКМ на цели"
+        header.Visible=training
+        header.Size=UDim2.fromOffset(498,68)
+        title.Size=UDim2.fromOffset(478,31)
+        plate.Position=UDim2.fromOffset(-168,training and -83 or (touchUI and -165 or -136))
         hideCamera(hum.Parent)
         practiceInfo.Visible=training
         old=cam.CFrame oldFov=cam.FieldOfView
         previous=input.MouseIconEnabled
         distance=0 side=0 blend=0
+        priorType,priorRotate=cam.CameraType,hum.AutoRotate
         locked=hum locked.AutoRotate=false
-        S.active=true hud(false) visible(true)
+        S.active=true hud(false,not training) visible(true)
         cam.CameraType=Enum.CameraType.Scriptable
         actions:BindActionAtPriority("PhotoHold",function() return Enum.ContextActionResult.Sink end,false,3100,unpack(Enum.PlayerActions:GetEnumItems()))
         input.MouseIconEnabled=false
@@ -321,7 +346,7 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     end
     input.InputBegan:Connect(function(i,used)
         if used or not S.active or S.busy then return end
-        if i.KeyCode==Enum.KeyCode.E then leave(true)
+        if i.KeyCode==Enum.KeyCode.E then exitLens()
         elseif not pressed and (i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) then
             pressed=true consumed=false
             if i.UserInputType==Enum.UserInputType.Touch then touch=i end
@@ -333,13 +358,17 @@ return function(gui,K,C,send,anchor,profile,menu,hud,notice)
     input.WindowFocusReleased:Connect(function() release() axis=0 strafe=0 end)
     local function held(k) return input:IsKeyDown(Enum.KeyCode[k]) and 1 or 0 end
     run.RenderStepped:Connect(function(dt)
-        if not gui.Enabled or S.busy then return end
+        if S.busy then return end
+        if not gui.Enabled then leave(false) return end
         cam=workspace.CurrentCamera
         if not cam then return end
         local char=pl.Character
         local body=char and char:FindFirstChild("HumanoidRootPart")
         local hum=char and char:FindFirstChildOfClass("Humanoid")
-        if not body or not hum or hum.Health<=0 or not profile() then leave(false) return end
+        if not body or not hum or hum.Health<=0 or not profile() or (S.active and locked~=hum) then
+            leave(false) retreat=false
+            return
+        end
         local pos=body.Position
         if init and pos.Z>24 and pos.Z<40 and math.abs(pos.X)>10 then
             init=false

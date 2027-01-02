@@ -7,7 +7,7 @@ local QualityUI=require(R:WaitForChild("QualityUI"))
 local remote=R:WaitForChild("Action")
 local cam=workspace.CurrentCamera
 local gui=Instance.new("ScreenGui")
--- The built-in roster consumes clicks over Quest / Exit even while translucent.
+-- The built-in roster consumes clicks over settings / Exit even while translucent.
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
 gui.DisplayOrder=10
 gui.Name="SCPPhoto" gui.ResetOnSpawn=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
@@ -30,7 +30,7 @@ end
 local left,cash,top,hot=anchor(0,.5),anchor(0,1),anchor(1,0),anchor(.5,1)
 local center,tip=anchor(.5,.5),anchor(.5,0)
 center.ZIndex=8 tip.ZIndex=10
-local p,win,page,sight,receiveWheel
+local p,win,page,sight,receiveWheel,refreshScout
 local terminal,terminalBalance
 local selected,zone,slot=1,1,nil
 local money=label(cash,57,-59,235,44,"$100",34,"80FF4C",true)
@@ -56,20 +56,24 @@ if game:GetService("UserInputService").TouchEnabled then
     cash.UIScale:GetPropertyChangedSignal("Scale"):Connect(layout)
     layout()
 end
-local function hud(show)
-    for _,v in {left,top,hot,cash} do v.Visible=show end
+local function hud(show,lens)
+    for _,v in {left,top,cash} do v.Visible=show end
+    hot.Visible=show or lens==true
+    for _,child in hot:GetChildren() do
+        if child:IsA("GuiObject") then child.Visible=show or child.Name=="Shoot" end
+    end
 end
 local function close()
     if terminal then terminal:stop() end
     terminalBalance=nil
     if win then win:Destroy() end
-    win=nil page=nil slot=nil receiveWheel=nil
+    win=nil page=nil slot=nil receiveWheel=nil refreshScout=nil
     pl:SetAttribute("DailyWindow",false)
     cash.Visible=true hud(true)
 end
 -- Station menu shortcut: consume the closing press through release so it cannot
 -- reopen a nearby ProximityPrompt in the same keypress.
-local stationExitPages={['Камеры']=true,['Загон']=true,['Манекен']=true}
+local stationExitPages={['Камеры']=true,['Загон']=true,['Манекен']=true,['Следопыт']=true}
 local stationExitHeld=false
 local stationInput=game:GetService("UserInputService")
 local function stationExitKey(_,state)
@@ -445,6 +449,7 @@ function open(name,offer)
     if terminal then terminal:stop() end
     if win then win:Destroy() win=nil end
     terminalBalance=nil
+    refreshScout=nil
     hud(false) cash.Visible=false page=name
     receiveWheel=nil
     pl:SetAttribute("DailyWindow",name=="Награды")
@@ -466,15 +471,65 @@ function open(name,offer)
     elseif name=="Загон" then
         terminal:start(workspace.Patrol.Pens["Pen"..p.seat].PenSign,chamber,p.seat)
     elseif name=="Слоты" then page="Загон" garden()
+    elseif name=="Следопыт" then
+        win=K.window(center,704,444,"Рэй  •  Следопыт",false,close)
+        local panel=win
+        local badge=box(panel,22,101,193,221,"493C79","24213F",18,"8571BE")
+        icon(badge,"Quest",28,9,137)
+        local status=label(badge,6,150,181,54,"",23)
+        label(panel,232,99,448,48,C.zones[2][1],32)
+        label(panel,232,150,448,37,"Сделай "..C.questGoal.." снимка SCP в каньоне",22,"C5DBFF")
+        local reward=label(panel,232,251,448,56,"",30,"99FF7D")
+        local footer=box(panel,22,341,660,80,"302D49","1A192C",15,"544976")
+        local step=label(footer,15,7,385,66,"",21,"FFFFFF",true)
+        local meter,enabled
+        local action
+        action=button(footer,409,9,241,62,"lime","Принять",function()
+            if not enabled or win~=panel then return end
+            enabled=false
+            send("quest")
+            -- A throttled request has no reply. Allow retry without predicting success.
+            task.delay(1,function() if win==panel and not enabled and action.Visible then refreshScout() end end)
+        end,23)
+        local note=label(footer,406,9,244,62,"",22,"B7C7E4")
+        refreshScout=function()
+            local taken=p.quest==1
+            local paid=p.quest==2
+            local ready=taken and p.score==C.questGoal
+            local available=C.zone(p)>=2
+            local score=math.clamp(p.score,0,C.questGoal)
+            if meter then meter:Destroy() end
+            meter=progress(panel,244,198,424,39,score/C.questGoal,score.." / "..C.questGoal)
+            enabled=available and (p.quest==0 or ready)
+            action.Visible=enabled
+            note.Visible=not enabled
+            reward.Text=(paid and "Получено  " or "Награда  +")..C.money(C.questReward)
+            if paid then
+                status.Text="Завершено"
+                step.Text="Все снимки переданы Рэю"
+                note.Text="Награда получена"
+            elseif ready then
+                status.Text="Готово к сдаче"
+                step.Text="Передай снимки Рэю"
+                action.TextLabel.Text="Забрать награду"
+            elseif taken then
+                status.Text="В процессе"
+                step.Text="Снимай SCP в каньоне. Осталось "..(C.questGoal-score)
+                note.Text="Вернись к Рэю"
+            elseif available then
+                status.Text="Доступно"
+                step.Text="Прими задание перед съёмкой"
+                action.TextLabel.Text="Принять"
+            else
+                status.Text="Закрыто"
+                step.Text="Тренируйся на манекене до дальности "..C.zones[2][2].." м"
+                note.Text="Сейчас "..C.range(p).." м"
+            end
+            status.TextColor3=Color3.fromHex(paid and "A9DFFF" or ready and "FFDB66" or taken and "79EAFF" or available and "AEFF80" or "C1BCD6")
+        end
+        refreshScout()
     else
-        win=K.window(center,660,431,"Следопыт",false,close)
-        icon(win,"Quest",22,110,200)
-        label(win,234,109,409,51,C.zones[2][1],30)
-        label(win,234,165,409,38,C.questGoal.." SCP  •  Дальность от "..C.zones[2][2].." м",21)
-        progress(win,243,222,390,39,p.score/C.questGoal,p.score.."/"..C.questGoal)
-        label(win,234,271,409,52,"+"..C.money(C.questReward),34,"84FF46")
-        button(win,18,342,300,65,"blue","К следопыту",function() close() send("scout") end)
-        button(win,335,342,306,65,p.quest==2 and "gray" or "lime",({"Принять","Забрать","Выполнено"})[p.quest+1],function() send("quest") end)
+        close()
     end
 end
 for i,t in {{"Sell","Питомцы","Альбом"},{"Shop","Магазин","Магазин"},{"Index","Досье SCP","Досье SCP"}} do
@@ -517,20 +572,22 @@ end
 terminalTags:GetInstanceAddedSignal("RewardWheelIdle"):Connect(startTerminalIdle)
 terminalTags:GetInstanceRemovedSignal("RewardWheelIdle"):Connect(stopTerminalIdle)
 for _,light in terminalTags:GetTagged("RewardWheelIdle") do startTerminalIdle(light) end
-local quest=button(top,-198,15,175,48,"purple","     Задание",function() open("Задание") end,21)
-quest.Name="Quest"
-icon(quest,"Quest",-18,-7,59)
+pl.CharacterRemoving:Connect(function()
+    if page=="Следопыт" then close() end
+end)
 local function bar()
     for _,child in hot:GetChildren() do if child:IsA('GuiObject') then child:Destroy() end end
     local n=math.min(7,#p.bag)
     local x=-(n+1)*26
-    local start=box(hot,x,-61,49,49,"62D8FF","3064BB",9,"FFFFFF")
-    icon(start,"Camera",1,1,47)
+    local d=stationInput.TouchEnabled and 76 or 49
+    local start=box(hot,x+49-d,-12-d,d,d,"62D8FF","3064BB",9,"FFFFFF")
+    icon(start,"Camera",1,1,d-2)
     start.Name="Shoot"
-    K.hit(start,function() send("launch") end)
+    K.hit(start,sight.toggle)
     for i=1,n do
         local v=p.bag[#p.bag-i+1]
         local b=card(hot,x+i*53,-61,48,49,v.kind,v.mut)
+        b.Visible=not sight.active
         label(b,0,-5,48,17,v.id==p.hand and "В руках" or C.itemRateText(v).."/с",12,"92FF63")
         K.hit(b,function() slot=v.id open("Альбом") end)
     end
@@ -547,7 +604,7 @@ for i,setting in ipairs({{"flash","Вспышка"},{"shake","Тряска"},{"s
         return setting[2].." • "..(sight.option(key,change) and "вкл" or "выкл")
     end
     local control
-    control=button(top,-198,77+(i-1)*43,175,35,"gray",title(false),function()
+    control=button(top,-198,15+(i-1)*43,175,35,"gray",title(false),function()
         control.TextLabel.Text=title(true)
     end,16)
 end
@@ -577,6 +634,7 @@ remote.OnClientEvent:Connect(function(data,msg,item,menu,impact)
             sight.flash(item,bar,impact)
         elseif msg then notice(msg) end
         if menu then open(menu)
+        elseif page=="Следопыт" and refreshScout then refreshScout()
         elseif page=="Камеры" and win then
             local changed=not previous or p.cam~=previous.cam or p.serial~=previous.serial
             if not changed then

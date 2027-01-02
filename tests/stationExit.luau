@@ -17,7 +17,7 @@ closed=0
 assert(callback(nil,'Begin')=='Pass' and not held())
 -- Opening press must not close a newly mounted menu when it is released.
 page('Камеры') assert(callback(nil,'End')=='Pass' and closed==0)
-for _,name in {'Камеры','Загон','Манекен'} do
+for _,name in {'Камеры','Загон','Манекен','Следопыт'} do
     page(name) local prev=closed
     assert(callback(nil,'Begin')=='Sink' and held() and closed==prev+1,name)
     assert(callback(nil,'Begin')=='Sink' and held() and closed==prev+1,'repeat')
@@ -31,4 +31,4 @@ page('Загон') assert(callback(nil,'Begin')=='Sink') assert(callback(nil,'Ca
 assert(src:find('or (stationExitHeld and stationExitPages[name])',1,true))
 assert(src:find('function() return stationExitHeld end)',1,true))
 assert(fs.readFile('src/Carry.luau'):find('or (stationExitHeld and stationExitHeld())',1,true))
-print('PASS: E closes only three station menus, ignores opening press and focused text, sinks hold/repeat/release, and resets on cancellation/focus loss')
+print('PASS: E closes only four station menus, ignores opening press and focused text, sinks hold/repeat/release, and resets on cancellation/focus loss')
