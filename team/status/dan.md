@@ -64,3 +64,10 @@
 Дэн · рабочая ветка `integration/scp-682-slot11` от main `18de836f4e63782e96a22c4dd0e4dfcfd9e51bdb`. [Игровая сборка 171feb2](https://github.com/po1sonm/shoot-a-scp/commit/171feb2f7101416ad54c56e065f8d15c1fd51c2c) · последний push в main [a2de6ca911b37392cf649eb43260f92e1501d455](https://github.com/po1sonm/shoot-a-scp/commit/a2de6ca911b37392cf649eb43260f92e1501d455) · [проверки и снимки](https://github.com/po1sonm/shoot-a-scp/blob/main/Obsidian/SCP%20Project/Models/SCP-682.md).
 
 По запросу Дэна вид 11 теперь SCP-682, раньше «Флюс». Тестового спавна на лугу нет. Сохранены «Редкий», 17 и 1450/10000. Перенесены Specimen, Reptile, Walk, кадрирование и маршрут загона поверх SilverPrint. Проверены Studio, 24 набора тестов и сборка. Работа с файлами завершена. Для публикации в Roblox требуется проверка прав игры на ассеты. Блокеров для GitHub нет.
+
+## 2027-01-02 · DAN-1762-650 · Концепты на согласовании
+
+Дэн · [models/scp-1762-650](https://github.com/po1sonm/shoot-a-scp/tree/models/scp-1762-650) от main `f5ed2f618ba91fa7a891bf6fd47621d0ab45f633`. Последний push [f872653de1eb1480fb4d3949f151e9f332e51a73](https://github.com/po1sonm/shoot-a-scp/commit/f872653de1eb1480fb4d3949f151e9f332e51a73).
+
+- Подготовлены листы и журналы в Obsidian/SCP Project/Models для SCP-1762 (№35) и SCP-650 (№34). Дэн работает только с assets/SCP-1762, assets/SCP-650 и их заметками. Номера обозначают места в тирлисте.
+- Ожидается согласование дизайнов. Следом — геометрия, текстуры, индивидуальные риги, Flight для драконов и Walk для статуи. Проверка в отдельной копии Studio на базе актуальной main. Игровые слоты не назначены, общие системы свободны. Перенос в main только после финальной приёмки.
